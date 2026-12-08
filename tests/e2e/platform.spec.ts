@@ -57,7 +57,7 @@ test.describe("health", () => {
 });
 
 test.describe("security headers", () => {
-  for (const path of ["/", "/api/health", "/this/does/not/exist"]) {
+  for (const path of ["/", "/sign-in", "/sign-up", "/api/health", "/this/does/not/exist"]) {
     test(`are set on ${path}`, async ({ request }) => {
       const headers = (await request.get(path)).headers();
       for (const [name, pattern] of Object.entries(STATIC_HEADERS)) {
@@ -69,6 +69,7 @@ test.describe("security headers", () => {
       expect(csp).toContain("object-src 'none'");
       expect(csp).not.toContain("unsafe-inline");
       expect(csp).not.toContain("unsafe-eval");
+      expect(csp).toContain(path === "/sign-up" ? "frame-src https://challenges.cloudflare.com" : "frame-src 'none'");
     });
   }
 
