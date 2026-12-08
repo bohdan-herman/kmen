@@ -20,7 +20,7 @@
 |---|---|---|---|
 | Worker | `kmen-preview` | `kmen` | `wrangler deploy [--env preview]` after `opennextjs-cloudflare build` |
 | Neon project | `kmen` (region **aws-eu-central-1**, Postgres 18) | same project | region cannot be changed later |
-| Neon branch | `preview` (from `main`) | `main` | `loadtest` branch created/deleted per load test |
+| Neon branch | `preview` (from `production`) | `production` (default branch) | `loadtest` branch created/deleted per load test |
 | DB roles | `kmen_app`, `kmen_user` created by the first migration | same | password for `kmen_app` set per branch by the user |
 | Hyperdrive | `kmen-preview` (**caching disabled**) | `kmen-prod` (**caching disabled**) | direct (unpooled) Neon host, user `kmen_app` |
 | R2 bucket | `kmen-statements-preview` (EU) | `kmen-statements` (EU) | jurisdiction is permanent |
@@ -33,23 +33,24 @@
 ## 3. Bootstrap order (first time)
 
 1. **(user)** Create the Neon project `kmen`: region `aws-eu-central-1`,
-   Postgres 18. Copy the **owner** connection string, *direct* (unpooled) host.
+   Postgres 18. Copy the **owner** connection string, *direct* (unpooled) host:
+   the Connect dialog shows the pooled host; remove `-pooler` from the host name.
    Store it as `DATABASE_URL_OWNER` in GitHub environment secrets (`preview`,
    `production`) and in the local `.env` (gitignored) only if you want to run
    migrations against Neon from your machine.
-2. **(engineer, M0)** Run `npx prisma@7 migrate deploy` against `main`: creates
+2. **(engineer, M0)** Run `npx prisma@7 migrate deploy` against the `production` branch: creates
    schemas, roles `kmen_user` and `kmen_app` (no password), tables and policies.
-3. **(user)** In the Neon SQL editor on branch `main`:
+3. **(user)** In the Neon SQL editor on branch `production` (the default branch; older Neon projects call it `main`):
    `ALTER ROLE kmen_app WITH PASSWORD '<generated, ≥ 60 bits of entropy>';`
    Do **not** create this role in the Console (Console roles join
    `neon_superuser`, which bypasses RLS —
    [Neon roles](https://neon.com/docs/manage/roles)).
-4. **(user)** Create branch `preview` from `main`; set a *different* password
+4. **(user)** Create branch `preview` from `production`; set a *different* password
    for `kmen_app` on it.
 5. **(user)** Create Hyperdrive configs (caching off is mandatory):
    ```sh
    npx wrangler hyperdrive create kmen-prod --caching-disabled \
-     --connection-string="postgres://kmen_app:<PASSWORD>@<main-direct-host>/neondb?sslmode=require"
+     --connection-string="postgres://kmen_app:<PASSWORD>@<production-direct-host>/neondb?sslmode=require"
    npx wrangler hyperdrive create kmen-preview --caching-disabled \
      --connection-string="postgres://kmen_app:<PASSWORD>@<preview-direct-host>/neondb?sslmode=require"
    ```
