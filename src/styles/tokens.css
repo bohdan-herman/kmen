@@ -1,0 +1,378 @@
+/*
+ * Kmen design tokens — the only source of colour, type, space, radius,
+ * elevation and motion values in the app.
+ *
+ * Owner: design (docs/design/02-design-system.md explains every value and the
+ * source it comes from). Engineers import this file from globals.css right after
+ * `@import "tailwindcss";` and never edit it; report token problems instead.
+ *
+ * Structure
+ *   1. Theme switching (color-scheme; light-dark() pairs)
+ *   2. Primitive scales: neutral (11 steps), accent "smrk", semantic hues
+ *   3. Non-colour primitives that change with user preferences (motion distance)
+ *   4. Tailwind 4 theme: default namespaces cleared, semantic tokens mapped
+ *   5. Custom variant `dark` for the rare non-colour tweak
+ *
+ * Colour values are OKLCH. Light and dark values are designed separately (not
+ * inverted) and checked by docs/design/tools/contrast.mjs (WCAG 2.2 AA).
+ */
+
+/* ------------------------------------------------------------------------ */
+/* 1. Theme switching                                                        */
+/* ------------------------------------------------------------------------ */
+
+/* System preference by default; a user choice is written by the server as
+   data-theme on <html> (cookie), so the first paint is already correct. */
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------------------------------ */
+/* 2. Primitive colour scales — light-dark(LIGHT, DARK)                      */
+/* ------------------------------------------------------------------------ */
+
+:root {
+  /* Neutral ramp, tinted toward the accent hue (212) at very low chroma.
+     Each step has one job in both themes (Radix-style roles, see 02 §2.2). */
+  --k-gray-1: light-dark(oklch(0.993 0.002 212), oklch(0.185 0.008 212)); /* canvas */
+  --k-gray-2: light-dark(oklch(0.975 0.003 212), oklch(0.163 0.008 212)); /* sunken: sidebar, table header */
+  --k-gray-3: light-dark(oklch(1 0 0), oklch(0.232 0.009 212)); /* raised: popover, dialog, sheet */
+  --k-gray-4: light-dark(oklch(0.948 0.004 212), oklch(0.262 0.010 212)); /* skeleton, track, neutral fill */
+  --k-gray-5: light-dark(oklch(0.918 0.005 212), oklch(0.285 0.010 212)); /* line: separators, row rules */
+  --k-gray-6: light-dark(oklch(0.872 0.007 212), oklch(0.335 0.011 212)); /* line-strong: panel edges */
+  --k-gray-7: light-dark(oklch(0.735 0.010 212), oklch(0.455 0.011 212)); /* disabled text/icons */
+  --k-gray-8: light-dark(oklch(0.635 0.012 212), oklch(0.530 0.012 212)); /* control boundary (>= 3:1) */
+  --k-gray-9: light-dark(oklch(0.515 0.014 212), oklch(0.695 0.011 212)); /* text subtle (>= 4.5:1) */
+  --k-gray-10: light-dark(oklch(0.430 0.015 212), oklch(0.775 0.009 212)); /* text muted */
+  --k-gray-11: light-dark(oklch(0.225 0.014 212), oklch(0.935 0.006 212)); /* text */
+
+  /* Interaction overlays: text colour at low alpha, so hover and press work on
+     every surface (canvas, sunken, raised) without extra tokens. */
+  --k-hover: light-dark(oklch(0.225 0.014 212 / 0.05), oklch(0.935 0.006 212 / 0.065));
+  --k-pressed: light-dark(oklch(0.225 0.014 212 / 0.09), oklch(0.935 0.006 212 / 0.11));
+  --k-scrim: light-dark(oklch(0.225 0.014 212 / 0.36), oklch(0.08 0.008 212 / 0.62));
+
+  /* Accent "smrk" (spruce/petrol), hue 212. Spent on the primary action,
+     selection, focus and links only. */
+  --k-accent: light-dark(oklch(0.480 0.080 212), oklch(0.760 0.085 212));
+  --k-accent-hover: light-dark(oklch(0.425 0.070 212), oklch(0.810 0.078 212));
+  --k-on-accent: light-dark(oklch(1 0 0), oklch(0.185 0.020 212));
+  --k-accent-text: light-dark(oklch(0.465 0.080 212), oklch(0.800 0.080 212));
+  --k-accent-subtle: light-dark(oklch(0.955 0.022 212), oklch(0.285 0.038 212));
+  --k-accent-subtle-hover: light-dark(oklch(0.932 0.030 212), oklch(0.318 0.045 212));
+  --k-accent-line: light-dark(oklch(0.780 0.060 212), oklch(0.470 0.060 212));
+  --k-focus: light-dark(oklch(0.520 0.088 212), oklch(0.780 0.100 212));
+
+  /* Semantic hues. *-text for words and icons, *-subtle for quiet fills,
+     *-line for borders, *-solid for strong fills, *-on-solid for text on them. */
+  --k-success-text: light-dark(oklch(0.470 0.110 150), oklch(0.800 0.120 150));
+  --k-success-subtle: light-dark(oklch(0.962 0.030 150), oklch(0.265 0.045 150));
+  --k-success-line: light-dark(oklch(0.800 0.080 150), oklch(0.430 0.070 150));
+  --k-success-solid: light-dark(oklch(0.520 0.125 150), oklch(0.700 0.140 150));
+  --k-success-on-solid: light-dark(oklch(1 0 0), oklch(0.180 0.030 150));
+
+  --k-warning-text: light-dark(oklch(0.495 0.105 65), oklch(0.835 0.120 75));
+  --k-warning-subtle: light-dark(oklch(0.966 0.028 80), oklch(0.280 0.045 70));
+  --k-warning-line: light-dark(oklch(0.820 0.100 80), oklch(0.470 0.080 70));
+  --k-warning-solid: light-dark(oklch(0.800 0.150 80), oklch(0.800 0.140 78));
+  --k-warning-on-solid: light-dark(oklch(0.250 0.050 60), oklch(0.220 0.040 60));
+
+  --k-danger-text: light-dark(oklch(0.505 0.175 27), oklch(0.770 0.130 25));
+  --k-danger-subtle: light-dark(oklch(0.962 0.017 27), oklch(0.255 0.036 25));
+  --k-danger-line: light-dark(oklch(0.800 0.080 27), oklch(0.470 0.100 25));
+  --k-danger-solid: light-dark(oklch(0.530 0.190 27), oklch(0.560 0.170 25));
+  --k-danger-on-solid: light-dark(oklch(1 0 0), oklch(1 0 0));
+
+  --k-info-text: light-dark(oklch(0.500 0.120 255), oklch(0.800 0.090 255));
+  --k-info-subtle: light-dark(oklch(0.962 0.016 255), oklch(0.270 0.040 255));
+  --k-info-line: light-dark(oklch(0.800 0.060 255), oklch(0.460 0.070 255));
+  --k-info-solid: light-dark(oklch(0.520 0.130 255), oklch(0.720 0.110 255));
+  --k-info-on-solid: light-dark(oklch(1 0 0), oklch(0.180 0.030 255));
+
+  /* Shadow colours (elevation is borders first; shadows only for overlays). */
+  --k-shadow-ring: light-dark(oklch(0.225 0.014 212 / 0.09), oklch(1 0 0 / 0.07));
+  --k-shadow-near: light-dark(oklch(0.225 0.014 212 / 0.06), oklch(0 0 0 / 0.30));
+  --k-shadow-far: light-dark(oklch(0.225 0.014 212 / 0.10), oklch(0 0 0 / 0.45));
+}
+
+/* ------------------------------------------------------------------------ */
+/* 3. Preference-dependent primitives                                        */
+/* ------------------------------------------------------------------------ */
+
+/* Motion distance. Components move by these amounts when they enter or exit;
+   with reduced motion every distance becomes 0, so transitions turn into
+   plain fades (HIG: replace x/y/z transitions with fades). Durations stay. */
+:root {
+  --k-shift-xs: 2px;
+  --k-shift-sm: 4px;
+  --k-shift-md: 8px;
+  --k-shift-sheet: 100%;
+  --k-scale-enter: 0.98;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --k-shift-xs: 0px;
+    --k-shift-sm: 0px;
+    --k-shift-md: 0px;
+    --k-shift-sheet: 0px;
+    --k-scale-enter: 1;
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* 4. Tailwind 4 theme                                                       */
+/* ------------------------------------------------------------------------ */
+
+/* Clear Tailwind's default namespaces so default palettes (indigo-500, slate…),
+   default shadows, radii, type sizes and easings cannot be used by accident. */
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --font-weight-*: initial;
+  --tracking-*: initial;
+  --leading-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+  --blur-*: initial;
+  --container-*: initial;
+
+  /* Space: 4 px base. p-1 = 4px, p-2 = 8px, p-3 = 12px, p-4 = 16px, p-6 = 24px … */
+  --spacing: 0.25rem;
+
+  /* Type scale (fixed sizes in the app UI; see 02 §3). Base 14 px, ratio 1.125
+     for UI steps (12 · 14 · 16 · 18 · 20), 13 px as the dense-table step,
+     display steps 24 and 30 at ratio 1.2 / 1.25. Line heights on the 4 px grid
+     except 13/18, which sits inside 32 px rows. */
+  --text-xs: 0.75rem; /* 12 px — meta, captions, keyboard hints */
+  --text-xs--line-height: 1rem;
+  --text-xs--letter-spacing: 0.01em;
+  --text-sm: 0.8125rem; /* 13 px — dense table cells, secondary lines */
+  --text-sm--line-height: 1.125rem;
+  --text-sm--letter-spacing: 0em;
+  --text-base: 0.875rem; /* 14 px — UI body, buttons, inputs on desktop */
+  --text-base--line-height: 1.25rem;
+  --text-base--letter-spacing: 0em;
+  --text-md: 1rem; /* 16 px — reading text, every input on phones (no iOS zoom) */
+  --text-md--line-height: 1.5rem;
+  --text-md--letter-spacing: 0em;
+  --text-lg: 1.125rem; /* 18 px — section and dialog titles */
+  --text-lg--line-height: 1.5rem;
+  --text-lg--letter-spacing: -0.005em;
+  --text-xl: 1.25rem; /* 20 px — page titles */
+  --text-xl--line-height: 1.75rem;
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: 1.5rem; /* 24 px — key figures (overview, period close) */
+  --text-2xl--line-height: 2rem;
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl: 1.875rem; /* 30 px — sign-in and landing headline only */
+  --text-3xl--line-height: 2.25rem;
+  --text-3xl--letter-spacing: -0.02em;
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* Radius: three values + full. Nesting rule: inner = outer − padding. */
+  --radius-sm: 0.25rem; /* 4 px — checkbox, badge, kbd, inline code, menu item inside 8 px popover */
+  --radius-md: 0.375rem; /* 6 px — button, input, select, segmented control */
+  --radius-lg: 0.625rem; /* 10 px — popover, dialog, sheet, toast, drop zone */
+  --radius-full: 9999px; /* avatar, switch, progress track */
+
+  /* Layout widths (max-w-*) */
+  --container-prose: 65ch; /* reading text, explanations, legal rule text */
+  --container-form: 40rem; /* 640 px — settings and policy forms */
+  --container-dialog-sm: 25rem; /* 400 px — confirmations */
+  --container-dialog-md: 35rem; /* 560 px — forms in a dialog */
+  --container-dialog-lg: 52.5rem; /* 840 px — mapping preview, close-period summary */
+  --container-sidebar: 14.5rem; /* 232 px — desktop navigation */
+  --container-detail: 30rem; /* 480 px — inbox detail pane at 1440 px */
+
+  /* Breakpoints (Tailwind defaults kept explicitly; the layouts use md and xl). */
+  --breakpoint-sm: 40rem; /* 640 */
+  --breakpoint-md: 48rem; /* 768 — tablet layout starts */
+  --breakpoint-lg: 64rem; /* 1024 */
+  --breakpoint-xl: 80rem; /* 1280 — desktop layout with persistent sidebar */
+  --breakpoint-2xl: 96rem; /* 1536 */
+
+  /* Motion durations. 100: hover/press/checkbox · 150: tooltip, popover, menu,
+     toast exit · 200: dialog, sheet, row exit, bulk bar · 300: group collapse,
+     layout moves · 400: counters and progress only. */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Easing: enter decelerates, exit accelerates, in-place moves use standard,
+     one spring for the bottom-sheet settle after a drag. */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-linear: linear;
+  /* Spring for the bottom-sheet settle after a drag only (ζ = 0.86, peak
+     overshoot 0.5 %), sampled by docs/design/tools/spring.mjs. Pair it with
+     --k-dur-spring (360 ms). */
+  --ease-spring: linear(0, 0.0773, 0.2395, 0.4189, 0.5818, 0.7146, 0.8153, 0.8873, 0.9361, 0.9675, 0.9865, 0.9972, 1.0025, 1.0046, 1.005, 1.0045, 1.0036, 1.0027, 1.0019, 1.0013, 1);
+
+  /* Named animations (keyframes below). Each one is used by exactly one pattern. */
+  --animate-skeleton: k-skeleton 1.6s var(--ease-standard) infinite;
+  --animate-appear-delayed: k-appear 150ms var(--ease-enter) 300ms both;
+  --animate-spin: k-spin 0.8s linear infinite;
+  --animate-progress-indeterminate: k-indeterminate 1.4s var(--ease-standard) infinite;
+
+  @keyframes k-skeleton {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
+  }
+  @keyframes k-appear {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes k-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes k-indeterminate {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
+}
+
+/* Semantic mapping. `inline` makes utilities reference the primitive variables
+   directly, so light-dark() resolves on the element that uses the colour. */
+@theme inline {
+  /* Surfaces → bg-* */
+  --color-canvas: var(--k-gray-1);
+  --color-sunken: var(--k-gray-2);
+  --color-raised: var(--k-gray-3);
+  --color-fill: var(--k-gray-4);
+  --color-hover: var(--k-hover);
+  --color-pressed: var(--k-pressed);
+  --color-selected: var(--k-accent-subtle);
+  --color-selected-hover: var(--k-accent-subtle-hover);
+  --color-scrim: var(--k-scrim);
+
+  /* Lines → border-*, divide-*, ring-*, outline-* */
+  --color-line: var(--k-gray-5);
+  --color-line-strong: var(--k-gray-6);
+  --color-control: var(--k-gray-8);
+  --color-focus: var(--k-focus);
+
+  /* Text and icons → text-*, fill-*, stroke-* */
+  --color-fg: var(--k-gray-11);
+  --color-fg-muted: var(--k-gray-10);
+  --color-fg-subtle: var(--k-gray-9);
+  --color-fg-disabled: var(--k-gray-7);
+
+  /* Accent */
+  --color-accent: var(--k-accent);
+  --color-accent-hover: var(--k-accent-hover);
+  --color-on-accent: var(--k-on-accent);
+  --color-accent-text: var(--k-accent-text);
+  --color-accent-subtle: var(--k-accent-subtle);
+  --color-accent-line: var(--k-accent-line);
+
+  /* Semantic */
+  --color-success-text: var(--k-success-text);
+  --color-success-subtle: var(--k-success-subtle);
+  --color-success-line: var(--k-success-line);
+  --color-success-solid: var(--k-success-solid);
+  --color-on-success: var(--k-success-on-solid);
+  --color-warning-text: var(--k-warning-text);
+  --color-warning-subtle: var(--k-warning-subtle);
+  --color-warning-line: var(--k-warning-line);
+  --color-warning-solid: var(--k-warning-solid);
+  --color-on-warning: var(--k-warning-on-solid);
+  --color-danger-text: var(--k-danger-text);
+  --color-danger-subtle: var(--k-danger-subtle);
+  --color-danger-line: var(--k-danger-line);
+  --color-danger-solid: var(--k-danger-solid);
+  --color-on-danger: var(--k-danger-on-solid);
+  --color-info-text: var(--k-info-text);
+  --color-info-subtle: var(--k-info-subtle);
+  --color-info-line: var(--k-info-line);
+  --color-info-solid: var(--k-info-solid);
+  --color-on-info: var(--k-info-on-solid);
+
+  /* Fonts: next/font exposes --font-plex-sans / --font-plex-mono on <html>. */
+  --font-sans: var(--font-plex-sans), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  /* Elevation. Borders and surface steps first; these three shadows are the
+     only ones allowed, and only on overlays. */
+  --shadow-popover: 0 0 0 1px var(--k-shadow-ring), 0 2px 4px -1px var(--k-shadow-near),
+    0 8px 20px -4px var(--k-shadow-far);
+  --shadow-dialog: 0 0 0 1px var(--k-shadow-ring), 0 4px 8px -2px var(--k-shadow-near),
+    0 24px 48px -12px var(--k-shadow-far);
+  --shadow-bar: 0 0 0 1px var(--k-shadow-ring), 0 8px 24px -6px var(--k-shadow-far);
+}
+
+/* Duration tokens as plain variables (Tailwind has no duration namespace).
+   Use as `duration-(--k-dur-2)` or in component CSS. */
+:root {
+  --k-dur-1: 100ms;
+  --k-dur-2: 150ms;
+  --k-dur-3: 200ms;
+  --k-dur-4: 300ms;
+  --k-dur-5: 400ms;
+  --k-dur-spring: 360ms;
+
+  /* Layering (z-index), used as z-(--k-z-*). */
+  --k-z-sticky: 10;
+  --k-z-bulkbar: 20;
+  --k-z-nav: 30;
+  --k-z-overlay: 40;
+  --k-z-popover: 50;
+  --k-z-toast: 60;
+
+  /* Fixed component metrics referenced by several components. */
+  --k-row-compact: 2rem; /* 32 px table row */
+  --k-row-comfortable: 2.5rem; /* 40 px table row */
+  --k-row-inbox: 3.5rem; /* 56 px two-line inbox row */
+  --k-control-sm: 1.75rem; /* 28 px — toolbar buttons on desktop (hit area padded to 32) */
+  --k-control-md: 2rem; /* 32 px — default desktop control */
+  --k-control-lg: 2.75rem; /* 44 px — every control on touch layouts */
+  --k-topbar: 3rem; /* 48 px */
+  --k-tabbar: 3.5rem; /* 56 px + safe-area inset */
+  --k-focus-width: 2px;
+  --k-focus-offset: 2px;
+}
+
+/* ------------------------------------------------------------------------ */
+/* 5. Variants                                                               */
+/* ------------------------------------------------------------------------ */
+
+/* Colours never need `dark:` (light-dark() handles them). This variant exists
+   for the rare non-colour difference, e.g. a heavier hairline in dark mode. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
