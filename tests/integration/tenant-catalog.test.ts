@@ -44,12 +44,19 @@ async function countOrDenied(run: () => Promise<number>): Promise<number | "deni
   }
 }
 
+/**
+ * The sweeps run hundreds of rolled-back transactions (actors × claimed orgs ×
+ * tables × operations); under a full parallel run they need more than the
+ * default 20 s. The assertions are unchanged.
+ */
+const SWEEP_TIMEOUT_MS = 90_000;
+
 describe("every org-scoped table (catalog sweep)", () => {
   it("covers the tables the isolation specs know about", async () => {
     expect((await orgScopedTables()).length).toBeGreaterThanOrEqual(23);
   });
 
-  it("shows org Y's rows to nobody in org X, whatever org they claim", async () => {
+  it("shows org Y's rows to nobody in org X, whatever org they claim", { timeout: SWEEP_TIMEOUT_MS }, async () => {
     const { orgX, orgY } = h.world();
     const tables = await orgScopedTables();
     for (const actor of ACTORS) {
@@ -70,7 +77,7 @@ describe("every org-scoped table (catalog sweep)", () => {
     }
   });
 
-  it("lets nobody in org X update or delete org Y's rows, whatever org they claim", async () => {
+  it("lets nobody in org X update or delete org Y's rows, whatever org they claim", { timeout: SWEEP_TIMEOUT_MS }, async () => {
     const { orgX, orgY } = h.world();
     const tables = await orgScopedTables();
     for (const actor of ACTORS) {
