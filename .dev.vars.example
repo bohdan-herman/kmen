@@ -1,0 +1,6 @@
+# Local Worker variables and secrets for `npm run dev` and `npm run preview`.
+# Copy to `.dev.vars` (gitignored). Deployed values: `wrangler.jsonc` vars and
+# `wrangler secret put <NAME> [--env preview]`.
+NEXTJS_ENV=development
+APP_ENV=local
+APP_URL=http://localhost:3000
