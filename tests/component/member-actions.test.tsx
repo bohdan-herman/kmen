@@ -57,7 +57,7 @@ describe("RoleMenu (04-screens §11.1)", () => {
     await userEvent.click(screen.getByRole("button", { name: /Role pro Jana Horáková/ }));
     await userEvent.click(screen.getByRole("menuitemradio", { name: "Vlastník" }));
     const dialog = screen.getByRole("alertdialog", { name: "Přidat vlastníka?" });
-    expect(within(dialog).getByText(/Jana Horáková bude moct spravovat členy, smazat organizaci a odebrat i vás/)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Jana Horáková bude moct spravovat členy, smazat organizaci a odebrat i vás.");
     await userEvent.click(within(dialog).getByRole("button", { name: "Zrušit" }));
     expect(updateRole).not.toHaveBeenCalled();
 
@@ -82,7 +82,7 @@ describe("RemoveMember", () => {
     wrap(<RemoveMember orgId="o" membershipId="m" name="Tomáš Krejčí" isDisabled={false} remove={remove} />);
     await userEvent.click(screen.getByRole("button", { name: "Odebrat Tomáš Krejčí" }));
     const dialog = screen.getByRole("alertdialog", { name: "Odebrat člena?" });
-    expect(within(dialog).getByText(/Tomáš Krejčí ztratí přístup do organizace/)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Tomáš Krejčí ztratí přístup do organizace.");
     await userEvent.click(within(dialog).getByRole("button", { name: "Odebrat člena" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(cs.Members.lastOwner);
     await userEvent.click(within(dialog).getByRole("button", { name: "Odebrat člena" }));

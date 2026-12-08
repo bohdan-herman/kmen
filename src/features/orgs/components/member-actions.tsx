@@ -2,7 +2,7 @@
 
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useState, useTransition } from "react";
 import { Button, Menu, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 
 import type { MemberRole } from "@/server/db/generated/enums";
@@ -15,6 +15,13 @@ import { useOnline } from "@/shared/ui/use-online";
 import { STATUS_MS, useSectionStatus } from "./section-status";
 
 type Action = (orgId: string, input: unknown) => Promise<Result<null>>;
+
+/** A person's name in a sentence: medium weight, and on one line when short (M1 review n2). */
+function keepTogether(name: string) {
+  return function Person(chunks: ReactNode) {
+    return <span className={name.length < 40 ? "font-medium whitespace-nowrap text-fg" : "font-medium text-fg"}>{chunks}</span>;
+  };
+}
 
 function errorMessage(t: ReturnType<typeof useTranslations<"Members">>, code: ErrorCode): string {
   if (code === "LAST_OWNER") {
@@ -138,7 +145,7 @@ export function RoleMenu({ orgId, membershipId, name, role, hasAdvisorIdentity, 
       ) : null}
       <AppDialog title={t("ownerConfirmTitle")} closeLabel={tc("close")} isOpen={confirmOwner} onOpenChange={setConfirmOwner} size="sm" role="alertdialog">
         <div className="flex flex-col gap-4">
-          <p className="text-base text-fg-muted">{t("ownerConfirmBody", { name })}</p>
+          <p className="text-base text-fg-muted">{t.rich("ownerConfirmBody", { name, person: keepTogether(name) })}</p>
           <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
             <button type="button" className={buttonClasses("ghost", "md")} onClick={() => setConfirmOwner(false)}>
               {tc("cancel")}
@@ -194,7 +201,7 @@ export function RemoveMember({ orgId, membershipId, name, isDisabled, remove }: 
       </button>
       <AppDialog title={t("removeTitle")} closeLabel={tc("close")} isOpen={open} onOpenChange={setOpen} size="sm" role="alertdialog">
         <div className="flex flex-col gap-4">
-          <p className="text-base text-fg-muted">{t("removeBody", { name })}</p>
+          <p className="text-base text-fg-muted">{t.rich("removeBody", { name, person: keepTogether(name) })}</p>
           {error === null ? null : (
             <p role="alert" className="text-sm text-danger-text">
               {error}
