@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+
+import { parseServerEnv } from "@/server/env";
+
+const valid = {
+  APP_ENV: "preview",
+  APP_URL: "https://kmen-preview.example.workers.dev",
+  HYPERDRIVE: { connectionString: "postgresql://kmen_app:secret-value@db.internal:5432/kmen" },
+};
+
+describe("parseServerEnv", () => {
+  it("accepts a complete configuration", () => {
+    expect(parseServerEnv(valid)).toEqual(valid);
+  });
+
+  it("reads the connection string from a binding object with a getter", () => {
+    const binding = {
+      get connectionString() {
+        return valid.HYPERDRIVE.connectionString;
+      },
+    };
+    expect(parseServerEnv({ ...valid, HYPERDRIVE: binding }).HYPERDRIVE.connectionString).toBe(
+      valid.HYPERDRIVE.connectionString,
+    );
+  });
+
+  it("allows plain http only for local development", () => {
+    expect(parseServerEnv({ ...valid, APP_ENV: "local", APP_URL: "http://localhost:3000" }).APP_URL).toBe(
+      "http://localhost:3000",
+    );
+    expect(() => parseServerEnv({ ...valid, APP_URL: "http://kmen.example.dev" })).toThrow(/APP_URL/);
+  });
+
+  it.each([
+    ["an unknown environment", { ...valid, APP_ENV: "staging" }, "APP_ENV"],
+    ["a non-http URL", { ...valid, APP_URL: "javascript:alert(1)" }, "APP_URL"],
+    ["a missing Hyperdrive binding", { ...valid, HYPERDRIVE: undefined }, "HYPERDRIVE"],
+    ["a non-Postgres connection string", { ...valid, HYPERDRIVE: { connectionString: "mysql://x" } }, "HYPERDRIVE.connectionString"],
+  ])("rejects %s and names the setting", (_label, raw, name) => {
+    expect(() => parseServerEnv(raw)).toThrow(name);
+  });
+
+  it("never echoes values in the error", () => {
+    const raw = { ...valid, APP_ENV: "nope", HYPERDRIVE: { connectionString: "mysql://user:secret-value@h/db" } };
+    expect(() => parseServerEnv(raw)).toThrow(/^Invalid server configuration: APP_ENV, HYPERDRIVE\.connectionString$/);
+  });
+});
