@@ -1,0 +1,306 @@
+# Kmen — roadmap
+
+> Stage: ARCHITECT · 2026-12-08. Vertical slices, riskiest first. Each milestone
+> fits one engineer session. Task ids (`M2.4`) are referenced by the threat
+> model; tick boxes as work lands. "DoD" for every milestone: acceptance criteria
+> met · typecheck, lint, unit, component, integration, e2e, OpenNext build green ·
+> tests for new behaviour · every designed state built · axe clean · docs and
+> `CLAUDE.md` updated · committed.
+
+Order of risk: platform (OpenNext + Hyperdrive + RLS on Prisma) → browser
+parsing and idempotent ingest → matching engine → inbox UX → book → ledger →
+deadlines/demo → AI mapping suggestion → hardening.
+
+---
+
+## M0 — Scaffold, tooling, CI, local Postgres, preview deploy
+
+**Goal:** a hello-world that proves the platform: Next.js 16 on Workers via
+OpenNext, Prisma 7 through Hyperdrive to Neon with the RLS context, CI green.
+
+- [ ] M0.1 Verify current versions in official docs; scaffold Next.js ≥ 16.5,
+      React 19, TypeScript strict (+ `noUncheckedIndexedAccess`), Tailwind 4;
+      pin exact versions; commit the lockfile.
+- [ ] M0.2 `@opennextjs/cloudflare` ≥ 1.20.20; `worker.ts` custom entry (fetch +
+      stub `queue` and `scheduled`); `wrangler.jsonc` from the draft;
+      `initOpenNextCloudflareForDev()`.
+- [ ] M0.3 Tooling: ESLint flat config with import-boundary rules and a ban on
+      `$queryRawUnsafe`/`$executeRawUnsafe`; Vitest; Playwright; size-limit;
+      gitleaks; `npm audit --audit-level=high`; CodeQL workflow; Dependabot
+      (ignore `prisma`/`@prisma/*` major 8); GitHub Actions with least-privilege
+      `permissions:`; a CI check that no server-only module or secret name ends
+      up in client bundles.
+- [ ] M0.4 `docker-compose.yml` with `postgres:18`; Prisma 7.10.x pinned
+      (`npx prisma@7` everywhere); `prisma.config.ts`; first migration:
+      extensions, schemas `auth`/`app`, roles `kmen_user`/`kmen_app` (from
+      `db/rls.sql` §1–3), Better Auth tables, `profiles`, `organizations`,
+      `memberships` with RLS; role timeouts; **CI invariant queries** (§11 of
+      `db/rls.sql`) and a drift check.
+- [ ] M0.5 `src/server/env.ts` (zod), `src/server/db/client.ts` (PrismaClient per
+      request, `@prisma/adapter-pg`, `maxUses: 1`), `src/server/db/tx.ts`
+      (`withUserTx`), `src/server/log.ts`, `/api/health`.
+- [ ] M0.6 `proxy.ts`: CSP with nonce, security headers, cookie-presence redirect;
+      `Origin` check helper for route handlers. **Verify `proxy.ts` on a real
+      OpenNext preview**; if it fails, move the same code to `middleware.ts` and
+      record it in ADR 0002.
+- [ ] M0.7 **(needs user accounts)** Deploy to `kmen-preview` with Neon branch
+      `preview` through Hyperdrive (caching disabled — verify with
+      `wrangler hyperdrive get`); record warm TTFB and cold-start TTFB in
+      `docs/perf/baseline.md`.
+- [ ] M0.8 Fill `CLAUDE.md` commands; `.env.example`, `.dev.vars.example`.
+
+**Acceptance:** `/api/health` on the preview URL returns `db: up` through
+Hyperdrive; `kmen_app` without context gets `permission denied` on
+`organizations` (integration test); CI green on a PR.
+**Tests:** env schema unit tests; integration test for `withUserTx` (context set,
+reset after commit, two interleaved users on one pool); invariant SQL in CI.
+**Closes:** T-DB-01, T-DB-02, T-DB-03, T-DB-04 (base), T-DB-08 (base), T-DB-09,
+T-DB-10, T-SC-01…04, T-AZ-01 (base), T-OUT-03 (base), T-IN-03 (helper).
+**Perf checks:** baseline TTFB warm/cold recorded; OpenNext bundle size noted.
+
+## M1 — Authentication, organisations, tenant isolation foundation
+
+**Goal:** people can sign up, get an organisation, invite colleagues; every
+domain table exists with RLS, and the isolation suite proves it.
+
+- [ ] M1.1 Better Auth ≥ 1.7.30 pinned; per-request factory with the request's
+      Prisma client; email + password; cookie settings; `cf-connecting-ip`;
+      rate limits with database storage; no cookie cache.
+- [ ] M1.2 Turnstile captcha plugin on sign-up (siteverify); `RL_AUTH` per IP.
+- [ ] M1.3 Sign-up, sign-in, sign-out pages with all states; profile trigger;
+      `createOrganization` (via `app.create_organization`); org switcher;
+      `/app/[orgId]` layout with `getRequestContext()` + `requireMembership()`
+      (404 on non-membership).
+- [ ] M1.4 Invitations: create (owner), copy link, accept, expire; members page
+      (change role, remove; last-owner guard).
+- [ ] M1.5 Migrate **all remaining tables** from `prisma/schema.prisma` with
+      their RLS policies, grants, same-org triggers, period lock, append-only,
+      check constraints, `legal_rules` seed rows (ADR 0013); delete
+      `db/rls.sql`; test "delete organisation" end to end.
+- [ ] M1.6 **Tenant-isolation suite**: fixtures with two orgs, an owner, a
+      manager, two advisors; for every table × operation × role, assert
+      visibility and write rules through server actions/routes **and** through
+      raw SQL as `kmen_app` with the attacker's context.
+- [ ] M1.7 `audit_events` writer; error codes → HTTP/UI mapping; log allowlist.
+- [ ] M1.8 Measure sign-up/sign-in CPU on preview; if > 300 ms, implement the
+      `password.hash/verify` fallback (ADR 0006).
+- [ ] M1.9 Demo guards (`profiles.is_demo`: no password change, no org delete).
+
+**Acceptance:** US-01, US-02; isolation suite green for all tables.
+**Tests:** component tests for auth forms (validation, errors, pending); e2e
+sign-up → org → invite → accept as advisor (desktop + phone); isolation suite.
+**Closes:** T-AUTH-01…05, T-AZ-01…03, T-DB-04…06, T-DB-08, T-OUT-01, T-R-01
+(base), T-PRIV-01, T-PRIV-03, T-DEMO-01.
+**Perf checks:** sign-in p95 ≤ 600 ms and CPU ≤ 300 ms on preview; auth pages
+JS ≤ 120 KB.
+
+## M2 — Statement import pipeline (signature: parsing in a Web Worker)
+
+**Goal:** a manager drops insurer statements, sees a validated preview, and the
+rows land in Postgres idempotently with the original file in R2.
+
+- [ ] M2.1 Seed generator core (`scripts/seed`): fictional insurers, the 11
+      statement formats of [docs/04](04-domain-and-seed-data.md), edge-case
+      fixtures (empty, BOM-less 1250, zip bomb, formula cells, 200k rows),
+      generated in CI from a fixed seed.
+- [ ] M2.2 Isomorphic parser (`features/imports/parser`): encoding detection,
+      SheetJS CE 0.20.3 from the official CDN tarball (integrity pinned), Papa
+      Parse ≥ 5.7.1, header locator + merged-header fill, `MappingSpec` zod,
+      Czech number/date/sign parsers, synonym dictionary for auto-mapping,
+      zip-bomb/size/row guards; Node contract test.
+- [ ] M2.3 `parser.worker.ts` + typed message protocol + 30 s watchdog +
+      transferable buffers.
+- [ ] M2.4 Statement library grid (insurer × month, states), `POST /api/statements`,
+      `PUT …/content` (size, magic bytes, streamed SHA-256, R2 `put` with
+      integrity), `GET /api/files/{id}` (attachment, nosniff), discard.
+- [ ] M2.5 Import UI: multi-file dropzone, insurer/template detection, preview
+      grid with row errors, mapper for unseen layouts (save as template),
+      progress per file; all states designed.
+- [ ] M2.6 Ingest API: create import (idempotency key), chunk endpoint (zod,
+      recompute `policy_key`, `ON CONFLICT DO NOTHING`, `import_chunks`), complete
+      (counts + totals under row lock), resume after reload; `RL_INGEST`.
+- [ ] M2.7 Parse benchmark + main-thread long-task check + worker bundle budget
+      in CI.
+
+**Acceptance:** US-10, US-11 (up to "received"), US-12; any chunk replayed N
+times leaves the same rows; a tampered row (bad key, out-of-range `lineNo`) is
+rejected with a typed error.
+**Tests:** property tests (fast-check) for number/date/sign parsing and encoding
+detection; fixture tests for all 11 layouts; component tests for the mapper;
+integration tests for ingest idempotency and totals; e2e import of 11 files.
+**Closes:** T-IN-01, T-IN-02, T-IN-10…12, T-FILE-01…03, T-PRIV-02.
+**Perf checks:** 50k rows parsed ≤ 3.0 s in CI; no main-thread task > 50 ms;
+worker chunk ≤ 300 KB gzip; import route JS ≤ 210 KB; chunk ingest p95 ≤ 1 s
+(local), DB insert ≤ 250 ms per 2,000 rows (`EXPLAIN ANALYZE`).
+
+## M3 — Matching engine and background jobs
+
+**Goal:** imports are matched automatically and explainably; jobs are
+idempotent; the demo organisation can be generated.
+
+- [ ] M3.1 Queue consumer router; `job_runs` claim/heartbeat/finish; DLQ;
+      producer helper; stale-job sweep (Cron stub).
+- [ ] M3.2 Canonical key + normalisation DSL (shared); rules settings page
+      (list, reorder, disable); `insurers.rules_version`.
+- [ ] M3.3 Matching run (ADR 0009 steps 1–8) with `match_reason`/`detail`;
+      expected amounts from agreements; clawback methods incl. `zdpz_50_pro_rata`;
+      SQL twins of rounding/proration tested against TypeScript.
+- [ ] M3.4 Rule suggester for `unknown_policy` groups.
+- [ ] M3.5 `GET /api/imports/{id}` with `ETag`; import summary UI with polling.
+- [ ] M3.6 `features/legal`: rules access by code/date, notice deadline and
+      send-by (Czech holidays incl. Easter), used by policies and deadlines.
+- [ ] M3.7 Demo generation job: book + 12 months history through the ingestion
+      service and matching; waiting month as real files in R2; manifest.
+
+**Acceptance:** US-20; re-running matching on the same import yields identical
+results and no duplicate exceptions; the seed manifest shows 212 exceptions in 6
+groups for the waiting month.
+**Tests:** unit (DSL, suggester, legal dates — property tests: deadline is
+always 42 days before the period end, send-by is a working day); integration
+(matching on fixtures, idempotency, redelivery); job tests with a fake queue.
+**Closes:** T-IN-04, T-JOB-01…03, T-DB-09 (matching SQL).
+**Perf checks:** matching ≤ 5 s DB time per 10k lines; enqueue → ready ≤ 8 s
+for 10k lines on preview.
+
+## M4 — Exceptions inbox
+
+**Goal:** the hero screen: grouped exceptions, keyboard triage, bulk actions with
+honest optimistic UI, "make it a rule", claim list.
+
+- [ ] M4.1 Queries: group counts, keyset list, filters; split view with
+      explanation sentences, source row, candidate policy.
+- [ ] M4.2 Keyboard model (`j/k/x/e/a/s/?`, `/`), selection (shift-range,
+      select-all-in-group), bulk bar, APG-conformant semantics, live-region
+      announcements.
+- [ ] M4.3 `resolveExceptions` / `assignExceptions` / `snoozeExceptions` with
+      per-row versions; `useOptimistic` + rollback of exactly the conflicting
+      rows; undo toast.
+- [ ] M4.4 "Make it a rule" (preview count → create → rematch job → refresh).
+- [ ] M4.5 Confirm suggested matches in bulk; manual match with policy search.
+- [ ] M4.6 Claim list CSV export (formula-safe, audited).
+- [ ] M4.7 Empty (inbox zero), loading, error, partial states; phone layout
+      (list → detail).
+
+**Acceptance:** US-21…25; demo script steps 0:35–1:10 pass as an e2e test.
+**Tests:** component tests (keyboard, selection, optimistic rollback);
+integration (version conflicts, assignee permissions); e2e on desktop and phone;
+axe; visual snapshot.
+**Closes:** T-IN-05 (exceptions), T-OUT-02 (claims), T-R-01 (exports).
+**Perf checks:** inbox page DB ≤ 15 ms, group counts ≤ 30 ms; select-all 1,000
++ bulk action INP ≤ 100 ms (lab); bulk resolve 1,000 p95 ≤ 800 ms; inbox JS
+≤ 190 KB.
+
+## M5 — Book of business and clients
+
+**Goal:** a fast, editable 7,000-row table with validated forms.
+
+- [ ] M5.1 Grid on TanStack Table v9 + Virtual: server sort/filter, keyset with
+      HMAC cursor, total count, column chooser, saved views (private/shared).
+- [ ] M5.2 Policy form (cross-field rules, Czech number input), create/edit,
+      inline edit (premium, advisor) with version conflict UI; notice deadline
+      and send-by recomputed.
+- [ ] M5.3 Clients list/detail, trigram search, IČO checksum validator.
+- [ ] M5.4 Bulk "assign advisor" (managers).
+- [ ] M5.5 *(first to cut if late)* Book CSV import through the parser with a row error report.
+- [ ] M5.6 Advisor experience: own book only; phone layout as cards.
+
+**Acceptance:** US-30…32 (US-33 if M5.5 lands); an advisor cannot reassign a
+policy (UI and RLS).
+**Tests:** unit (form schemas, cursor signing); component (grid selection,
+inline edit conflict); integration (filters × RLS); e2e (filter, save view, edit
+inline, phone cards).
+**Closes:** T-IN-05 (policies), T-DOS-01, T-DB-05 (book UI path).
+**Perf checks:** book page DB ≤ 25 ms; filter response p95 ≤ 300 ms (demo);
+≤ 60 DOM rows; no long task > 50 ms while scrolling 7,000 rows; book JS ≤ 200 KB.
+
+## M6 — Ledger: periods, payouts, adjustments
+
+**Goal:** close the month into immutable payouts.
+
+- [ ] M6.1 Periods list and detail (summary, per-advisor preview); close flow
+      with write-off option; snapshots; period-lock tests.
+- [ ] M6.2 Adjustments (open period, reference snapshot); effective-dated advisor
+      splits in settings.
+- [ ] M6.3 Advisor payouts view with drill-down to lines (desktop + phone).
+- [ ] M6.4 Payout CSV export (formula-safe, audited).
+
+**Acceptance:** US-40…42; editing a closed period's line fails at the database.
+**Tests:** property test: recomputing payouts from lines + adjustments equals the
+snapshot; integration (close under concurrent edit → version conflict);
+e2e close period.
+**Closes:** T-DB-07, T-R-01, T-OUT-02 (payouts).
+**Perf checks:** close period for 6,000 lines ≤ 2 s; payouts view DB ≤ 30 ms.
+
+## M7 — Deadlines, demo account and sandboxes
+
+**Goal:** the deadlines screen, a living demo, and self-serve sandboxes.
+
+- [ ] M7.1 Deadlines query (renewal windows, statements overdue, clawbacks
+      expected, payout day) + `deadline_actions` (assign, done, snooze, note),
+      grouped by week; filters; phone layout.
+- [ ] M7.2 Cron handlers: daily roll-over per org as owner (maintenance
+      discovery), stale jobs, discarded files, expired invitations/sessions,
+      self-check; nightly demo reset; monthly demo regeneration; org-deletion
+      file cleanup.
+- [ ] M7.3 Demo manager + demo advisor accounts with a sign-in panel and a
+      "shared, reset nightly" banner; sandbox creation (cap 25, 7-day expiry,
+      progress UI).
+- [ ] M7.4 Overview page (statements waiting, open exceptions, deadlines this
+      week, missing commission found) with designed empty states.
+- [ ] M7.5 Legal rule display with sources and "not legal advice".
+
+**Acceptance:** US-03, US-04, US-50, US-51; Cron handlers tested locally via
+`/cdn-cgi/local/scheduled`.
+**Tests:** unit (deadline grouping, snooze rules); integration (roll-over as
+owner; maintenance functions return ids only); e2e advisor on phone sees only own
+deadlines.
+**Closes:** T-AUTH-02 (sandbox cap), T-FILE-04, T-JOB-04, T-DOS-02, T-DEMO-01…03.
+**Perf checks:** renewal-window list DB ≤ 20 ms; sandbox seed ≤ 60 s; overview
+LCP ≤ 2.5 s mobile lab.
+
+## M8 — AI mapping suggestion (`claude-haiku-5-5`, cap USD 10/month)
+
+In scope (decided 2026-12-08); the last feature milestone before hardening and
+the next to cut after M5.5 if time runs out.
+
+**Goal:** "Suggest mapping" for unseen layouts, safely and within budget.
+
+- [ ] M8.1 Invoke the `claude-api` skill first. Browser-side masking; route with
+      zod; `@anthropic-ai/sdk` via AI Gateway (authenticated); structured output
+      with the `MappingSpec` schema; refusal handling; `ai_usage`; RL_AI;
+      per-org daily and global monthly caps; feature flag.
+- [ ] M8.2 Tests with a mocked SDK (success, refusal, max_tokens, 429, timeout);
+      prompt-injection fixture; payload test proving no unmasked text leaves the
+      browser; golden-set eval over the 11 layouts + `UNSEEN_LAYOUT.xlsx` (runs
+      only when the user asks — costs money).
+
+**Acceptance:** US-13; budget exhaustion disables the button with an explanation.
+**Closes:** T-AI-01…06.
+**Perf checks:** suggestion p95 ≤ 5 s; ≤ USD 0.005 per call recorded in `ai_usage`.
+
+## M9 — Hardening, measurement and launch
+
+**Goal:** prove it: security, load, accessibility, performance — and a README
+whose claims are backed by measured numbers.
+
+- [ ] M9.1 Security pass: ASVS L2 checklist in `docs/security/checklist.md`
+      mapping every threat-model item to code/tests; CSP enforced; header tests;
+      dependency review; suggest `/security-review` and `/code-review` to the user.
+- [ ] M9.2 **(user's OK)** k6 load test against preview + `loadtest` Neon branch
+      (§11.2 of the architecture); tune; `EXPLAIN (ANALYZE, BUFFERS)` for every
+      hot query in `docs/perf/queries.md`; results in `docs/perf/load-test.md`.
+- [ ] M9.3 Accessibility audit: axe on every page, manual keyboard and screen
+      reader pass on inbox, grid, mapper, deadlines; fix.
+- [ ] M9.4 Lighthouse CI budgets enforced on preview; field web-vitals beacon
+      summarised.
+- [ ] M9.5 **(user's OK)** Production deploy; demo regenerated; README with hero
+      GIF, live demo link + demo accounts, architecture diagram, key decisions
+      (ADR links), security and performance sections with **measured** numbers,
+      setup in ≤ 5 commands, tests, "How this was built" (agent pipeline and
+      human gates), "How this maps to AWS", what's next.
+- [ ] M9.6 Final docs pass: ADR statuses, architecture deltas, `CLAUDE.md`.
+
+**Acceptance:** all CWV, JS, API, DB and load-test thresholds of architecture
+§11 met or documented with the measured value and a reason.
+**Closes:** remaining items; residual risks documented.
+**Perf checks:** the whole §11 table.

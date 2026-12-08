@@ -1,0 +1,149 @@
+# Infrastructure: Cloudflare + Neon
+
+> Stage: ARCHITECT · 2026-12-08. Draft config: [`wrangler.jsonc`](../../wrangler.jsonc).
+> Nothing here has been created yet. Every step marked **(user)** needs the
+> project owner's own account and is done by hand. Commands are for reference;
+> they become scripts where sensible (`scripts/infra/*.sh`), without secrets.
+
+## 1. Accounts and plans
+
+| Service | Plan | Why | Cost |
+|---|---|---|---|
+| Cloudflare | **Workers Paid** (decided 2026-12-08; the owner subscribes before the first deploy) | Free has 10 ms CPU per request — not enough for SSR + validation + password hashing ([ADR 0002](../adr/0002-hosting-nextjs-on-workers-via-opennext.md)) | $5/month |
+| Neon | Free | Postgres 18, 1 GB, scale-to-zero ([ADR 0001](../adr/0001-backend-neon-and-own-api.md)) | $0 |
+| GitHub | Free | repo, Actions, environments | $0 |
+| Anthropic | pay-as-you-go (M8) | mapping suggestions with `claude-haiku-5-5` (~$0.001 each) | ≤ $10/month cap + Console spend limit |
+
+## 2. Resources per environment
+
+| Resource | Preview | Production | Notes |
+|---|---|---|---|
+| Worker | `kmen-preview` | `kmen` | `wrangler deploy [--env preview]` after `opennextjs-cloudflare build` |
+| Neon project | `kmen` (region **aws-eu-central-1**, Postgres 18) | same project | region cannot be changed later |
+| Neon branch | `preview` (from `main`) | `main` | `loadtest` branch created/deleted per load test |
+| DB roles | `kmen_app`, `kmen_user` created by the first migration | same | password for `kmen_app` set per branch by the user |
+| Hyperdrive | `kmen-preview` (**caching disabled**) | `kmen-prod` (**caching disabled**) | direct (unpooled) Neon host, user `kmen_app` |
+| R2 bucket | `kmen-statements-preview` (EU) | `kmen-statements` (EU) | jurisdiction is permanent |
+| Queue | `kmen-jobs-preview` + `kmen-jobs-preview-dlq` | `kmen-jobs` + `kmen-jobs-dlq` | |
+| Rate limiting | namespaces 2101–2104 | 1101–1104 | in `wrangler.jsonc` |
+| Cron | same schedules | same schedules | UTC |
+| Turnstile widget | one widget, hostnames: `localhost`, preview and production hosts | | site key public, secret key secret |
+| AI Gateway (optional) | `kmen-preview` | `kmen` | authenticated; body logging off |
+
+## 3. Bootstrap order (first time)
+
+1. **(user)** Create the Neon project `kmen`: region `aws-eu-central-1`,
+   Postgres 18. Copy the **owner** connection string, *direct* (unpooled) host.
+   Store it as `DATABASE_URL_OWNER` in GitHub environment secrets (`preview`,
+   `production`) and in the local `.env` (gitignored) only if you want to run
+   migrations against Neon from your machine.
+2. **(engineer, M0)** Run `npx prisma@7 migrate deploy` against `main`: creates
+   schemas, roles `kmen_user` and `kmen_app` (no password), tables and policies.
+3. **(user)** In the Neon SQL editor on branch `main`:
+   `ALTER ROLE kmen_app WITH PASSWORD '<generated, ≥ 60 bits of entropy>';`
+   Do **not** create this role in the Console (Console roles join
+   `neon_superuser`, which bypasses RLS —
+   [Neon roles](https://neon.com/docs/manage/roles)).
+4. **(user)** Create branch `preview` from `main`; set a *different* password
+   for `kmen_app` on it.
+5. **(user)** Create Hyperdrive configs (caching off is mandatory):
+   ```sh
+   npx wrangler hyperdrive create kmen-prod --caching-disabled \
+     --connection-string="postgres://kmen_app:<PASSWORD>@<main-direct-host>/neondb?sslmode=require"
+   npx wrangler hyperdrive create kmen-preview --caching-disabled \
+     --connection-string="postgres://kmen_app:<PASSWORD>@<preview-direct-host>/neondb?sslmode=require"
+   ```
+   Put the returned ids into `wrangler.jsonc` (ids are not secrets). Verify with
+   `npx wrangler hyperdrive get <id>` that caching is disabled.
+6. **(user)** R2 and Queues:
+   ```sh
+   npx wrangler r2 bucket create kmen-statements --jurisdiction eu
+   npx wrangler r2 bucket create kmen-statements-preview --jurisdiction eu
+   npx wrangler queues create kmen-jobs && npx wrangler queues create kmen-jobs-dlq
+   npx wrangler queues create kmen-jobs-preview && npx wrangler queues create kmen-jobs-preview-dlq
+   ```
+7. **(user)** Turnstile: create a widget (managed mode) with the hostnames; site
+   key → `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (GitHub Actions variable and
+   `.env.local`); secret → `wrangler secret put TURNSTILE_SECRET_KEY [--env preview]`.
+8. **(user)** Secrets per environment:
+   ```sh
+   npx wrangler secret put BETTER_AUTH_SECRET [--env preview]      # openssl rand -base64 48
+   npx wrangler secret put DEMO_ACCOUNT_PASSWORD [--env preview]
+   # M8 (AI mapping suggestion):
+   npx wrangler secret put ANTHROPIC_API_KEY [--env preview]
+   npx wrangler secret put AI_GATEWAY_TOKEN [--env preview]
+   ```
+9. **(user)** GitHub: create environments `preview` and `production` (production
+   with required reviewer = you); add `CLOUDFLARE_API_TOKEN` (custom token:
+   *Account › Workers Scripts: Edit*, *Account › Account Settings: Read*; add
+   *Workers R2 Storage*, *Queues*, *Hyperdrive* edit only if CI should manage
+   them), `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL_OWNER` per environment.
+   Optional: `NEON_API_KEY`, `NEON_PROJECT_ID` for the load-test branch.
+10. **(engineer, M0)** First deploy of a hello-world to `kmen-preview`; fill
+    `APP_URL` with the `*.workers.dev` URL.
+
+## 4. Deploy pipeline
+
+- PR: typecheck, lint, unit, component, integration (Postgres 18 service),
+  OpenNext build, e2e against `opennextjs-cloudflare preview`, audit, gitleaks;
+  CodeQL separately.
+- Push to `main`: `prisma migrate deploy` (preview branch, owner URL) →
+  `opennextjs-cloudflare build` → `wrangler deploy --env preview` → smoke test
+  `/api/health` → Lighthouse CI against preview.
+- Production: manual `workflow_dispatch` with environment approval: Neon
+  snapshot (manual in Console on Free: one snapshot) → `migrate deploy` →
+  `wrangler deploy` → smoke test. Rollback: `wrangler rollback` for code; for
+  data, restore from the snapshot or the 6-hour history.
+
+## 5. Limits we rely on (verified 2026-12-08)
+
+| Limit | Value | Source |
+|---|---|---|
+| Workers CPU per request | Free 10 ms; **Paid 30 s default, up to 5 min** | [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) |
+| Workers memory | 128 MB per isolate | same |
+| Worker size | 64 MiB uncompressed (all plans, since 2026-09-04) | [changelog](https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/) |
+| Request body | 100 MB (Free/Pro zones) | Workers limits |
+| Subrequests | Free 50, Paid 10,000 | Workers limits |
+| Requests | Free 100k/day; Paid 10M/month included | [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) |
+| Cron / Queue consumer wall time | 15 min | Workers limits |
+| Cron Triggers | Free 5 per account, Paid 1,000 | Workers limits |
+| Hyperdrive | Free 100k queries/day (cached ones count); Paid unlimited; max query 60 s; caching on by default | [pricing](https://developers.cloudflare.com/hyperdrive/platform/pricing/), [limits](https://developers.cloudflare.com/hyperdrive/platform/limits/), [caching](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/) |
+| Queues | message 128 KB; batch ≤ 100; retries ≤ 100; DLQ; Free 10k ops/day; Paid 1M ops/month included | [limits](https://developers.cloudflare.com/queues/platform/limits/), [pricing](https://developers.cloudflare.com/queues/platform/pricing/) |
+| Rate Limiting binding | period 10 or 60 s; approximate, per location | [docs](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) |
+| R2 | 10 GB-month, 1M Class A, 10M Class B per month free; egress free; 5 GiB single PUT | [R2 pricing](https://developers.cloudflare.com/r2/pricing/), [limits](https://developers.cloudflare.com/r2/platform/limits/) |
+| Turnstile (free) | up to 20 widgets, 10 hostnames each; server-side siteverify required; token valid 300 s | [plans](https://developers.cloudflare.com/turnstile/plans/), [validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) |
+| Workers Logs | Paid: 50 GB/month ingestion included, 7-day retention | [observability pricing](https://developers.cloudflare.com/observability/pricing/) |
+| AI Gateway | Free 10 gateways; authenticated gateways on by default | [limits](https://developers.cloudflare.com/ai-gateway/reference/limits/), [auth](https://developers.cloudflare.com/ai-gateway/configuration/authentication/) |
+| Neon Free | 1 GB/project; 100 CU-hours/project/month; up to 2 CU; scale-to-zero after 5 min (cannot disable); 10 branches; 6 h restore history; 5 GB egress/project/month; exceeding CU/egress suspends compute until next month | [Neon plans](https://neon.com/docs/introduction/plans) |
+| Neon connections | 0.25 CU → `max_connections` 112 | [pooling](https://neon.com/docs/connect/connection-pooling) |
+
+## 6. Cron Triggers
+
+| Cron (UTC) | Handler work |
+|---|---|
+| `15 1 * * *` | roll policy periods per org (as owner), re-enqueue stale jobs, delete discarded files > 7 days, purge expired invitations and sessions, self-check (DLQ, dead jobs, Neon `53000`) |
+| `30 1 * * *` | enqueue `reset_demo`; enqueue deletion of expired sandboxes |
+| `0 2 1 * *` | regenerate the demo organisation for the new month |
+
+Each run wakes Neon once for seconds; CU impact is negligible. Local testing:
+`curl "http://localhost:8787/cdn-cgi/local/scheduled?cron=15+1+*+*+*"`.
+
+## 7. Local development
+
+- `docker compose up -d` → Postgres 18 on `localhost:5432` (superuser for
+  migrations; `kmen_app` with a local-only password set by a dev bootstrap
+  script).
+- `npx prisma@7 migrate dev` → schema + roles + policies.
+- `npm run dev` → `next dev` with `initOpenNextCloudflareForDev()` so bindings
+  (Hyperdrive via `localConnectionString`, R2, Queues, rate limits) are emulated
+  by Miniflare.
+- `npm run preview` → `opennextjs-cloudflare build && opennextjs-cloudflare preview`
+  to test in the real Workers runtime (queue/cron handlers included).
+- `.dev.vars` (gitignored) holds local secrets; `.dev.vars.example` lists names.
+
+## 8. Quota monitoring
+
+- Neon Console → project usage (CU-hours, storage, egress); the daily self-check
+  logs `ERROR` when Neon returns `53000` or storage > 800 MB.
+- Workers analytics for requests/CPU; Queue backlog and DLQ depth.
+- `ai_usage` sum vs `AI_MONTHLY_BUDGET_USD`; Anthropic Console spend limit.
