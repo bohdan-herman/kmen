@@ -1,0 +1,78 @@
+import { dbErrorOf } from "./db/errors";
+
+/**
+ * Expected failures, as typed results (architecture §9). The UI maps each code
+ * to designed copy; clients never see messages, SQL or stack traces (T-OUT-01).
+ */
+export const ERROR_CODES = [
+  "VALIDATION",
+  "UNAUTHENTICATED",
+  "NOT_FOUND",
+  "FORBIDDEN",
+  "CONFLICT",
+  "RATE_LIMITED",
+  "LAST_OWNER",
+  "INVITATION_INVALID",
+  "DEMO_LOCKED",
+  "SANDBOX_CAP",
+  "UNAVAILABLE",
+  "INTERNAL",
+] as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+export type FieldErrors = Partial<Record<string, string[]>>;
+
+export type Result<T> = { ok: true; value: T } | { ok: false; code: ErrorCode; fieldErrors?: FieldErrors };
+
+export function ok<T>(value: T): Result<T> {
+  return { ok: true, value };
+}
+
+export function fail(code: ErrorCode, fieldErrors?: FieldErrors): { ok: false; code: ErrorCode; fieldErrors?: FieldErrors } {
+  return fieldErrors === undefined ? { ok: false, code } : { ok: false, code, fieldErrors };
+}
+
+/** HTTP status for route handlers. Foreign objects are 404, never 403 (architecture §6.1). */
+export const HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
+  VALIDATION: 422,
+  UNAUTHENTICATED: 401,
+  NOT_FOUND: 404,
+  FORBIDDEN: 403,
+  CONFLICT: 409,
+  RATE_LIMITED: 429,
+  LAST_OWNER: 409,
+  INVITATION_INVALID: 410,
+  DEMO_LOCKED: 403,
+  SANDBOX_CAP: 503,
+  UNAVAILABLE: 503,
+  INTERNAL: 500,
+};
+
+/**
+ * The expected database failures and what they mean for the user. Anything
+ * else is unexpected and stays an exception (logged, shown as a 500 page).
+ */
+export function expectedDbError(error: unknown): ErrorCode | undefined {
+  const info = dbErrorOf(error);
+  if (info === undefined) {
+    return undefined;
+  }
+  switch (info.sqlState) {
+    case "23514":
+      // Raised by the trigger that keeps every organisation an owner.
+      return info.message.includes("at least one owner") ? "LAST_OWNER" : undefined;
+    case "22023":
+      // Raised by app.accept_invitation() for unknown, used and expired links.
+      return info.message.includes("invitation") ? "INVITATION_INVALID" : undefined;
+    case "53400":
+      return "SANDBOX_CAP";
+    case "53000":
+      // Neon's monthly compute quota is used up (architecture §11.3).
+      return "UNAVAILABLE";
+    case "23505":
+      return "CONFLICT";
+    default:
+      return undefined;
+  }
+}

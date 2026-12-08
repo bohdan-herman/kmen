@@ -1,0 +1,192 @@
+import "server-only";
+
+import { recordAudit } from "@/server/audit";
+import type { MemberContext, UserContext } from "@/server/auth/context";
+import type { Db } from "@/server/db/client";
+import type { MemberRole } from "@/server/db/generated/client";
+import { type Tx, withUserTx } from "@/server/db/tx";
+import { expectedDbError, fail, ok, type Result } from "@/server/errors";
+import { randomToken, sha256Hex } from "@/server/security/tokens";
+
+import { createInvitationInput, type CreateInvitationInput, invitationIdInput, invitationTokenSchema } from "../schemas";
+
+/** Invitation links work for 7 days and once (US-02, T-AUTH-05). */
+export const INVITATION_TTL_DAYS = 7;
+
+export interface CreatedInvitationDto {
+  invitationId: string;
+  /** Shown once to the owner; only its SHA-256 is stored. */
+  url: string;
+  expiresAt: Date;
+}
+
+export interface PendingInvitationDto {
+  id: string;
+  role: MemberRole;
+  advisorName: string | null;
+  createdAt: Date;
+  expiresAt: Date;
+}
+
+export type InvitationPreviewDto =
+  | { status: "valid"; orgName: string; inviterName: string | null; role: MemberRole; advisorName: string | null; expiresAt: Date }
+  | { status: "expired"; expiresAt: Date }
+  | { status: "used" }
+  | { status: "invalid" };
+
+/** The advisor identity an advisor invitation binds: an unlinked one of this org, or a new one. */
+async function bindAdvisor(tx: Tx, member: MemberContext, input: CreateInvitationInput): Promise<string | null | "INVALID"> {
+  if (input.role !== "advisor") {
+    return null;
+  }
+  if (input.newAdvisorName !== undefined) {
+    const created = await tx.advisor.create({
+      data: { orgId: member.orgId, displayName: input.newAdvisorName },
+      select: { id: true },
+    });
+    return created.id;
+  }
+  const existing = await tx.advisor.findFirst({
+    where: { id: input.advisorId, orgId: member.orgId, isHouse: false, memberships: { none: {} } },
+    select: { id: true },
+  });
+  return existing?.id ?? "INVALID";
+}
+
+/** Creates a single-use invitation link (owner only, US-02). */
+export async function createInvitation(
+  db: Db,
+  member: MemberContext,
+  raw: unknown,
+  appUrl: string,
+): Promise<Result<CreatedInvitationDto>> {
+  const input = createInvitationInput.safeParse(raw);
+  if (!input.success) {
+    return fail("VALIDATION", { advisorId: ["invalid"] });
+  }
+  if (member.role !== "owner") {
+    return fail("FORBIDDEN");
+  }
+  const token = randomToken();
+  const tokenHash = await sha256Hex(token);
+  const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000);
+  const created = await withUserTx(db, member, async (tx) => {
+    const advisorId = await bindAdvisor(tx, member, input.data);
+    if (advisorId === "INVALID") {
+      return null;
+    }
+    const invitation = await tx.invitation.create({
+      data: { orgId: member.orgId, tokenHash, role: input.data.role, advisorId, createdById: member.userId, expiresAt },
+      select: { id: true },
+    });
+    await recordAudit(tx, member, {
+      action: "member.invite",
+      subjectType: "invitation",
+      subjectId: invitation.id,
+      detail: { role: input.data.role },
+    });
+    return invitation;
+  });
+  if (created === null) {
+    return fail("VALIDATION", { advisorId: ["invalid"] });
+  }
+  return ok({ invitationId: created.id, url: new URL(`/invite/${token}`, appUrl).toString(), expiresAt });
+}
+
+/** Invitations not yet accepted and not expired (owner only). */
+export async function listPendingInvitations(db: Db, member: MemberContext): Promise<Result<PendingInvitationDto[]>> {
+  if (member.role !== "owner") {
+    return fail("FORBIDDEN");
+  }
+  const rows = await withUserTx(db, member, (tx) =>
+    tx.invitation.findMany({
+      where: { orgId: member.orgId, acceptedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true, role: true, createdAt: true, expiresAt: true, advisor: { select: { displayName: true } } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    }),
+  );
+  return ok(rows.map(({ advisor, ...row }) => ({ ...row, advisorName: advisor?.displayName ?? null })));
+}
+
+/** Revokes a pending invitation (owner only). */
+export async function revokeInvitation(db: Db, member: MemberContext, raw: unknown): Promise<Result<null>> {
+  const input = invitationIdInput.safeParse(raw);
+  if (!input.success) {
+    return fail("VALIDATION");
+  }
+  if (member.role !== "owner") {
+    return fail("FORBIDDEN");
+  }
+  const revoked = await withUserTx(db, member, async (tx) => {
+    const { count } = await tx.invitation.deleteMany({
+      where: { id: input.data.invitationId, orgId: member.orgId, acceptedAt: null },
+    });
+    if (count === 1) {
+      await recordAudit(tx, member, { action: "member.invite_revoke", subjectType: "invitation", subjectId: input.data.invitationId });
+    }
+    return count === 1;
+  });
+  return revoked ? ok(null) : fail("NOT_FOUND");
+}
+
+interface PreviewRow {
+  status: "valid" | "expired" | "used";
+  org_name: string | null;
+  inviter_name: string | null;
+  role: MemberRole | null;
+  advisor_name: string | null;
+  expires_at: Date;
+}
+
+/**
+ * What an invitation link says before the visitor has an account. Runs as the
+ * login role through the read-only `app.invitation_preview()` — like the
+ * maintenance functions, it is not a user-scoped query; knowing the 256-bit
+ * token is the capability.
+ */
+export async function previewInvitation(db: Db, token: string): Promise<InvitationPreviewDto> {
+  if (!invitationTokenSchema.safeParse(token).success) {
+    return { status: "invalid" };
+  }
+  const [row] = await db.$queryRaw<PreviewRow[]>`
+    SELECT status, org_name, inviter_name, role, advisor_name, expires_at
+    FROM app.invitation_preview(${await sha256Hex(token)})`;
+  if (row === undefined) {
+    return { status: "invalid" };
+  }
+  if (row.status === "expired") {
+    return { status: "expired", expiresAt: row.expires_at };
+  }
+  if (row.status === "used" || row.org_name === null || row.role === null) {
+    return { status: "used" };
+  }
+  return {
+    status: "valid",
+    orgName: row.org_name,
+    inviterName: row.inviter_name,
+    role: row.role,
+    advisorName: row.advisor_name,
+    expiresAt: row.expires_at,
+  };
+}
+
+/** Accepts an invitation for the signed-in user (US-02); returns the organisation to open. */
+export async function acceptInvitation(db: Db, user: UserContext, token: string): Promise<Result<{ orgId: string }>> {
+  if (!invitationTokenSchema.safeParse(token).success) {
+    return fail("INVITATION_INVALID");
+  }
+  const tokenHash = await sha256Hex(token);
+  try {
+    const orgId = await withUserTx(db, { ...user, orgId: null }, async (tx) => {
+      const [row] = await tx.$queryRaw<{ org: string }[]>`SELECT app.accept_invitation(${tokenHash}) AS org`;
+      return row?.org;
+    });
+    return orgId === undefined ? fail("INVITATION_INVALID") : ok({ orgId });
+  } catch (error) {
+    const code = expectedDbError(error);
+    if (code === undefined) {
+      throw error;
+    }
+    return fail(code);
+  }
+}

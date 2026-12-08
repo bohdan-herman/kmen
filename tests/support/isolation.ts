@@ -18,6 +18,8 @@ export interface IsolationHarness {
   attempt: <T>(userId: string, orgId: string | null, fn: (tx: Tx) => Promise<T>) => Promise<Outcome<T>>;
   /** Owner access for fixtures and for asserting that nothing changed. */
   owner: () => PrismaClient;
+  /** The runtime client (`kmen_app`), for calling feature server functions. */
+  db: () => Db;
 }
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; error: unknown };
@@ -68,6 +70,7 @@ export function setupIsolationWorld(): IsolationHarness {
       }
     },
     owner: () => owner,
+    db: () => app,
   };
 }
 
