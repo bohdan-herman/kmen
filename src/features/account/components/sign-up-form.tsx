@@ -26,6 +26,8 @@ interface SignUpFormProps {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
+/** Field keys double as the inputs' ids and as their label keys in the Auth messages. */
+type FieldKey = "name" | "orgName" | "email" | "password";
 /** How long a submit waits for Turnstile before saying the check failed. */
 const TOKEN_WAIT_MS = 15_000;
 
@@ -50,6 +52,7 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
   const [token, setToken] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [verifying, setVerifying] = useState(false);
+  const [summary, setSummary] = useState<FieldKey[]>([]);
   const tokenWaiter = useRef<((token: string | null) => void) | null>(null);
   const onToken = useCallback((next: string | null) => {
     setToken(next);
@@ -96,9 +99,17 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
     password: breached
       ? t("passwordBreached")
       : show("password") && missingPasswordCharacters(values.password) > 0
-        ? t("passwordMissing", { count: missingPasswordCharacters(values.password) })
+        ? t("passwordTooShort", { count: missingPasswordCharacters(values.password) })
         : undefined,
   };
+  const passwordDescription =
+    errors.password !== undefined
+      ? undefined
+      : values.password === ""
+        ? t("passwordLength")
+        : missingPasswordCharacters(values.password) > 0
+          ? t("passwordCounter", { count: missingPasswordCharacters(values.password) })
+          : undefined;
   const blocked = !online || countdown.seconds > 0;
 
   function update(field: keyof typeof values, value: string) {
@@ -127,15 +138,28 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
     const isBreached = isBreachedPassword(typed.password);
     setBreached(isBreached);
     const orgNameLength = typed.orgName.trim().length;
-    if (
-      pending ||
-      blocked ||
-      isBreached ||
-      missingPasswordCharacters(typed.password) > 0 ||
-      typed.name.trim() === "" ||
-      !EMAIL.test(typed.email.trim()) ||
-      (!joining && (orgNameLength < 2 || orgNameLength > 120))
-    ) {
+    // In form order: the first invalid field gets focus, and with more than
+    // three a summary links to each (03 §2, §22).
+    const invalid = (
+      [
+        typed.name.trim() === "" ? "name" : null,
+        !joining && (orgNameLength < 2 || orgNameLength > 120) ? "orgName" : null,
+        !EMAIL.test(typed.email.trim()) ? "email" : null,
+        isBreached || missingPasswordCharacters(typed.password) > 0 ? "password" : null,
+      ] as const
+    ).filter((key): key is FieldKey => key !== null);
+    setSummary(invalid.length > 3 ? invalid : []);
+    if (invalid.length > 0) {
+      const first = invalid[0];
+      // After React has rendered the messages, so the field is read with its error.
+      requestAnimationFrame(() => {
+        if (first !== undefined) {
+          document.getElementById(first)?.focus();
+        }
+      });
+      return;
+    }
+    if (pending || blocked) {
       return;
     }
     setPending(true);
@@ -183,6 +207,20 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
 
   return (
     <form method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+      {summary.length > 0 ? (
+        <div role="alert" className="flex flex-col gap-1 rounded-md bg-danger-subtle px-3 py-2 text-sm text-fg">
+          <p>{t("errorSummary", { count: summary.length })}</p>
+          <ul className="flex list-inside list-disc flex-col">
+            {summary.map((id) => (
+              <li key={id}>
+                <a href={`#${id}`} className={buttonClasses("link")}>
+                  {t(id)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {countdown.seconds > 0 ? <FormMessage>{t("rateLimited", { seconds: countdown.seconds })}</FormMessage> : null}
       {problem === "duplicate" ? <FormMessage>{t("duplicateEmail")}</FormMessage> : null}
       {problem === "turnstile" ? <FormMessage>{t("turnstileFailed")}</FormMessage> : null}
@@ -229,7 +267,7 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
         name="new-password"
         autoComplete="new-password"
         maxLength={PASSWORD_MAX_LENGTH}
-        description={errors.password === undefined ? t("passwordLength") : undefined}
+        description={passwordDescription}
         onChange={(event) => update("password", event.target.value)}
         onBlur={() => {
           setTouched((state) => ({ ...state, password: values.password !== "" }));

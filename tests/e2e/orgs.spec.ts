@@ -49,7 +49,7 @@ test.describe("invitations (US-02)", () => {
     await expect(advisor.getByText("Petra Dvořáková vás zve do organizace Javor & Partneři s.r.o. jako poradce Tomáš Krejčí.")).toBeVisible();
     await expectAccessible(advisor);
     await advisor.getByRole("link", { name: "Vytvořit účet" }).click();
-    await expect(advisor.getByLabel("Název kanceláře")).toHaveCount(0);
+    await expect(advisor.getByLabel("Název organizace")).toHaveCount(0);
     await advisor.getByLabel("Jméno a příjmení").fill("Tomáš Krejčí");
     await advisor.getByLabel("E-mail").fill(uniqueEmail("tomas"));
     await advisor.getByLabel("Heslo", { exact: true }).fill(PASSWORD);
@@ -162,7 +162,7 @@ test.describe("organisation settings", () => {
     await signUp(page, { name: "Dvojí Vlastník", org: "První kancelář", email: uniqueEmail("two") });
     await page.goto("/app/new");
     await expectAccessible(page);
-    await page.getByLabel("Název kanceláře").fill("Druhá kancelář");
+    await page.getByLabel("Název organizace").fill("Druhá kancelář");
     await page.getByRole("button", { name: "Založit organizaci" }).click();
     await page.waitForURL(/\/app\/[0-9a-f-]{36}$/);
     await page.waitForLoadState("load");

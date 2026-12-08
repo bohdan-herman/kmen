@@ -33,14 +33,14 @@
     "codeLabel": "Error code"
   },
   "Auth": {
-    "headline": "Commission statements from 11 insurers, matched in an afternoon.",
+    "headline": "Commission statements from 11 insurers, matched in an afternoon.",
     "signInTitle": "Sign in",
     "signUpTitle": "Create an account",
     "email": "Email",
     "password": "Password",
     "name": "Full name",
-    "orgName": "Brokerage name",
-    "orgNameDescription": "The brokerage is created with you as its owner. You can invite colleagues later.",
+    "orgName": "Organisation name",
+    "orgNameDescription": "Usually your brokerage's name, e.g. Javor & Partneři s.r.o. It is created with you as its owner.",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "signIn": "Sign in",
@@ -54,7 +54,6 @@
     "forgotPassword": "Forgot your password? Ask your organisation's owner for a reset link.",
     "emailInvalid": "Enter an email like name@domain.com.",
     "required": "Fill in this field.",
-    "passwordMissing": "{count, plural, one {# more character} other {# more characters}}",
     "passwordLength": "At least 12 characters. A sentence you'll remember works well.",
     "passwordBreached": "This password has appeared in data breaches. Choose another one.",
     "nameInvalid": "Enter your name as colleagues will see it.",
@@ -65,7 +64,10 @@
     "turnstileFailed": "Verification failed. Reload the page and try again.",
     "unavailable": "Sign-in isn't working right now. Try again in a few minutes.",
     "orgCreationFailed": "Your account exists, but the brokerage couldn't be created. Please create it again.",
-    "verifying": "Checking you're not a robot…"
+    "verifying": "Checking you're not a robot…",
+    "passwordCounter": "{count, plural, one {At least 12 characters · # more} other {At least 12 characters · # more}}",
+    "passwordTooShort": "The password needs at least 12 characters; {count} more to go.",
+    "errorSummary": "{count, plural, one {Fix # field:} other {Fix # fields:}}"
   },
   "Shell": {
     "nav": "Main navigation",
@@ -102,7 +104,7 @@
   "NewOrganization": {
     "title": "New organisation",
     "lead": "Create a brokerage that you own. Invite colleagues in settings.",
-    "name": "Brokerage name",
+    "name": "Organisation name",
     "submit": "Create organisation",
     "submitting": "Creating…",
     "nameInvalid": "The name needs 2 to 120 characters.",

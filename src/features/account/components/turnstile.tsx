@@ -92,5 +92,6 @@ export function Turnstile({ siteKey, language, onToken, onError, resetKey }: Tur
     }
   }, [resetKey]);
 
-  return <div ref={container} />;
+  // `contents`: the (usually empty, invisible) widget adds no gap to the form.
+  return <div ref={container} className="contents" />;
 }

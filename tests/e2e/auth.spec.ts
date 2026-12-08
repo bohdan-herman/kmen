@@ -27,7 +27,8 @@ test.describe("sign-up (US-01)", () => {
     await page.getByRole("button", { name: "Vytvořit účet" }).click();
     await expect(page.getByText("Zadejte jméno, jak ho uvidí kolegové.")).toBeVisible();
     await expect(page.getByText("Zadejte e-mail ve tvaru jmeno@domena.cz.")).toBeVisible();
-    await expect(page.getByText("ještě 6 znaků")).toBeVisible();
+    await expect(page.getByText("Heslo musí mít aspoň 12 znaků, chybí ještě 6.")).toBeVisible();
+    await expect(page.getByLabel("Jméno a příjmení")).toBeFocused();
     await expect(page.getByLabel("E-mail")).toHaveValue("petra@");
     await page.getByLabel("Heslo", { exact: true }).fill("Password1234");
     await page.getByLabel("Heslo", { exact: true }).blur();
@@ -40,7 +41,7 @@ test.describe("sign-up (US-01)", () => {
     await context.clearCookies();
     await page.goto("/sign-up");
     await page.getByLabel("Jméno a příjmení").fill("Second");
-    await page.getByLabel("Název kanceláře").fill("Kancelář Dvě");
+    await page.getByLabel("Název organizace").fill("Kancelář Dvě");
     await page.getByLabel("E-mail").fill(email);
     await page.getByLabel("Heslo", { exact: true }).fill("úplně jiné heslo 42");
     await page.getByRole("button", { name: "Vytvořit účet" }).click();

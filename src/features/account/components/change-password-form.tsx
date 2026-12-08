@@ -33,7 +33,7 @@ export function ChangePasswordForm({ isDemo }: { isDemo: boolean }) {
 
   const missing = missingPasswordCharacters(next);
   const nextError =
-    submitted && missing > 0 ? ta("passwordMissing", { count: missing }) : submitted && isBreachedPassword(next) ? ta("passwordBreached") : undefined;
+    submitted && missing > 0 ? ta("passwordTooShort", { count: missing }) : submitted && isBreachedPassword(next) ? ta("passwordBreached") : undefined;
 
   if (isDemo) {
     return <p className="text-sm text-fg-muted">{t("demoLocked")}</p>;
@@ -48,7 +48,14 @@ export function ChangePasswordForm({ isDemo }: { isDemo: boolean }) {
     setCurrent(typedCurrent);
     setNext(typedNext);
     setSubmitted(true);
-    if (pending || typedCurrent === "" || missingPasswordCharacters(typedNext) > 0 || isBreachedPassword(typedNext)) {
+    const firstInvalid =
+      typedCurrent === "" ? "current-password" : missingPasswordCharacters(typedNext) > 0 || isBreachedPassword(typedNext) ? "new-password" : null;
+    if (firstInvalid !== null) {
+      // After the messages render, so the field is announced with its error (03 §2).
+      requestAnimationFrame(() => document.getElementById(firstInvalid)?.focus());
+      return;
+    }
+    if (pending) {
       return;
     }
     setPending(true);

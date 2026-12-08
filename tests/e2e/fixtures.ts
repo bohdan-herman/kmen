@@ -147,7 +147,7 @@ export function uniqueEmail(label: string): string {
 export async function signUp(page: Page, input: { name: string; org: string; email: string }): Promise<string> {
   await page.goto("/sign-up");
   await page.getByLabel("Jméno a příjmení").fill(input.name);
-  await page.getByLabel("Název kanceláře").fill(input.org);
+  await page.getByLabel("Název organizace").fill(input.org);
   await page.getByLabel("E-mail").fill(input.email);
   await page.getByLabel("Heslo", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Vytvořit účet" }).click();
