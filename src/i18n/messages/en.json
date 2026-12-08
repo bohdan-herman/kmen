@@ -1,0 +1,23 @@
+{
+  "Metadata": {
+    "description": "Commission reconciliation for independent insurance brokers."
+  },
+  "Common": {
+    "skipToContent": "Skip to content"
+  },
+  "Home": {
+    "lead": "Commission reconciliation for independent insurance brokers: insurer statements, the book of business and advisor payouts in one place.",
+    "status": "The app is being built."
+  },
+  "NotFound": {
+    "title": "Page not found.",
+    "body": "The link is wrong, or you don't have access to this part.",
+    "action": "Go to overview"
+  },
+  "Error": {
+    "title": "Something broke on our side.",
+    "body": "Try reloading. If it keeps happening, send us the error code.",
+    "action": "Reload",
+    "codeLabel": "Error code"
+  }
+}
