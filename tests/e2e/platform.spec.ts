@@ -1,4 +1,26 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./fixtures";
+
+interface ScriptTag {
+  src: string | null;
+  nonce: string | null;
+}
+
+/**
+ * The `<script>` elements of a server-rendered HTML document, parsed by the
+ * browser's own HTML parser (DOMParser documents are inert: nothing runs, and
+ * nonce attributes stay readable). Never match HTML with regular expressions.
+ */
+async function scriptTags(page: Page, html: string): Promise<ScriptTag[]> {
+  return page.evaluate((source) => {
+    const document = new DOMParser().parseFromString(source, "text/html");
+    return Array.from(document.querySelectorAll("script"), (script) => ({
+      src: script.getAttribute("src"),
+      nonce: script.getAttribute("nonce"),
+    }));
+  }, html);
+}
 
 const STATIC_HEADERS = {
   "strict-transport-security": /^max-age=\d{8,}; includeSubDomains$/,
@@ -35,18 +57,15 @@ test.describe("security headers", () => {
     });
   }
 
-  test("every script carries the nonce of its response's CSP, and nonces change per request", async ({ request }) => {
+  test("every script carries the nonce of its response's CSP, and nonces change per request", async ({ page, request }) => {
     const nonces: string[] = [];
     for (let i = 0; i < 2; i += 1) {
       const response = await request.get("/");
       const nonce = /'nonce-([^']+)'/.exec(response.headers()["content-security-policy"] ?? "")?.[1];
       expect(nonce).toBeDefined();
-      const html = await response.text();
-      const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+      const scripts = await scriptTags(page, await response.text());
       expect(scripts.length).toBeGreaterThan(0);
-      for (const tag of scripts) {
-        expect(tag).toContain(`nonce="${nonce ?? ""}"`);
-      }
+      expect(scripts.filter((script) => script.nonce !== nonce)).toEqual([]);
       nonces.push(nonce ?? "");
     }
     expect(nonces[0]).not.toBe(nonces[1]);
@@ -54,9 +73,9 @@ test.describe("security headers", () => {
 });
 
 test.describe("static assets", () => {
-  test("are immutable and never sniffed", async ({ request }) => {
-    const html = await (await request.get("/")).text();
-    const script = /<script src="(\/_next\/static\/[^"]+\.js)"/.exec(html)?.[1];
+  test("are immutable and never sniffed", async ({ page, request }) => {
+    const scripts = await scriptTags(page, await (await request.get("/")).text());
+    const script = scripts.find((tag) => tag.src?.startsWith("/_next/static/") === true)?.src;
     expect(script).toBeDefined();
     const headers = (await request.get(script ?? "")).headers();
     expect(headers["cache-control"]).toBe("public,max-age=31536000,immutable");
