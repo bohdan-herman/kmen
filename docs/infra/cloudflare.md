@@ -39,7 +39,9 @@
    `production`) and in the local `.env` (gitignored) only if you want to run
    migrations against Neon from your machine.
 2. **(owner's go-ahead)** Run `npx prisma@7 migrate deploy` against the branch with its
-   owner URL (`DATABASE_URL_OWNER=… npx prisma@7 migrate deploy`): creates schemas,
+   owner URL (`DATABASE_URL_OWNER=… npx prisma@7 migrate deploy`; format:
+   `postgresql://<owner>:<password>@<direct-host>/neondb?sslmode=require&sslaccept=strict`,
+   see the TLS note below): creates schemas,
    roles `kmen_user` and `kmen_app` (no password), tables and policies. For `preview`
    the deploy workflow does this on every push to `main`; then
    `DATABASE_URL_OWNER=… npx vitest run --project integration tests/integration/db-invariants.test.ts`
@@ -92,6 +94,19 @@
     hand with `workflow_dispatch`. `APP_URL` is already set:
     `https://kmen-preview.bohdan-herman.workers.dev` (preview),
     `https://kmen.bohdan-herman.workers.dev` (production).
+
+**TLS on the owner URL (checked 2026-12-08, Prisma 7.10.1, pg 8.23.1).** The
+Prisma CLI's schema engine enforces TLS for `sslmode=require` and verifies the
+certificate with `sslaccept=strict`, but it does **not** understand
+`sslmode=verify-full` or `verify-ca`: against a server without TLS it
+connected in plain text. node-postgres, which the integration tests use with
+the same URL, treats `require` as `verify-full` today and warns that pg v9 will
+switch to libpq semantics (encryption without verification). So the documented
+URL keeps `sslmode=require&sslaccept=strict` for the CLI, and
+`tests/support/db.ts` rewrites it to `sslmode=verify-full` for node-postgres.
+Hyperdrive connection strings keep `sslmode=require` (Hyperdrive's own
+origin TLS setting; `verify-full` there needs a CA certificate uploaded to
+Hyperdrive).
 
 ## 4. Deploy pipeline
 
