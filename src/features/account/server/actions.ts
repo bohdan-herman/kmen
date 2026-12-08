@@ -7,6 +7,7 @@ import { LOCALE_COOKIE, LOCALES } from "@/i18n/locale";
 import { getAuth, getRequestContext } from "@/server/auth/context";
 import { getDb } from "@/server/db/client";
 import { withUserTx } from "@/server/db/tx";
+import { safeNextPath } from "@/shared/auth/next-path";
 import { z } from "zod";
 
 const localeInput = z.object({ locale: z.enum(LOCALES) });
@@ -15,6 +16,13 @@ const localeInput = z.object({ locale: z.enum(LOCALES) });
 export async function signOutAction(): Promise<void> {
   await getAuth().api.signOut({ headers: await headers() });
   redirect("/sign-in");
+}
+
+/** "Not you?" on an invitation: sign out, then sign in again and come back (04 §1). */
+export async function switchAccountAction(form: FormData): Promise<void> {
+  await getAuth().api.signOut({ headers: await headers() });
+  const next = safeNextPath(String(form.get("next") ?? ""), "/app");
+  redirect(`/sign-in?next=${encodeURIComponent(next)}`);
 }
 
 /**

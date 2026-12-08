@@ -110,19 +110,22 @@ export async function acceptInvitationAction(token: unknown): Promise<Result<nul
 
 export interface DeleteOrganizationFormState {
   error: "MISMATCH" | "DEMO_LOCKED" | "FAILED" | null;
+  /** What was typed, kept on error (02 §11). */
+  confirmName: string;
 }
 
 export async function deleteOrganizationFormAction(
   _previous: DeleteOrganizationFormState,
   form: FormData,
 ): Promise<DeleteOrganizationFormState> {
+  const confirmName = String(form.get("confirmName") ?? "");
   const ctx = await member(form.get("orgId"));
   if (ctx === null) {
-    return { error: "FAILED" };
+    return { error: "FAILED", confirmName };
   }
-  const result = await deleteOrganization(getDb(), ctx, { confirmName: String(form.get("confirmName") ?? "") });
+  const result = await deleteOrganization(getDb(), ctx, { confirmName });
   if (!result.ok) {
-    return { error: result.code === "VALIDATION" ? "MISMATCH" : result.code === "DEMO_LOCKED" ? "DEMO_LOCKED" : "FAILED" };
+    return { error: result.code === "VALIDATION" ? "MISMATCH" : result.code === "DEMO_LOCKED" ? "DEMO_LOCKED" : "FAILED", confirmName };
   }
   redirect("/app");
 }

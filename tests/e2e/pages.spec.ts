@@ -44,7 +44,7 @@ test.describe("not-found page", () => {
     const response = await page.goto("/this/does/not/exist");
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1, name: "Stránka nenalezena." })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Přejít na přehled" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("link", { name: "Přejít na přehled" })).toHaveAttribute("href", "/app");
     await page.waitForLoadState("networkidle");
     expect(problems).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { Building2, FileSpreadsheet } from "lucide-react";
+import { Building2, FileSpreadsheet, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
@@ -48,30 +48,30 @@ export default async function OverviewPage({ params }: PageProps<"/app/[orgId]">
           <li>{t("step3")}</li>
         </ol>
       </div>
+      {/* Interim until M5/M7 (04 §2): the two actions cannot run yet, so the reason
+          sits right under them, the sandbox sentence waits, and inviting colleagues
+          is the action that works. */}
       <div className="flex flex-col gap-2">
-        <div className="flex flex-col gap-2 md:flex-row">
+        <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
           <button type="button" disabled aria-describedby="overview-coming" className={buttonClasses("primary", "md")}>
-            <FileSpreadsheet size={16} {...ICON} />
+            <FileSpreadsheet size={16} {...ICON} className="shrink-0" />
             {t("loadSample")}
           </button>
           <button type="button" disabled aria-describedby="overview-coming" className={buttonClasses("secondary", "md")}>
-            <Building2 size={16} {...ICON} />
+            <Building2 size={16} {...ICON} className="shrink-0" />
             {t("addInsurer")}
           </button>
+          {member.role === "owner" ? (
+            <Link href={`/app/${orgId}/settings/members`} className={buttonClasses("secondary", "md")}>
+              <UserPlus size={16} {...ICON} className="shrink-0" />
+              {t("inviteLink")}
+            </Link>
+          ) : null}
         </div>
-        <p className="text-sm text-fg-muted">{t("sandboxNote")}</p>
         <p id="overview-coming" className="text-sm text-fg-muted">
           {t("comingSoon")}
         </p>
       </div>
-      {member.role === "owner" ? (
-        <p className="text-base text-fg-muted">
-          {t("inviteColleagues")}{" "}
-          <Link href={`/app/${orgId}/settings/members`} className={buttonClasses("link")}>
-            {t("inviteLink")}
-          </Link>
-        </p>
-      ) : null}
     </section>
   );
 }

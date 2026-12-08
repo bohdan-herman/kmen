@@ -4,7 +4,7 @@
   },
   "Common": {
     "skipToContent": "Skip to content",
-    "offline": "You're offline. Actions will be sent when you reconnect.",
+    "offline": "You're offline. Changes can't be saved until you reconnect.",
     "offlineReason": "No connection",
     "languageSwitch": "Language",
     "close": "Close",
@@ -15,7 +15,7 @@
     "unavailable": "This isn't working right now. Try again in a few minutes.",
     "statusCode": "Code {code}",
     "retry": "Try again",
-    "sectionError": "This part couldn't be loaded. The server didn't answer in time."
+    "sectionError": "This part couldn't be loaded."
   },
   "Home": {
     "lead": "Commission reconciliation for independent insurance brokers: insurer statements, the book of business and advisor payouts in one place.",
@@ -96,7 +96,6 @@
     "addInsurer": "Add insurer",
     "sandboxNote": "The sample is created as a separate organisation and deleted after 7 days.",
     "comingSoon": "The sample brokerage and insurer settings arrive in upcoming releases.",
-    "inviteColleagues": "Meanwhile, you can invite colleagues.",
     "inviteLink": "Invite colleagues",
     "advisorWelcome": "Welcome to Kmen.",
     "advisorBody": "Once a manager imports the first statements, your deadlines and payouts appear here."
@@ -109,7 +108,8 @@
     "submitting": "Creating…",
     "nameInvalid": "The name needs 2 to 120 characters.",
     "failed": "The organisation couldn't be created. Try again.",
-    "noOrganizations": "You're not a member of any organisation yet. Create your own, or open an invitation link from a colleague."
+    "noOrganizations": "You're not a member of any organisation yet. Create your own, or open an invitation link from a colleague.",
+    "cancel": "Cancel"
   },
   "Settings": {
     "title": "Settings",
@@ -178,9 +178,9 @@
   },
   "Invite": {
     "title": "Invitation",
-    "invitation": "{inviter} invites you to {org} as {role}.",
-    "invitationAdvisor": "{inviter} invites you to {org} as the advisor {advisor}.",
-    "invitationNoInviter": "You're invited to {org} as {role}.",
+    "invitation": "{inviter} invites you to the organisation <orgName>{org}</orgName> as {role}.",
+    "invitationAdvisor": "{inviter} invites you to the organisation <orgName>{org}</orgName> as the advisor <advisorName>{advisor}</advisorName>.",
+    "invitationNoInviter": "You're invited to the organisation <orgName>{org}</orgName> as {role}.",
     "accept": "Accept invitation",
     "accepting": "Accepting…",
     "signInFirst": "Sign in or create an account to accept.",
@@ -193,7 +193,9 @@
       "owner": "owner",
       "manager": "manager",
       "advisor": "advisor"
-    }
+    },
+    "notYou": "Not you?",
+    "switchAccount": "Sign in with another account"
   },
   "Profile": {
     "title": "Profile",
@@ -216,7 +218,7 @@
     "deleteTitle": "Delete organisation",
     "deleteBody": "Deletes {org} and all its data: book, statements, exceptions, payouts and members. This can't be undone.",
     "deleteOpen": "Delete organisation…",
-    "deleteConfirmLabel": "Type the organisation's name to confirm",
+    "deleteConfirmLabel": "To confirm, type: <name>{org}</name>",
     "deleteConfirm": "Delete organisation permanently",
     "deleting": "Deleting…",
     "deleteMismatch": "The name doesn't match. Type it exactly: {org}",

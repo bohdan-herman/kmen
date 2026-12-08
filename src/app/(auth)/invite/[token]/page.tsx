@@ -1,11 +1,15 @@
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 
 import { SignInForm } from "@/features/account/components/sign-in-form";
+import { switchAccountAction } from "@/features/account/server/actions";
 import { AcceptInvitation } from "@/features/orgs/components/accept-invitation";
 import { acceptInvitationAction } from "@/features/orgs/server/actions";
 import { previewInvitation } from "@/features/orgs/server/invitations";
 import { getRequestContext } from "@/server/auth/context";
 import { getDb } from "@/server/db/client";
+import { resolveLocale } from "@/i18n/locale";
+import { formatDate } from "@/shared/format";
 import { buttonClasses } from "@/shared/ui/styles";
 
 export async function generateMetadata() {
@@ -13,22 +17,29 @@ export async function generateMetadata() {
   return { title: `${t("title")} · Kmen`, referrer: "no-referrer" as const };
 }
 
+/** Names in font-medium; short ones never break, so "s.r.o." cannot start a line (04 §1). */
+function nameTag(text: string) {
+  return function NameTag(chunks: ReactNode) {
+    return <span className={text.length < 40 ? "font-medium whitespace-nowrap" : "font-medium"}>{chunks}</span>;
+  };
+}
+
 /** Invitation accept (04-screens §1): who invites you, where, as what — then sign in or sign up and accept. */
 export default async function InvitePage({ params }: PageProps<"/invite/[token]">) {
   const { token } = await params;
-  const [preview, user, t, ta, format] = await Promise.all([
+  const [preview, user, t, ta, locale] = await Promise.all([
     previewInvitation(getDb(), token),
     getRequestContext(),
     getTranslations("Invite"),
     getTranslations("Auth"),
-    getFormatter(),
+    getLocale(),
   ]);
   const here = `/invite/${token}`;
 
   if (preview.status !== "valid") {
     const message =
       preview.status === "expired"
-        ? t("expired", { date: format.dateTime(preview.expiresAt, { day: "numeric", month: "numeric", year: "numeric" }) })
+        ? t("expired", { date: formatDate(preview.expiresAt, resolveLocale(locale)) })
         : preview.status === "used"
           ? t("used")
           : t("invalid");
@@ -46,12 +57,13 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
   }
 
   const role = t(`roles.${preview.role}`);
+  const tags = { orgName: nameTag(preview.orgName), advisorName: nameTag(preview.advisorName ?? "") };
   const sentence =
     preview.inviterName === null
-      ? t("invitationNoInviter", { org: preview.orgName, role })
+      ? t.rich("invitationNoInviter", { org: preview.orgName, role, ...tags })
       : preview.advisorName === null
-        ? t("invitation", { inviter: preview.inviterName, org: preview.orgName, role })
-        : t("invitationAdvisor", { inviter: preview.inviterName, org: preview.orgName, advisor: preview.advisorName });
+        ? t.rich("invitation", { inviter: preview.inviterName, org: preview.orgName, role, ...tags })
+        : t.rich("invitationAdvisor", { inviter: preview.inviterName, org: preview.orgName, advisor: preview.advisorName, ...tags });
 
   return (
     <>
@@ -72,7 +84,14 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
         </section>
       ) : (
         <section className="flex flex-col gap-3">
-          <p className="text-sm text-fg-muted">{t("signedInAs", { email: user.email })}</p>
+          <form action={switchAccountAction} className="flex flex-wrap items-baseline gap-x-1 text-sm text-fg-muted">
+            <input type="hidden" name="next" value={here} />
+            <span>{t("signedInAs", { email: user.email })}</span>
+            <span>{t("notYou")}</span>
+            <button type="submit" className={buttonClasses("link")}>
+              {t("switchAccount")}
+            </button>
+          </form>
           <AcceptInvitation token={token} accept={acceptInvitationAction} />
         </section>
       )}

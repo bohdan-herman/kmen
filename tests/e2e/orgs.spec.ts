@@ -147,11 +147,14 @@ test.describe("organisation settings", () => {
     await page.goto(`/app/${orgId}/settings/organization`);
     await page.getByRole("button", { name: "Smazat organizaci…" }).click();
     const dialog = page.getByRole("alertdialog");
-    await dialog.getByLabel("Pro potvrzení napište název organizace").fill("Kancelář");
+    const confirmName = dialog.getByLabel("Pro potvrzení napište: Kancelář na smazání");
+    await confirmName.fill("Kancelář");
     await dialog.getByRole("button", { name: "Smazat organizaci natrvalo" }).click();
     await expect(dialog.getByText("Název nesouhlasí.", { exact: false })).toBeVisible();
+    // What was typed stays (02 §11).
+    await expect(confirmName).toHaveValue("Kancelář");
     await expectAccessible(page);
-    await dialog.getByLabel("Pro potvrzení napište název organizace").fill("Kancelář na smazání");
+    await confirmName.fill("Kancelář na smazání");
     await dialog.getByRole("button", { name: "Smazat organizaci natrvalo" }).click();
     await page.waitForURL(/\/app\/new$/);
     await expect(page.getByText("Zatím nejste členem žádné organizace.", { exact: false })).toBeVisible();

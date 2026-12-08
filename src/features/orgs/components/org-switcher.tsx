@@ -47,7 +47,7 @@ export function OrgSwitcher({ current, organizations, compact = false }: OrgSwit
           </MenuEntry>
         ))}
         <MenuDivider />
-        <MenuEntry id="new" href="/app/new" textValue={t("newOrganization")}>
+        <MenuEntry id="new" href={`/app/new?from=${current.id}`} textValue={t("newOrganization")}>
           <Plus size={16} {...ICON} className="shrink-0" />
           {t("newOrganization")}
         </MenuEntry>

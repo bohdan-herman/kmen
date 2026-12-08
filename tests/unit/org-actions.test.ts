@@ -112,15 +112,23 @@ describe("organisation actions", () => {
   });
 
   it("delete: refuses non-members, maps refusals, and leaves for /app when done", async () => {
-    expect(await actions.deleteOrganizationFormAction({ error: null }, form({ orgId: ORG, confirmName: "Javor" }))).toEqual({ error: "FAILED" });
+    expect(await actions.deleteOrganizationFormAction({ error: null, confirmName: "" }, form({ orgId: ORG, confirmName: "Javor" }))).toEqual({
+      error: "FAILED",
+      confirmName: "Javor",
+    });
     expect(data.deleteOrganization).not.toHaveBeenCalled();
     auth.getMembership.mockResolvedValue(member);
     for (const [code, error] of [["VALIDATION", "MISMATCH"], ["DEMO_LOCKED", "DEMO_LOCKED"], ["FORBIDDEN", "FAILED"]] as const) {
       data.deleteOrganization.mockResolvedValueOnce({ ok: false, code });
-      expect(await actions.deleteOrganizationFormAction({ error: null }, form({ orgId: ORG, confirmName: "x" }))).toEqual({ error });
+      expect(await actions.deleteOrganizationFormAction({ error: null, confirmName: "" }, form({ orgId: ORG, confirmName: "x" }))).toEqual({
+        error,
+        confirmName: "x",
+      });
     }
     data.deleteOrganization.mockResolvedValue({ ok: true, value: null });
-    await expect(actions.deleteOrganizationFormAction({ error: null }, form({ orgId: ORG, confirmName: "Javor" }))).rejects.toThrow("NEXT_REDIRECT /app");
+    await expect(actions.deleteOrganizationFormAction({ error: null, confirmName: "" }, form({ orgId: ORG, confirmName: "Javor" }))).rejects.toThrow(
+      "NEXT_REDIRECT /app",
+    );
     expect(data.deleteOrganization).toHaveBeenLastCalledWith("db", member, { confirmName: "Javor" });
   });
 });

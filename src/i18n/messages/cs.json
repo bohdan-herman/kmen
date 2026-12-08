@@ -4,7 +4,7 @@
   },
   "Common": {
     "skipToContent": "Přeskočit na obsah",
-    "offline": "Jste offline. Akce se odešlou, až se připojení obnoví.",
+    "offline": "Jste offline. Změny teď nejde uložit; až se připojení obnoví, půjde to znovu.",
     "offlineReason": "Bez připojení",
     "languageSwitch": "Jazyk",
     "close": "Zavřít",
@@ -15,7 +15,7 @@
     "unavailable": "Teď to nefunguje. Zkuste to za pár minut.",
     "statusCode": "Kód {code}",
     "retry": "Zkusit znovu",
-    "sectionError": "Tuto část se nepodařilo načíst. Server neodpověděl včas."
+    "sectionError": "Tuto část se nepodařilo načíst."
   },
   "Home": {
     "lead": "Odsouhlasení provizí pro nezávislé pojišťovací makléře: výpisy pojišťoven, kmen smluv a výplaty poradců na jednom místě.",
@@ -96,7 +96,6 @@
     "addInsurer": "Přidat pojišťovnu",
     "sandboxNote": "Ukázka se vytvoří jako samostatná organizace a za 7 dní se smaže.",
     "comingSoon": "Ukázková kancelář a správa pojišťoven přibudou v dalších verzích.",
-    "inviteColleagues": "Mezitím můžete pozvat kolegy.",
     "inviteLink": "Pozvat kolegy",
     "advisorWelcome": "Vítejte v Kmeni.",
     "advisorBody": "Až manažer nahraje první výpisy, uvidíte tu své termíny a výplaty."
@@ -109,7 +108,8 @@
     "submitting": "Zakládám…",
     "nameInvalid": "Název má mít 2 až 120 znaků.",
     "failed": "Organizaci se nepodařilo založit. Zkuste to znovu.",
-    "noOrganizations": "Zatím nejste členem žádné organizace. Založte vlastní, nebo otevřete odkaz s pozvánkou od kolegy."
+    "noOrganizations": "Zatím nejste členem žádné organizace. Založte vlastní, nebo otevřete odkaz s pozvánkou od kolegy.",
+    "cancel": "Zrušit"
   },
   "Settings": {
     "title": "Nastavení",
@@ -178,9 +178,9 @@
   },
   "Invite": {
     "title": "Pozvánka",
-    "invitation": "{inviter} vás zve do organizace {org} jako {role}.",
-    "invitationAdvisor": "{inviter} vás zve do organizace {org} jako poradce {advisor}.",
-    "invitationNoInviter": "Jste zváni do organizace {org} jako {role}.",
+    "invitation": "{inviter} vás zve do organizace <orgName>{org}</orgName> jako {role}.",
+    "invitationAdvisor": "{inviter} vás zve do organizace <orgName>{org}</orgName> jako poradce <advisorName>{advisor}</advisorName>.",
+    "invitationNoInviter": "Jste zváni do organizace <orgName>{org}</orgName> jako {role}.",
     "accept": "Přijmout pozvánku",
     "accepting": "Přijímám…",
     "signInFirst": "Pro přijetí se přihlaste, nebo si vytvořte účet.",
@@ -193,7 +193,9 @@
       "owner": "vlastník",
       "manager": "manažer",
       "advisor": "poradce"
-    }
+    },
+    "notYou": "Nejste to vy?",
+    "switchAccount": "Přihlásit se jiným účtem"
   },
   "Profile": {
     "title": "Profil",
@@ -216,7 +218,7 @@
     "deleteTitle": "Smazat organizaci",
     "deleteBody": "Smaže organizaci {org} a všechna její data: kmen, výpisy, výjimky, výplaty a členy. Nejde to vrátit.",
     "deleteOpen": "Smazat organizaci…",
-    "deleteConfirmLabel": "Pro potvrzení napište název organizace",
+    "deleteConfirmLabel": "Pro potvrzení napište: <name>{org}</name>",
     "deleteConfirm": "Smazat organizaci natrvalo",
     "deleting": "Mažu…",
     "deleteMismatch": "Název nesouhlasí. Napište ho přesně: {org}",

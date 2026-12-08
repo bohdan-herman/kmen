@@ -22,7 +22,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
-const { setLocaleAction, signOutAction } = await import("@/features/account/server/actions");
+const { setLocaleAction, signOutAction, switchAccountAction } = await import("@/features/account/server/actions");
 
 function form(locale: string): FormData {
   const data = new FormData();
@@ -40,6 +40,18 @@ describe("signOutAction", () => {
     expect(mocks.signOut).toHaveBeenCalledOnce();
     const [{ headers }] = mocks.signOut.mock.calls[0] as [{ headers: Headers }];
     expect(headers.get("cookie")).toBe("better-auth.session_token=abc");
+  });
+});
+
+describe("switchAccountAction", () => {
+  it("signs out and returns to the same-site page after signing in again, never off-site", async () => {
+    const next = new FormData();
+    next.set("next", "/invite/abc");
+    await expect(switchAccountAction(next)).rejects.toThrow("NEXT_REDIRECT /sign-in?next=%2Finvite%2Fabc");
+    expect(mocks.signOut).toHaveBeenCalledOnce();
+    const evil = new FormData();
+    evil.set("next", "https://evil.example");
+    await expect(switchAccountAction(evil)).rejects.toThrow("NEXT_REDIRECT /sign-in?next=%2Fapp");
   });
 });
 

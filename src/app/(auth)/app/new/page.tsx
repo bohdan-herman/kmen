@@ -6,6 +6,7 @@ import { createOrganizationFormAction } from "@/features/orgs/server/actions";
 import { listMyOrganizations } from "@/features/orgs/server/organizations";
 import { requireUser } from "@/server/auth/context";
 import { getDb } from "@/server/db/client";
+import { buttonClasses } from "@/shared/ui/styles";
 
 export async function generateMetadata() {
   const t = await getTranslations("NewOrganization");
@@ -14,17 +15,26 @@ export async function generateMetadata() {
 
 export default async function NewOrganizationPage({ searchParams }: PageProps<"/app/new">) {
   const user = await requireUser("/app/new");
-  const [{ reason }, organizations, t, messages] = await Promise.all([
+  const [{ reason, from }, organizations, t, messages] = await Promise.all([
     searchParams,
     listMyOrganizations(getDb(), user),
     getTranslations("NewOrganization"),
     getMessages(),
   ]);
+  // Back to the organisation the switcher was opened in, else the first one; none for a user without organisations.
+  const back = organizations.find((org) => org.id === from)?.id ?? organizations[0]?.id;
   return (
     <NextIntlClientProvider messages={{ Error: messages.Error, Common: messages.Common, NewOrganization: messages.NewOrganization }}>
       <h1 className="text-xl font-semibold">{t("title")}</h1>
       <p className="text-md text-fg-muted">{organizations.length === 0 ? t("noOrganizations") : t("lead")}</p>
       <CreateOrganizationForm action={createOrganizationFormAction} initialError={reason === "org-failed" ? "FAILED" : null} />
+      {back === undefined ? null : (
+        <p>
+          <a href={`/app/${back}`} className={buttonClasses("link")}>
+            {t("cancel")}
+          </a>
+        </p>
+      )}
     </NextIntlClientProvider>
   );
 }
