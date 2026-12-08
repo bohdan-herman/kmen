@@ -96,7 +96,7 @@
     "comingSoon": "The sample brokerage and insurer settings arrive in upcoming releases.",
     "inviteColleagues": "Meanwhile, you can invite colleagues.",
     "inviteLink": "Invite colleagues",
-    "advisorWelcome": "Welcome to {org}.",
+    "advisorWelcome": "Welcome to Kmen.",
     "advisorBody": "Once a manager imports the first statements, your deadlines and payouts appear here."
   },
   "NewOrganization": {
@@ -119,7 +119,7 @@
   },
   "Members": {
     "title": "Members",
-    "lead": "People with access to {org}.",
+    "lead": "People with access to {org} and their roles",
     "invite": "Invite",
     "colName": "Name",
     "colEmail": "Email",
@@ -132,7 +132,7 @@
     "remove": "Remove",
     "removeLabel": "Remove {name}",
     "removeTitle": "Remove {name}?",
-    "removeBody": "{name} loses access to {org}. The data they created stays.",
+    "removeBody": "{name} loses access. The data they created in {org} stays.",
     "removeConfirm": "Remove member",
     "removed": "Member removed.",
     "roleChanged": "Role changed.",

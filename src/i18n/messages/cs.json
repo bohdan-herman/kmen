@@ -96,7 +96,7 @@
     "comingSoon": "Ukázková kancelář a správa pojišťoven přibudou v dalších verzích.",
     "inviteColleagues": "Mezitím můžete pozvat kolegy.",
     "inviteLink": "Pozvat kolegy",
-    "advisorWelcome": "Vítejte v kanceláři {org}.",
+    "advisorWelcome": "Vítejte v Kmeni.",
     "advisorBody": "Až manažer nahraje první výpisy, uvidíte tu své termíny a výplaty."
   },
   "NewOrganization": {
@@ -119,7 +119,7 @@
   },
   "Members": {
     "title": "Členové",
-    "lead": "Lidé s přístupem do {org}.",
+    "lead": "Lidé s přístupem do {org} a jejich role",
     "invite": "Pozvat",
     "colName": "Jméno",
     "colEmail": "E-mail",
@@ -132,7 +132,7 @@
     "remove": "Odebrat",
     "removeLabel": "Odebrat {name}",
     "removeTitle": "Odebrat {name}?",
-    "removeBody": "{name} ztratí přístup do {org}. Data, která vytvořil(a), zůstanou.",
+    "removeBody": "{name} ztratí přístup. Data, která v {org} vytvořil(a), zůstanou.",
     "removeConfirm": "Odebrat člena",
     "removed": "Člen odebrán.",
     "roleChanged": "Role změněna.",

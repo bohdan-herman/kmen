@@ -44,7 +44,7 @@ describe("RemoveMember", () => {
     wrap(<RemoveMember orgId="o" orgName="Javor" membershipId="m" name="Petra" isDisabled={false} remove={remove} />);
     await userEvent.click(screen.getByRole("button", { name: "Odebrat Petra" }));
     const dialog = screen.getByRole("alertdialog");
-    expect(within(dialog).getByText("Petra ztratí přístup do Javor.", { exact: false })).toBeInTheDocument();
+    expect(within(dialog).getByText("Petra ztratí přístup. Data, která v Javor vytvořil(a), zůstanou.")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Odebrat člena" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(cs.Members.lastOwner);
     expect(remove).toHaveBeenCalledWith("o", { membershipId: "m" });

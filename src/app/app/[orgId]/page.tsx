@@ -23,7 +23,10 @@ export default async function OverviewPage({ params }: PageProps<"/app/[orgId]">
   if (member.role === "advisor") {
     return (
       <section className="flex max-w-prose flex-col gap-3">
-        <h1 className="text-xl font-semibold">{t("advisorWelcome", { org: member.orgName })}</h1>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-semibold">{t("advisorWelcome")}</h1>
+          <p className="text-sm text-fg-muted">{member.orgName}</p>
+        </div>
         <p className="text-md text-fg-muted">{t("advisorBody")}</p>
       </section>
     );

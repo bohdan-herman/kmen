@@ -56,7 +56,8 @@ test.describe("invitations (US-02)", () => {
     await advisor.getByRole("button", { name: "Přijmout pozvánku" }).click({ timeout: 30_000 });
     // Accepting redirects inside a server action: a client-side navigation without a load event.
     await expect(advisor).toHaveURL(new RegExp(`/app/${orgId}$`));
-    await expect(advisor.getByRole("heading", { name: "Vítejte v kanceláři Javor & Partneři s.r.o." })).toBeVisible();
+    await expect(advisor.getByRole("heading", { name: "Vítejte v Kmeni." })).toBeVisible();
+    await expect(advisor.getByText("Až manažer nahraje první výpisy", { exact: false })).toBeVisible();
 
     // Advisors do not manage members or the organisation.
     await advisor.goto(`/app/${orgId}/settings/members`);
@@ -111,7 +112,7 @@ test.describe("members (04-screens §11)", () => {
 
     await page.getByRole("button", { name: "Odebrat Jana Horáková" }).filter({ visible: true }).click();
     const confirm = page.getByRole("alertdialog");
-    await expect(confirm.getByText("Jana Horáková ztratí přístup do Kancelář Svoboda.", { exact: false })).toBeVisible();
+    await expect(confirm.getByText("Jana Horáková ztratí přístup. Data, která v Kancelář Svoboda vytvořil(a), zůstanou.")).toBeVisible();
     await expectAccessible(page);
     await confirm.getByRole("button", { name: "Odebrat člena" }).click();
     await expect(page.getByText("Jana Horáková")).toHaveCount(0);
