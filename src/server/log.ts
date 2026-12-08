@@ -27,6 +27,8 @@ const ALLOWED_FIELDS = [
   "code",
   "sqlState",
   "errorName",
+  "digest",
+  "routeType",
 ] as const;
 
 type AllowedField = (typeof ALLOWED_FIELDS)[number];
