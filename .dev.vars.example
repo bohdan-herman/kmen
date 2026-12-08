@@ -4,3 +4,7 @@
 NEXTJS_ENV=development
 APP_ENV=local
 APP_URL=http://localhost:3000
+# Optional: enables the deep /api/health check (header x-health-token).
+# Generate a local value with `openssl rand -hex 32`; deployed environments get a
+# fresh one on every deploy from the deploy workflow.
+# HEALTH_CHECK_TOKEN=

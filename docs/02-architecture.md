@@ -445,7 +445,7 @@ UUIDs; money in DTOs is `number` (haléře, safe integer asserted).
 | `GET /api/exports/payouts/{periodId}` | manager | Payout CSV from snapshots | CSV, audited |
 | `POST /api/ai/suggest-mapping` | manager | Mapping suggestion (M8) | `{ orgId, insurerId, headerRows: string[][].max(3), sampleRows: string[][].max(10), columnCount: int.max(40) }` (≤ 16 KB) → `{ mapping: MappingSpec, confidence: Record<field, 'high'|'medium'|'low'> }` |
 | `POST /api/vitals` | any | Web-vitals beacon (10 % sample) | `{ name: enum(LCP,INP,CLS,TTFB), value: number, route: string.max(100) }` |
-| `GET /api/health` | public | Liveness + DB round trip (no data) | `{ ok, db: 'up'|'down', version }` |
+| `GET /api/health` | public: liveness only, **never touches the database**; with header `x-health-token` (compared in constant time with the `HEALTH_CHECK_TOKEN` secret): also a DB round trip through Hyperdrive as `kmen_app` → `kmen_user` under RLS (no data) | Smoke tests; the public form exists so external pingers cannot keep Neon awake (T-DOS-03) | public `{ ok: true, version }`; with a valid token `{ ok, db: 'up'|'down', version }` (503 when down); wrong or unconfigured token `401 { ok: false }` |
 
 ### 9.2 Server actions (all re-authorise inside)
 
@@ -547,7 +547,7 @@ move the floor are re-measured and recorded in `docs/perf/baseline.md`.
 | **Total** | | **≈ $5/month** (+ cents of AI usage, capped at $10) | |
 
 Neon limit breach → compute suspended until next month (SQLSTATE `53000`):
-`/api/health` reports it, and the README explains the demo's free-tier nature.
+the deep health check reports `db: down`, the app shows the "out of capacity" system page, and the README explains the demo's free-tier nature.
 
 ### 11.4 Availability, durability, privacy
 
@@ -597,6 +597,7 @@ Neon limit breach → compute suspended until next month (SQLSTATE `53000`):
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | build-time var | GitHub Actions env / `.env.local` | no | Turnstile widget |
 | `TURNSTILE_SECRET_KEY` | secret | `wrangler secret put` / `.dev.vars` | **yes** | siteverify |
 | `BETTER_AUTH_SECRET` | secret | `wrangler secret put` / `.dev.vars` | **yes** | session signing |
+| `HEALTH_CHECK_TOKEN` | secret, optional | generated per deploy by the deploy workflow (`openssl rand -hex 32` → `wrangler secret put`); `.dev.vars` locally; unset = deep check disabled | **yes** (short-lived) | enables the deep `/api/health` check; nobody stores it — the next deploy replaces it |
 | `DEMO_ACCOUNT_PASSWORD` | secret | `wrangler secret put` / `.dev.vars` | not sensitive (shown on the sign-in page) but kept out of git so secret scanners stay meaningful | demo seed and sign-in panel |
 | `AI_MAPPING_ENABLED`, `AI_MONTHLY_BUDGET_USD`, `AI_MODEL` | vars | `wrangler.jsonc` | no | feature flag, budget, model id |
 | `AI_GATEWAY_BASE_URL` | var | `wrangler.jsonc` | no | `https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/anthropic` |

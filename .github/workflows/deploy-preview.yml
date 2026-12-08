@@ -54,9 +54,23 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - name: Smoke test /api/health through Hyperdrive
+      # The deep health check needs a token. A fresh random one per deploy is set
+      # as a Worker secret (the deploy token has Workers Scripts: Edit), so the
+      # owner never manages it and an old token stops working at the next deploy.
+      # The public endpoint answers liveness only and never touches the database.
+      - name: Smoke test /api/health (public liveness, then Hyperdrive + RLS with a per-deploy token)
         run: |
-          body=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
-            https://kmen-preview.bohdan-herman.workers.dev/api/health)
-          echo "$body"
-          echo "$body" | jq -e '.ok == true and .db == "up"'
+          url=https://kmen-preview.bohdan-herman.workers.dev/api/health
+          public=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors "$url")
+          echo "public: $public"
+          echo "$public" | jq -e '.ok == true and (has("db") | not)'
+          token=$(openssl rand -hex 32)
+          echo "::add-mask::$token"
+          printf '%s' "$token" | npx wrangler secret put HEALTH_CHECK_TOKEN --env preview
+          deep=$(curl --fail --silent --show-error --retry 10 --retry-delay 3 --retry-all-errors \
+            --header "x-health-token: $token" "$url")
+          echo "deep: $deep"
+          echo "$deep" | jq -e '.ok == true and .db == "up"'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

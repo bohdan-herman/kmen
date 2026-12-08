@@ -87,7 +87,8 @@
    Optional: `NEON_API_KEY`, `NEON_PROJECT_ID` for the load-test branch.
 10. **(owner's go-ahead)** First deploy to `kmen-preview`: set the repository variable
     `DEPLOY_PREVIEW=true` and push `main` (workflow `deploy-preview.yml`: migrate →
-    invariants → OpenNext build → deploy → `/api/health` smoke test), or run it by
+    invariants → OpenNext build → deploy → `/api/health` smoke test: public
+    liveness, then the deep check with a per-deploy token the workflow sets itself), or run it by
     hand with `workflow_dispatch`. `APP_URL` is already set:
     `https://kmen-preview.bohdan-herman.workers.dev` (preview),
     `https://kmen.bohdan-herman.workers.dev` (production).
@@ -99,7 +100,9 @@
   CodeQL separately.
 - Push to `main`: `prisma migrate deploy` (preview branch, owner URL) →
   `opennextjs-cloudflare build` → `wrangler deploy --env preview` → smoke test
-  `/api/health` → Lighthouse CI against preview.
+  `/api/health` (public liveness; then `wrangler secret put HEALTH_CHECK_TOKEN`
+  with a fresh random value and the deep check through Hyperdrive + RLS) →
+  Lighthouse CI against preview.
 - Production: manual `workflow_dispatch` with environment approval: Neon
   snapshot (manual in Console on Free: one snapshot) → `migrate deploy` →
   `wrangler deploy` → smoke test. Rollback: `wrangler rollback` for code; for

@@ -1,14 +1,13 @@
 import { getDb } from "@/server/db/client";
 import { checkDatabase } from "@/server/db/health";
+import { getServerEnv } from "@/server/env";
+import { handleHealthRequest } from "@/server/health/handler";
 
-/**
- * Liveness and one database round trip through the runtime role path; no data
- * is read or returned (architecture §9.1).
- */
-export async function GET(): Promise<Response> {
-  const db = await checkDatabase(getDb());
-  return Response.json(
-    { ok: db === "up", db, version: process.env.KMEN_BUILD_ID ?? "unknown" },
-    { status: db === "up" ? 200 : 503, headers: { "Cache-Control": "no-store" } },
-  );
+/** Liveness for everyone; the database check only with the deploy's token (architecture §9.1). */
+export async function GET(request: Request): Promise<Response> {
+  return handleHealthRequest(request, {
+    version: process.env.KMEN_BUILD_ID ?? "unknown",
+    expectedToken: () => getServerEnv().HEALTH_CHECK_TOKEN,
+    checkDatabase: () => checkDatabase(getDb()),
+  });
 }

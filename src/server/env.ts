@@ -18,6 +18,8 @@ export const serverEnvSchema = z
     HYPERDRIVE: z.object({
       connectionString: z.string().regex(/^postgres(ql)?:\/\//, "expected a postgres:// URL"),
     }),
+    /** Enables the deep /api/health check; set per deploy by the deploy workflow. */
+    HEALTH_CHECK_TOKEN: z.string().min(32).optional(),
   })
   .refine((env) => env.APP_ENV === "local" || env.APP_URL.startsWith("https://"), {
     message: "APP_URL must use https outside local development",

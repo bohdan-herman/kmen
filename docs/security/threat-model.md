@@ -91,6 +91,7 @@ D denial of service · E elevation of privilege.
 | T-OUT-02 | T | **CSV/formula injection** in claim and payout exports (cells from statements like `=HYPERLINK(...)`) | Prefix cells starting with `= + - @ \t \r` with `'`; quote all fields; `Content-Disposition: attachment` | M4.6, M6.4 |
 | T-OUT-03 | I | Missing security headers / clickjacking | CSP (nonce, `frame-ancestors 'none'`, `worker-src 'self'`), HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`; asserted in e2e | M0.6, M9.1 |
 | T-R-01 | R | A manager denies closing a period or exporting payouts | `audit_events` append-only (no UPDATE/DELETE grants + trigger), request id, actor | M1.7, M6.1 |
+| T-DOS-03 | D | A public endpoint that touches the database (e.g. a health check polled by uptime pingers) keeps Neon from scaling to zero and drains the Free plan's CU-hours | Public `/api/health` reports Worker liveness only and never opens a connection; the database check needs header `x-health-token`, compared in constant time (SHA-256 of both, XOR) with the `HEALTH_CHECK_TOKEN` secret; the deploy workflow generates a fresh 256-bit token per deploy (`wrangler secret put`), uses it once for the smoke test and keeps it nowhere; wrong or unconfigured token → 401 with no database work | M1 |
 | T-DOS-01 | D | Expensive list queries (deep offsets, unindexed filters) | Keyset pagination only; HMAC-signed cursors; allowlisted sort/filter fields; `statement_timeout` 5 s on `kmen_app` | M5.1, M0.4 |
 
 ### TB2 — Worker ↔ Postgres (Hyperdrive) and TB8 (tenant/advisor isolation)

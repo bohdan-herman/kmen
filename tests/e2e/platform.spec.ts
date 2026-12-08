@@ -1,6 +1,9 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { devVar, expect, test } from "./fixtures";
+
+/** The deep-check header (architecture §9.1). */
+const HEALTH_TOKEN_HEADER = "x-health-token";
 
 interface ScriptTag {
   src: string | null;
@@ -33,11 +36,23 @@ const STATIC_HEADERS = {
 };
 
 test.describe("health", () => {
-  test("reports the database up through the runtime role path", async ({ request }) => {
+  test("reports liveness only to the public", async ({ request }) => {
     const response = await request.get("/api/health");
     expect(response.status()).toBe(200);
     expect(response.headers()["cache-control"]).toBe("no-store");
+    expect(await response.json()).toEqual({ ok: true, version: expect.any(String) });
+  });
+
+  test("reports the database up through Hyperdrive and the RLS path with the deploy token", async ({ request }) => {
+    const response = await request.get("/api/health", { headers: { [HEALTH_TOKEN_HEADER]: devVar("HEALTH_CHECK_TOKEN") } });
+    expect(response.status()).toBe(200);
     expect(await response.json()).toEqual({ ok: true, db: "up", version: expect.any(String) });
+  });
+
+  test("rejects a wrong token without a database check", async ({ request }) => {
+    const response = await request.get("/api/health", { headers: { [HEALTH_TOKEN_HEADER]: "not-the-token" } });
+    expect(response.status()).toBe(401);
+    expect(await response.json()).toEqual({ ok: false });
   });
 });
 

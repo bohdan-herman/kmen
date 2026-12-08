@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDb } from "@/server/db/client";
 import { checkDatabase } from "@/server/db/health";
 
-import { appDatabaseUrl } from "../support/db";
+import { appDatabaseUrl, createOwnerDb } from "../support/db";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -16,6 +16,20 @@ describe("checkDatabase", () => {
       expect(await checkDatabase(db)).toBe("up");
     } finally {
       await db.$disconnect();
+    }
+  });
+
+  it("stays up while organisations exist, because RLS shows none of them without a user", async () => {
+    const owner = createOwnerDb();
+    const db = createDb(appDatabaseUrl());
+    const user = await owner.user.create({ data: { name: "Health", email: `health-${crypto.randomUUID()}@example.com` } });
+    try {
+      await owner.organization.create({ data: { name: "Hidden", createdById: user.id } });
+      expect(await checkDatabase(db)).toBe("up");
+    } finally {
+      await owner.organization.deleteMany({ where: { createdById: user.id } });
+      await owner.user.delete({ where: { id: user.id } });
+      await Promise.all([owner.$disconnect(), db.$disconnect()]);
     }
   });
 

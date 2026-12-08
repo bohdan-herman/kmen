@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+
 import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
+import { parse } from "dotenv";
 
 /** WCAG 2.2 AA, as required by US-90. */
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -44,4 +47,17 @@ export { expect };
 export async function expectAccessible(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+}
+
+/**
+ * A value from `.dev.vars`, the local Worker's variables and secrets (CI writes
+ * the file before the e2e job). Throws when it is missing, so a test never
+ * silently skips its subject.
+ */
+export function devVar(name: string): string {
+  const value = parse(readFileSync(".dev.vars"))[name];
+  if (value === undefined || value === "") {
+    throw new Error(`${name} is not set in .dev.vars`);
+  }
+  return value;
 }

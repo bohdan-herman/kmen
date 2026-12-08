@@ -106,6 +106,7 @@ jobs:
       - name: E2E against the Worker in workerd (desktop + phone)
         run: |
           cp .dev.vars.example .dev.vars
+          echo "HEALTH_CHECK_TOKEN=$(openssl rand -hex 32)" >> .dev.vars
           npx playwright install --with-deps chromium
           npm run test:e2e
       - if: failure()

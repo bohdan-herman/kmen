@@ -27,13 +27,14 @@ external step), **open** (later milestone).
 | T-OUT-03 (base) | CSP (`frame-ancestors 'none'`, `worker-src 'self'`), HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP, `X-Frame-Options`; static assets via `public/_headers` | `src/server/security/headers.ts`, `public/_headers` | e2e `platform.spec.ts` › security headers, static assets | base (re-checked in M9.1) |
 | T-IN-03 (helper) | `Origin` must equal `APP_URL`'s origin on mutating route handlers | `src/server/security/origin.ts` | `tests/unit/origin.test.ts` | base (used by the first mutating handler, M2.4) |
 | T-PRIV-01 (part) | Structured logger with a field allowlist; errors reduced to name, code and SQLSTATE | `src/server/log.ts` | `tests/unit/log.test.ts`; `tests/integration/health.test.ts` (no credentials in the log line) | base (full allowlist and audit events: M1.7) |
+| T-DOS-03 | Public `/api/health` never touches the database; the deep check needs `x-health-token` = `HEALTH_CHECK_TOKEN` (constant-time compare), generated per deploy by the workflow | `src/server/health/handler.ts`, `src/server/security/constant-time.ts`, `src/server/db/health.ts`, `.github/workflows/deploy-preview.yml` | `tests/unit/health-handler.test.ts` (no DB call without/with a wrong token), `tests/unit/constant-time.test.ts`, `tests/integration/health.test.ts` (RLS shows no organisation), e2e `platform.spec.ts` › health | done (deployed run pending M0.7) |
 | T-AI-06 (part) | Secret names never in client bundles | `scripts/check-client-bundle.mjs` | CI job `build` | base (Anthropic key handling: M8) |
 
 ## Observations from M0 (for the architecture owner)
 
 | Ref | Observation | Proposal |
 |---|---|---|
-| M0-1 | `GET /api/health` is public and opens a database transaction. A client polling it every few minutes keeps Neon from scaling to zero; 0.25 CU × 730 h ≈ 182 CU-hours exceeds the Free plan's 100 CU-hours (T-DOS-02). Any public DB-touching endpoint shares this. | Apply `RL_API` per IP to `/api/health` and/or answer from a short-lived cached status; decide before the demo is public (M7). |
+| M0-1 | `GET /api/health` was public and opened a database transaction; a pinger every few minutes would keep Neon awake (0.25 CU × 730 h ≈ 182 CU-hours > the Free plan's 100). | **Resolved 2026-12-08:** public liveness only; deep check behind a per-deploy token (T-DOS-03). |
 | M0-2 | `npm audit` reported 3 high (`effect` ≤ 3.22.0 ReDoS via `prisma` CLI → `@prisma/config`) and 4 moderate (`terser` < 5.51.3 via `@opennextjs/aws` and Vite). Both are dev/build-time only. | Fixed with `overrides` (`effect` 3.22.6, `terser` 5.51.4) in `package.json`; remove them when Prisma and OpenNext ship the fixed versions. |
 | M0-3 | Node-runtime `proxy.ts` is "experimental" in OpenNext (build warning). | Keep the e2e header/redirect tests on every PR; fallback per ADR 0002. |
 

@@ -31,6 +31,12 @@ describe("parseServerEnv", () => {
     expect(() => parseServerEnv({ ...valid, APP_URL: "http://kmen.example.dev" })).toThrow(/APP_URL/);
   });
 
+  it("accepts an optional deep health-check token of at least 32 characters", () => {
+    const token = "a".repeat(64);
+    expect(parseServerEnv({ ...valid, HEALTH_CHECK_TOKEN: token }).HEALTH_CHECK_TOKEN).toBe(token);
+    expect(() => parseServerEnv({ ...valid, HEALTH_CHECK_TOKEN: "short" })).toThrow(/^Invalid server configuration: HEALTH_CHECK_TOKEN$/);
+  });
+
   it.each([
     ["an unknown environment", { ...valid, APP_ENV: "staging" }, "APP_ENV"],
     ["a non-http URL", { ...valid, APP_URL: "javascript:alert(1)" }, "APP_URL"],
