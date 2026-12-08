@@ -27,7 +27,7 @@
 | Queue | `kmen-jobs-preview` + `kmen-jobs-preview-dlq` | `kmen-jobs` + `kmen-jobs-dlq` | |
 | Rate limiting | namespaces 2101–2104 | 1101–1104 | in `wrangler.jsonc` |
 | Cron | same schedules | same schedules | UTC |
-| Turnstile widget | one widget, hostnames: `localhost`, preview and production hosts | | site key public, secret key secret |
+| Turnstile widget | one widget, hostnames: `localhost`, `kmen-preview.bohdan-herman.workers.dev`, `kmen.bohdan-herman.workers.dev` | | site key public, secret key secret |
 | AI Gateway (optional) | `kmen-preview` | `kmen` | authenticated; body logging off |
 
 ## 3. Bootstrap order (first time)
@@ -63,7 +63,8 @@
    npx wrangler queues create kmen-jobs && npx wrangler queues create kmen-jobs-dlq
    npx wrangler queues create kmen-jobs-preview && npx wrangler queues create kmen-jobs-preview-dlq
    ```
-7. **(user)** Turnstile: create a widget (managed mode) with the hostnames; site
+7. **(user)** Turnstile: create a widget (managed mode) with the hostnames `localhost`,
+   `kmen-preview.bohdan-herman.workers.dev`, `kmen.bohdan-herman.workers.dev`; site
    key → `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (GitHub Actions variable and
    `.env.local`); secret → `wrangler secret put TURNSTILE_SECRET_KEY [--env preview]`.
 8. **(user)** Secrets per environment:
@@ -80,8 +81,9 @@
    *Workers R2 Storage*, *Queues*, *Hyperdrive* edit only if CI should manage
    them), `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL_OWNER` per environment.
    Optional: `NEON_API_KEY`, `NEON_PROJECT_ID` for the load-test branch.
-10. **(engineer, M0)** First deploy of a hello-world to `kmen-preview`; fill
-    `APP_URL` with the `*.workers.dev` URL.
+10. **(engineer, M0)** First deploy of a hello-world to `kmen-preview`.
+    `APP_URL` is already set: `https://kmen-preview.bohdan-herman.workers.dev` (preview),
+    `https://kmen.bohdan-herman.workers.dev` (production).
 
 ## 4. Deploy pipeline
 

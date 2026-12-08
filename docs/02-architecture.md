@@ -571,8 +571,8 @@ Neon limit breach → compute suspended until next month (SQLSTATE `53000`):
 |---|---|---|---|---|---|---|
 | local | `next dev` (+ `opennextjs-cloudflare preview` for the real runtime) | Docker `postgres:18` | local connection string | Miniflare local | Miniflare local | developer |
 | CI | — | `postgres:18` service container | — | — | — | GitHub Actions |
-| preview | `kmen-preview` (workers.dev) | Neon branch `preview` | `kmen-preview` (caching off) | `kmen-statements-preview` | `kmen-jobs-preview` | push to `main` |
-| production | `kmen` (workers.dev or custom domain) | Neon branch `production` (the project's default branch) | `kmen-prod` (caching off) | `kmen-statements` | `kmen-jobs` | manual workflow / tag, with approval |
+| preview | `kmen-preview` (`https://kmen-preview.bohdan-herman.workers.dev`) | Neon branch `preview` | `kmen-preview` (caching off) | `kmen-statements-preview` | `kmen-jobs-preview` | push to `main` |
+| production | `kmen` (`https://kmen.bohdan-herman.workers.dev`, or a custom domain later) | Neon branch `production` (the project's default branch) | `kmen-prod` (caching off) | `kmen-statements` | `kmen-jobs` | manual workflow / tag, with approval |
 
 ### 13.1 Configuration inventory
 
