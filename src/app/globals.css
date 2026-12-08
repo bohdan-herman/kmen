@@ -28,10 +28,3 @@
     --k-gray-6: var(--k-gray-8);
   }
 }
-
-/* Touch layouts (02 §5): every control grows to the 44 px touch size. */
-@media (pointer: coarse) {
-  :root {
-    --k-control-md: var(--k-control-lg);
-  }
-}

@@ -15,10 +15,10 @@ interface NavLinkProps {
 
 const VARIANTS = {
   sidebar:
-    "flex h-8 items-center gap-2 rounded-md px-2 text-base text-fg-muted hover:bg-hover hover:text-fg " +
+    "flex h-(--k-control-md) shrink-0 items-center gap-2 rounded-md px-2 text-base text-fg-muted hover:bg-hover hover:text-fg " +
     "aria-[current=page]:bg-selected aria-[current=page]:font-medium aria-[current=page]:text-accent-text",
   rail:
-    "flex size-10 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg " +
+    "flex size-(--k-control-md) items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg " +
     "aria-[current=page]:bg-selected aria-[current=page]:text-accent-text",
   tabbar:
     "flex min-h-11 min-w-16 flex-1 flex-col items-center justify-center gap-0.5 text-xs text-fg-muted " +

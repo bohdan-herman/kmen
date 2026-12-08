@@ -1,6 +1,6 @@
 "use client";
 
-import { Languages, LogOut } from "lucide-react";
+import { ChevronsUpDown, Languages, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
@@ -43,7 +43,7 @@ export function UserMenu({ name, email, signOut, setLocale, compact = false }: U
   return (
     <MenuTrigger>
       <Button
-        className="flex min-h-10 min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-hover data-focus-visible:outline-2 data-focus-visible:outline-focus data-pressed:bg-pressed"
+        className="flex min-h-(--k-control-lg) min-w-(--k-control-lg) items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-hover data-pressed:bg-pressed"
       >
         <Avatar name={name} labelled={compact} />
         {compact ? (
@@ -52,10 +52,13 @@ export function UserMenu({ name, email, signOut, setLocale, compact = false }: U
             — {t("userMenu")}: {name}
           </span>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-base text-fg">
-            <span className="sr-only">{t("userMenu")}: </span>
-            {name}
-          </span>
+          <>
+            <span className="min-w-0 flex-1 truncate text-base text-fg">
+              <span className="sr-only">{t("userMenu")}: </span>
+              {name}
+            </span>
+            <ChevronsUpDown size={16} {...ICON} className="shrink-0 text-fg-subtle" />
+          </>
         )}
       </Button>
       <MenuPopover label={t("userMenu")} header={<span className="block truncate">{email}</span>}>

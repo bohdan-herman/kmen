@@ -21,11 +21,15 @@ interface SelectFieldProps {
   onSelectionChange: (key: string) => void;
   isDisabled?: boolean;
   size?: "sm" | "md";
+  /** Dialogs focus their first field (03 §12). */
+  autoFocus?: boolean;
 }
 
 const TRIGGER =
-  "flex w-full min-w-0 items-center justify-between gap-2 rounded-md border border-control bg-raised px-3 text-left text-fg outline-none " +
-  "hover:border-fg-subtle data-focus-visible:outline-2 data-focus-visible:outline-offset-2 data-focus-visible:outline-focus " +
+  // No outline classes: the global :focus-visible ring applies (03 §4 — in
+  // Tailwind 4 `outline-none` would also suppress a data-focus-visible ring).
+  "flex w-full min-w-0 items-center justify-between gap-2 rounded-md border border-control bg-raised px-3 text-left text-fg " +
+  "hover:border-fg-subtle " +
   "data-disabled:text-fg-disabled data-disabled:hover:border-control";
 
 /**
@@ -35,7 +39,17 @@ const TRIGGER =
  * (ADR 0015); rendered on the client, styles go through CSSOM and are allowed.
  * Until then an identical, inert trigger holds the place.
  */
-export function SelectField({ label, ariaLabel, description, options, selectedKey, onSelectionChange, isDisabled = false, size = "md" }: SelectFieldProps) {
+export function SelectField({
+  label,
+  ariaLabel,
+  description,
+  options,
+  selectedKey,
+  onSelectionChange,
+  isDisabled = false,
+  size = "md",
+  autoFocus = false,
+}: SelectFieldProps) {
   const hydrated = useHydrated();
   const height = size === "sm" ? "h-(--k-control-sm) text-sm" : "h-(--k-control-lg) text-md md:h-(--k-control-md) md:text-base";
   if (!hydrated) {
@@ -60,6 +74,7 @@ export function SelectField({ label, ariaLabel, description, options, selectedKe
         }
       }}
       isDisabled={isDisabled}
+      autoFocus={autoFocus}
       className="flex flex-col gap-1"
     >
       {label === undefined ? null : <Label className={LABEL_CLASSES}>{label}</Label>}

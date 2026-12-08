@@ -26,9 +26,9 @@ export function OrgSwitcher({ current, organizations, compact = false }: OrgSwit
   return (
     <MenuTrigger>
       <Button
-        className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-hover data-focus-visible:outline-2 data-focus-visible:outline-focus data-pressed:bg-pressed"
+        className={`flex min-h-(--k-control-lg) min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-hover data-pressed:bg-pressed ${compact ? "w-auto max-w-full" : "w-full"}`}
       >
-        <span className="flex min-w-0 flex-1 flex-col">
+        <span className={`flex min-w-0 flex-col ${compact ? "" : "flex-1"}`}>
           <span className="sr-only">{t("orgSwitcher")}: </span>
           <span className="flex items-center gap-1.5">
             <span className="truncate text-base font-semibold text-fg">{current.name}</span>
