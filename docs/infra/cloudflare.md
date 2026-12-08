@@ -1,6 +1,6 @@
 # Infrastructure: Cloudflare + Neon
 
-> Stage: ARCHITECT · 2026-12-08. Draft config: [`wrangler.jsonc`](../../wrangler.jsonc).
+> Stage: ARCHITECT · 2026-12-08, updated in M0. Config: [`wrangler.jsonc`](../../wrangler.jsonc).
 > Nothing here has been created yet. Every step marked **(user)** needs the
 > project owner's own account and is done by hand. Commands are for reference;
 > they become scripts where sensible (`scripts/infra/*.sh`), without secrets.
@@ -38,8 +38,12 @@
    Store it as `DATABASE_URL_OWNER` in GitHub environment secrets (`preview`,
    `production`) and in the local `.env` (gitignored) only if you want to run
    migrations against Neon from your machine.
-2. **(engineer, M0)** Run `npx prisma@7 migrate deploy` against the `production` branch: creates
-   schemas, roles `kmen_user` and `kmen_app` (no password), tables and policies.
+2. **(owner's go-ahead)** Run `npx prisma@7 migrate deploy` against the branch with its
+   owner URL (`DATABASE_URL_OWNER=… npx prisma@7 migrate deploy`): creates schemas,
+   roles `kmen_user` and `kmen_app` (no password), tables and policies. For `preview`
+   the deploy workflow does this on every push to `main`; then
+   `DATABASE_URL_OWNER=… npx vitest run --project integration tests/integration/db-invariants.test.ts`
+   checks the roles, grants and RLS on Neon.
 3. **(user)** In the Neon SQL editor on branch `production` (the default branch; older Neon projects call it `main`):
    `ALTER ROLE kmen_app WITH PASSWORD '<generated, ≥ 60 bits of entropy>';`
    Do **not** create this role in the Console (Console roles join
@@ -81,8 +85,11 @@
    *Workers R2 Storage*, *Queues*, *Hyperdrive* edit only if CI should manage
    them), `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL_OWNER` per environment.
    Optional: `NEON_API_KEY`, `NEON_PROJECT_ID` for the load-test branch.
-10. **(engineer, M0)** First deploy of a hello-world to `kmen-preview`.
-    `APP_URL` is already set: `https://kmen-preview.bohdan-herman.workers.dev` (preview),
+10. **(owner's go-ahead)** First deploy to `kmen-preview`: set the repository variable
+    `DEPLOY_PREVIEW=true` and push `main` (workflow `deploy-preview.yml`: migrate →
+    invariants → OpenNext build → deploy → `/api/health` smoke test), or run it by
+    hand with `workflow_dispatch`. `APP_URL` is already set:
+    `https://kmen-preview.bohdan-herman.workers.dev` (preview),
     `https://kmen.bohdan-herman.workers.dev` (production).
 
 ## 4. Deploy pipeline
@@ -128,21 +135,29 @@
 | `30 1 * * *` | enqueue `reset_demo`; enqueue deletion of expired sandboxes |
 | `0 2 1 * *` | regenerate the demo organisation for the new month |
 
-Each run wakes Neon once for seconds; CU impact is negligible. Local testing:
-`curl "http://localhost:8787/cdn-cgi/local/scheduled?cron=15+1+*+*+*"`.
+Each run wakes Neon once for seconds; CU impact is negligible. Local testing
+(verified in M0 against the custom `worker.ts` entry, after `npm run cf:build`):
+`npx wrangler dev --test-scheduled`, then
+`curl "http://localhost:8787/__scheduled?cron=15+1+*+*+*"`.
 
 ## 7. Local development
 
-- `docker compose up -d` → Postgres 18 on `localhost:5432` (superuser for
-  migrations; `kmen_app` with a local-only password set by a dev bootstrap
-  script).
-- `npx prisma@7 migrate dev` → schema + roles + policies.
+- `npm run db:up` → Postgres 18 in Docker on `localhost:57432` (superuser
+  `postgres` for migrations, credentials in `docker-compose.yml`, local only).
+- `npm run db:setup` → `prisma migrate deploy` + sets the local-only password of
+  `kmen_app` (`scripts/db/local-app-password.sql`), matching
+  `localConnectionString` in `wrangler.jsonc`.
+- `.env.db` (from `.env.db.example`) holds the tooling URLs for the Prisma CLI and
+  the integration tests. Not `.env`: Next.js, OpenNext and Wrangler load `.env`,
+  and OpenNext bundles it into the Worker.
+- `.dev.vars` (from `.dev.vars.example`) holds the Worker's local vars and
+  secrets (`APP_ENV=local`, `APP_URL=http://localhost:3000`).
 - `npm run dev` → `next dev` with `initOpenNextCloudflareForDev()` so bindings
   (Hyperdrive via `localConnectionString`, R2, Queues, rate limits) are emulated
   by Miniflare.
-- `npm run preview` → `opennextjs-cloudflare build && opennextjs-cloudflare preview`
-  to test in the real Workers runtime (queue/cron handlers included).
-- `.dev.vars` (gitignored) holds local secrets; `.dev.vars.example` lists names.
+- `npm run preview` → `opennextjs-cloudflare build && opennextjs-cloudflare preview
+  --port 3000` to test in the real Workers runtime (queue/cron handlers included).
+  It needs no Cloudflare login.
 
 ## 8. Quota monitoring
 

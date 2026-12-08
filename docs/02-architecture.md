@@ -116,15 +116,15 @@ and feature `server/` modules that take an authenticated context and return DTOs
 
 ```text
 worker.ts                      # custom Worker entry: fetch (OpenNext) + queue + scheduled
-proxy.ts                       # CSP nonce + cookie-presence redirect only (never authorisation)
 prisma/
   schema.prisma                # tables, enums, indexes (ADR 0005)
   migrations/                  # Prisma DDL + hand-written SQL (roles, RLS, triggers)
 prisma.config.ts               # owner DATABASE_URL for migrate only
-db/rls.sql                     # architect's draft → folded into migrations in M0/M1, then deleted
+db/rls.sql, db/schema.draft.prisma  # architect's drafts of what M1.5 migrates; deleted after M1.5
 src/
+  proxy.ts                     # CSP nonce + cookie-presence redirect only (never authorisation)
   app/
-    (marketing)/               # landing, legal — static
+    (marketing)/               # landing, legal (rendered per request for the CSP nonce, ADR 0015)
     (auth)/sign-in, sign-up, invite/[token]
     app/[orgId]/               # every tenant page; orgId validated as UUID
       overview/ statements/ statements/import/ inbox/ book/ book/[policyId]/
@@ -223,7 +223,7 @@ only; `server` never imports `features/*/components`; `imports/parser` and
 ### 6.4 Authorisation layers
 
 1. Edge: Turnstile on sign-up; Rate Limiting per IP (auth) and per user (API).
-2. `proxy.ts`: cookie-presence redirect for UX. Not a security boundary.
+2. `src/proxy.ts`: cookie-presence redirect for UX. Not a security boundary.
 3. Server action / route handler: zod parse → `getRequestContext()` →
    `requireRole()` → feature server function. Mutating route handlers also check
    `Origin`; server actions rely on Next's origin check + `SameSite=Lax`.
@@ -498,7 +498,7 @@ No MCP server in the MVP.
 | INP (p75) | ≤ 200 ms field; lab: select-all 1,000 rows + bulk action ≤ 100 ms, filter keystroke ≤ 100 ms | Playwright + Event Timing, field beacon |
 | CLS | ≤ 0.05 | Lighthouse, field |
 | TTFB, warm (CZ) | ≤ 600 ms p75 on app routes | field beacon, k6 |
-| First-load JS (gzip) | landing, sign-in ≤ 120 KB; app shell + inbox ≤ 190 KB; book ≤ 200 KB; import ≤ 210 KB; **parser worker ≤ 300 KB, lazy** | `next build` output + size-limit check in CI |
+| First-load JS (gzip) | landing, sign-in ≤ 120 KB; app shell + inbox ≤ 190 KB; book ≤ 200 KB; import ≤ 210 KB; **parser worker ≤ 300 KB, lazy** | Playwright measures the JS each route loads (`tests/e2e/budgets.spec.ts`; Next.js 16 no longer reports per-route sizes); size-limit for the parser worker chunk (M2.7). M0: Next.js 16.5 + React 19.3 alone load 133 KB, landing 152.5 KB — see `docs/perf/baseline.md` |
 | Main thread during import | no long task > 50 ms | Playwright trace on the 11-file fixture |
 | Parse throughput | 50k rows (11 files, ~6 MB) ≤ 3.0 s on the CI runner, ≤ 2.0 s on an M1-class laptop | `perf/parse-bench` in Playwright |
 | Virtualised tables | ≤ 60 rows in the DOM; no long task > 50 ms while scrolling 7,000 rows | Playwright trace |
@@ -593,12 +593,13 @@ Neon limit breach → compute suspended until next month (SQLSTATE `53000`):
 | `AI_GATEWAY_BASE_URL` | var | `wrangler.jsonc` | no | `https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/anthropic` |
 | `AI_GATEWAY_TOKEN` | secret | `wrangler secret put` | **yes** | `cf-aig-authorization` |
 | `ANTHROPIC_API_KEY` | secret | `wrangler secret put` | **yes** | Claude API (M8) |
-| `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` | env | developer shell / `.env` (gitignored) | local only | local Postgres for the binding |
-| `DATABASE_URL_OWNER` | secret | GitHub environment secrets (preview, production); `.env` locally | **yes** | `prisma migrate deploy` (direct, owner) |
+| `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` | env | developer shell (optional; overrides `localConnectionString` in `wrangler.jsonc`) | local only | local Postgres for the binding |
+| `DATABASE_URL_OWNER` | secret | GitHub environment secrets (preview, production), scoped to the migrate step; `.env.db` locally (never `.env`: Next/OpenNext/Wrangler bundle it) | **yes** | `prisma migrate deploy` (direct, owner) |
+| `DATABASE_URL_APP` | test only | `.env.db` locally, CI job env | local only | integration tests of the `kmen_app` path |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | secrets | GitHub environment secrets | **yes** | `wrangler deploy` |
 | `NEON_API_KEY`, `NEON_PROJECT_ID` | secrets | GitHub secrets (optional) | **yes** | create/delete the `loadtest` branch |
 
-`.env.example` and `.dev.vars.example` list names only. All runtime config is
+`.env.db.example` and `.dev.vars.example` hold no secrets. All runtime config is
 parsed by `src/server/env.ts` with zod at startup of each request context;
 missing config fails fast with a clear error.
 
@@ -663,3 +664,12 @@ runtime-agnostic.
 | k6 | 2.4.0 (TypeScript native) | [releases](https://github.com/grafana/k6/releases) |
 | fast-check | 4.11.0 | [npm](https://www.npmjs.com/package/fast-check) |
 | Claude | `claude-haiku-5-5` ($0.10/$0.50 per MTok for prompts ≤ 100K tokens), adaptive thinking with `effort`, structured outputs via `output_config.format`, no server-side refusal fallback | bundled `claude-api` skill |
+
+**Pinned in M0 (2026-12-08, exact versions in `package.json`):** Next.js 16.5.1,
+React 19.3.1, TypeScript 6.0.3 (TypeScript 7 is not supported by
+typescript-eslint/eslint-config-next yet), Tailwind CSS 4.3.5,
+`@opennextjs/cloudflare` 1.20.20, Wrangler 4.171.1, Prisma 7.10.1
+(`@prisma/client`, `@prisma/adapter-pg`), zod 4.6.7, next-intl 4.17.0
+(works with Next.js 16 and OpenNext without i18n routing), Vitest 5.1.2,
+Playwright 1.65.2, ESLint 9.39.5 (eslint-config-next's React plugins declare
+ESLint ≤ 9), Postgres 18 (Docker `postgres:18`, 18.7 at scaffold time).

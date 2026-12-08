@@ -18,40 +18,57 @@ deadlines/demo → AI mapping suggestion → hardening.
 **Goal:** a hello-world that proves the platform: Next.js 16 on Workers via
 OpenNext, Prisma 7 through Hyperdrive to Neon with the RLS context, CI green.
 
-- [ ] M0.1 Verify current versions in official docs; scaffold Next.js ≥ 16.5,
+- [x] M0.1 Verify current versions in official docs; scaffold Next.js ≥ 16.5,
       React 19, TypeScript strict (+ `noUncheckedIndexedAccess`), Tailwind 4;
       pin exact versions; commit the lockfile.
-- [ ] M0.2 `@opennextjs/cloudflare` ≥ 1.20.20; `worker.ts` custom entry (fetch +
+- [x] M0.2 `@opennextjs/cloudflare` ≥ 1.20.20; `worker.ts` custom entry (fetch +
       stub `queue` and `scheduled`); `wrangler.jsonc` from the draft;
       `initOpenNextCloudflareForDev()`.
-- [ ] M0.3 Tooling: ESLint flat config with import-boundary rules and a ban on
+- [x] M0.3 Tooling: ESLint flat config with import-boundary rules and a ban on
       `$queryRawUnsafe`/`$executeRawUnsafe`; Vitest; Playwright; size-limit;
       gitleaks; `npm audit --audit-level=high`; CodeQL workflow; Dependabot
       (ignore `prisma`/`@prisma/*` major 8); GitHub Actions with least-privilege
       `permissions:`; a CI check that no server-only module or secret name ends
       up in client bundles.
-- [ ] M0.4 `docker-compose.yml` with `postgres:18`; Prisma 7.10.x pinned
+- [x] M0.4 `docker-compose.yml` with `postgres:18`; Prisma 7.10.x pinned
       (`npx prisma@7` everywhere); `prisma.config.ts`; first migration:
       extensions, schemas `auth`/`app`, roles `kmen_user`/`kmen_app` (from
       `db/rls.sql` §1–3), Better Auth tables, `profiles`, `organizations`,
       `memberships` with RLS; role timeouts; **CI invariant queries** (§11 of
       `db/rls.sql`) and a drift check.
-- [ ] M0.5 `src/server/env.ts` (zod), `src/server/db/client.ts` (PrismaClient per
+- [x] M0.5 `src/server/env.ts` (zod), `src/server/db/client.ts` (PrismaClient per
       request, `@prisma/adapter-pg`, `maxUses: 1`), `src/server/db/tx.ts`
       (`withUserTx`), `src/server/log.ts`, `/api/health`.
-- [ ] M0.6 `proxy.ts`: CSP with nonce, security headers, cookie-presence redirect;
+- [x] M0.6 `proxy.ts`: CSP with nonce, security headers, cookie-presence redirect;
       `Origin` check helper for route handlers. **Verify `proxy.ts` on a real
       OpenNext preview**; if it fails, move the same code to `middleware.ts` and
       record it in ADR 0002.
 - [ ] M0.7 **(needs user accounts)** Deploy to `kmen-preview` with Neon branch
       `preview` through Hyperdrive (caching disabled — verify with
       `wrangler hyperdrive get`); record warm TTFB and cold-start TTFB in
-      `docs/perf/baseline.md`.
-- [ ] M0.8 Fill `CLAUDE.md` commands; `.env.example`, `.dev.vars.example`.
+      `docs/perf/baseline.md`. **Blocked on the owner** (Neon branch + roles,
+      Hyperdrive/R2/Queues, GitHub secrets); the workflow
+      `deploy-preview.yml` is ready.
+- [x] M0.8 Fill `CLAUDE.md` commands; `.env.example`, `.dev.vars.example`
+      (the tooling env file is `.env.db.example`: Next/OpenNext/Wrangler bundle `.env`).
 
 **Acceptance:** `/api/health` on the preview URL returns `db: up` through
 Hyperdrive; `kmen_app` without context gets `permission denied` on
 `organizations` (integration test); CI green on a PR.
+
+**Status (2026-12-08):** done locally — `/api/health` returns `db: up` in
+workerd through the Hyperdrive binding (local connection string) as
+`kmen_app` → `kmen_user`; the `permission denied` integration test, invariant
+SQL, isolation specs for the three M0 tables, drift check, OpenNext build and
+e2e on desktop + phone are green. **Blocked on the owner:** the preview deploy
+(M0.7) and "CI green on a PR" (needs a push). Notes for M0.3: `size-limit`
+was replaced by a Playwright first-load-JS budget per route (Next.js 16 no
+longer reports per-route sizes) and a Worker bundle budget
+(`scripts/check-worker-size.mjs`); `size-limit` returns for the parser worker
+chunk in M2.7. The landing's 120 KiB JS target is below the framework floor
+(133 KiB before app code; landing measured at 152.5 KiB, `docs/perf/baseline.md`)
+— open question for the architecture owner.
+
 **Tests:** env schema unit tests; integration test for `withUserTx` (context set,
 reset after commit, two interleaved users on one pool); invariant SQL in CI.
 **Closes:** T-DB-01, T-DB-02, T-DB-03, T-DB-04 (base), T-DB-08 (base), T-DB-09,
@@ -73,10 +90,10 @@ domain table exists with RLS, and the isolation suite proves it.
       (404 on non-membership).
 - [ ] M1.4 Invitations: create (owner), copy link, accept, expire; members page
       (change role, remove; last-owner guard).
-- [ ] M1.5 Migrate **all remaining tables** from `prisma/schema.prisma` with
+- [ ] M1.5 Migrate **all remaining tables** from `db/schema.draft.prisma` (moved into `prisma/schema.prisma`) with
       their RLS policies, grants, same-org triggers, period lock, append-only,
       check constraints, `legal_rules` seed rows (ADR 0013); delete
-      `db/rls.sql`; test "delete organisation" end to end.
+      `db/rls.sql` and `db/schema.draft.prisma`; test "delete organisation" end to end.
 - [ ] M1.6 **Tenant-isolation suite**: fixtures with two orgs, an owner, a
       manager, two advisors; for every table × operation × role, assert
       visibility and write rules through server actions/routes **and** through
