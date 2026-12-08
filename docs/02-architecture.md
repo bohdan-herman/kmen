@@ -120,7 +120,6 @@ prisma/
   schema.prisma                # tables, enums, indexes (ADR 0005)
   migrations/                  # Prisma DDL + hand-written SQL (roles, RLS, triggers)
 prisma.config.ts               # owner DATABASE_URL for migrate only
-db/rls.sql, db/schema.draft.prisma  # architect's drafts of what M1.5 migrates; deleted after M1.5
 src/
   proxy.ts                     # CSP nonce + cookie-presence redirect only (never authorisation)
   app/
@@ -343,8 +342,9 @@ sequenceDiagram
 
 ## 8. Data model
 
-Full schema: [`prisma/schema.prisma`](../prisma/schema.prisma); policies, roles
-and triggers: [`db/rls.sql`](../db/rls.sql); domain arithmetic and seed data:
+Full schema: [`prisma/schema.prisma`](../prisma/schema.prisma); policies, roles,
+functions and triggers: the hand-written parts of
+[`prisma/migrations/`](../prisma/migrations/); domain arithmetic and seed data:
 [`docs/04-domain-and-seed-data.md`](04-domain-and-seed-data.md).
 
 ```mermaid

@@ -61,8 +61,8 @@ never `.env`, which Next/OpenNext/Wrangler would bundle into the Worker) and
   0015 CSP nonces (every page dynamic)
 - `docs/security/threat-model.md` — threats T-xx mapped to roadmap tasks
 - `docs/infra/cloudflare.md` + `wrangler.jsonc` — resources, bootstrap, limits
-- `prisma/schema.prisma` (migrated tables only), `prisma/migrations/` (DDL + roles, RLS, triggers);
-  `db/schema.draft.prisma` + `db/rls.sql` — architect drafts for M1.5, deleted after it
+- `prisma/schema.prisma` (every table), `prisma/migrations/` (DDL + roles, RLS, triggers,
+  definer functions, legal-rule seed rows) — the single source of truth since M1.5
 - `docs/security/checklist.md` — threat items → code and tests; `docs/perf/` — measured numbers
 - `docs/design/**` — design system and screens (design-director)
 

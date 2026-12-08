@@ -134,4 +134,4 @@ bypassed. Switching to option 1 is **not** an allowed fallback.
 
 - PostgreSQL RLS: https://www.postgresql.org/docs/current/ddl-rowsecurity.html
 - Neon serverless driver, self-verification pattern with `set_config(…, true)`: https://neon.com/docs/serverless/serverless-driver-configuration
-- `db/rls.sql` (draft policies), `docs/security/threat-model.md`
+- `prisma/migrations/` (roles, policies, functions — the draft `db/rls.sql` became migrations in M0/M1.5), `docs/security/threat-model.md`

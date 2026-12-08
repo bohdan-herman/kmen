@@ -10,9 +10,24 @@ function url(name: "DATABASE_URL_OWNER" | "DATABASE_URL_APP"): string {
   return postgresUrl.parse(process.env[name], { error: () => `${name} is missing or not a postgres:// URL` });
 }
 
+/**
+ * Test files run in parallel against one Postgres (100 connections by
+ * default), so every test client keeps a small pool.
+ */
+const POOL_PER_CLIENT = 3;
+
 /** Owner (superuser locally and in CI): fixtures and catalog checks only. */
 export function createOwnerDb(): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url("DATABASE_URL_OWNER") }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url("DATABASE_URL_OWNER"), max: POOL_PER_CLIENT }),
+  });
+}
+
+/** `kmen_app` the way the Worker uses it (one socket per query), with a small pool. */
+export function createAppDb(): PrismaClient {
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url("DATABASE_URL_APP"), maxUses: 1, max: POOL_PER_CLIENT }),
+  });
 }
 
 /** The runtime login role `kmen_app`, as the Worker reaches Postgres. */
