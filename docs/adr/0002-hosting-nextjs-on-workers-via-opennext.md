@@ -105,3 +105,17 @@ a Czech product).
 - OpenNext DB how-to (client per request): https://opennext.js.org/cloudflare/howtos/db
 - Next.js 16 upgrade guide: https://nextjs.org/docs/app/guides/upgrading/version-16
 - Workers limits: https://developers.cloudflare.com/workers/platform/limits/
+
+## Verification log
+
+- **2026-12-08, M0 (local):** `src/proxy.ts` (Node-runtime proxy; Next.js
+  requires it under `src/` when the app lives in `src/app`) runs in workerd
+  through `opennextjs-cloudflare preview` with `@opennextjs/cloudflare` 1.20.20
+  and Next.js 16.5.1. The build prints "Node.js middleware support is
+  experimental in cloudflare". E2E tests assert the CSP nonce on every script,
+  the security headers and the cookie-presence redirect on desktop and phone
+  profiles. The `middleware.ts` fallback was not needed. Verification on the
+  deployed preview is part of M0.7.
+- **Rendering:** "the landing, sign-in and legal pages are static" is
+  superseded by [ADR 0015](0015-csp-nonces-every-page-dynamic.md): a
+  nonce-based CSP needs every page rendered per request.

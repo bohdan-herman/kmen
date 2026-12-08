@@ -113,3 +113,15 @@ bug that blocks a milestone. Cost: a WebSocket + TLS handshake per request
 - Neon connection pooling (`SET LOCAL` safe, PgBouncer transaction mode): https://neon.com/docs/connect/connection-pooling
 - Prisma 7 transactions (interactive defaults maxWait 2 s, timeout 5 s): https://www.prisma.io/docs/orm/v7/prisma-client/queries/transactions
 - Neon Prisma guide: https://neon.com/docs/guides/prisma
+
+## Verification log
+
+- **2026-12-08, M0 (local):** the `prisma-client` generator with
+  `runtime = "cloudflare"` runs in workerd (OpenNext preview, Hyperdrive
+  binding emulated with `localConnectionString`) and in Node (Vitest compiles
+  the same `*.wasm?module` import with a small plugin), so integration tests
+  exercise the exact client the Worker runs. Turbopack's Node wasm loader makes
+  file tracing pull in all of `node_modules`; OpenNext then turned every traced
+  `.wasm` (Prisma CLI engines, PGlite, Playwright…) into a Worker module — 57 MiB
+  uncompressed. `outputFileTracingExcludes` in `next.config.ts` brings the
+  Worker to 11.6 MiB / 3.2 MiB gzip, and `npm run check:worker-size` guards it.

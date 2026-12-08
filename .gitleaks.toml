@@ -1,0 +1,10 @@
+# gitleaks configuration: the default rules plus an allowlist for the
+# throwaway credentials of the local Docker and CI service database
+# (docker-compose.yml, .github/workflows/ci.yml, wrangler.jsonc
+# localConnectionString). They grant access to nothing outside a container.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Local and CI database credentials (containers only)"
+regexes = ['''postgres_local_only''', '''kmen_app_local_only''']

@@ -25,22 +25,29 @@ measured performance.
 
 ## Commands
 
-Filled in by the engineer as they become real (M0).
+Node 24 (`.nvmrc`), npm. Local Postgres runs in Docker on port **57432**.
 
 | Task | Command |
 |---|---|
-| Install | _TBD_ |
-| Local DB | `docker compose up -d` _(TBD)_ |
-| Migrate (local) | `npx prisma@7 migrate dev` |
-| Dev server | _TBD_ |
-| Workers runtime preview | _TBD_ (`opennextjs-cloudflare build && opennextjs-cloudflare preview`) |
-| Typecheck / lint | _TBD_ |
-| Unit + component tests | _TBD_ |
-| Integration + isolation tests | _TBD_ |
-| E2E | _TBD_ |
-| Parse benchmark | _TBD_ |
-| Seed demo data | _TBD_ |
-| Deploy preview | _TBD_ (CI on push to `main`) |
+| Install (also generates the Prisma client and `cloudflare-env.d.ts`) | `npm ci` |
+| Local DB up / first setup | `npm run db:up` → `npm run db:setup` (migrate deploy + local `kmen_app` password) |
+| New migration (local) | `npx prisma@7 migrate dev --create-only --name <x>`, add the hand-written SQL, then `npx prisma@7 migrate dev` |
+| Drift check | `npm run db:drift` |
+| Dev server (bindings via Miniflare) | `npm run dev` → http://localhost:3000 |
+| Workers runtime preview (workerd) | `npm run preview` (build + serve on :3000); serve only: `npx opennextjs-cloudflare preview --port 3000` |
+| Typecheck / lint | `npm run typecheck` / `npm run lint` |
+| Unit + component tests | `npm test` |
+| Integration + isolation tests (needs the local DB) | `npm run test:integration`; all projects with coverage: `npm run test:coverage` |
+| E2E (desktop + phone, against workerd; build first) | `npm run cf:build && npm run test:e2e` |
+| Bundle checks (after `cf:build`) | `npm run check:client-bundle`, `npm run check:worker-size` |
+| Design contrast check | `npm run design:contrast` |
+| Parse benchmark | _M2_ |
+| Seed demo data | _M3/M7_ |
+| Deploy preview | CI workflow `deploy-preview.yml` on push to `main` (enabled by repo variable `DEPLOY_PREVIEW=true`) |
+
+Local files (gitignored, copy from the examples): `.env.db` (tooling DB URLs —
+never `.env`, which Next/OpenNext/Wrangler would bundle into the Worker) and
+`.dev.vars` (Worker vars and secrets).
 
 ## Docs map
 
@@ -50,10 +57,13 @@ Filled in by the engineer as they become real (M0).
 - `docs/04-domain-and-seed-data.md` — glossary, commission arithmetic, 11 fictional insurer formats
 - `docs/adr/` — 0001 Neon instead of Supabase · 0002 OpenNext hosting · 0003 Prisma + Hyperdrive ·
   0004 RLS-enforced Prisma · 0005 migrations · 0006 Better Auth · 0007 R2 · 0008 browser parsing ·
-  0009 matching · 0010 money/ledger · 0011 jobs · 0012 AI · 0013 legal rules · 0014 grid/UI
+  0009 matching · 0010 money/ledger · 0011 jobs · 0012 AI · 0013 legal rules · 0014 grid/UI ·
+  0015 CSP nonces (every page dynamic)
 - `docs/security/threat-model.md` — threats T-xx mapped to roadmap tasks
 - `docs/infra/cloudflare.md` + `wrangler.jsonc` — resources, bootstrap, limits
-- `prisma/schema.prisma`, `db/rls.sql` (draft; folded into migrations in M0/M1, then deleted)
+- `prisma/schema.prisma` (migrated tables only), `prisma/migrations/` (DDL + roles, RLS, triggers);
+  `db/schema.draft.prisma` + `db/rls.sql` — architect drafts for M1.5, deleted after it
+- `docs/security/checklist.md` — threat items → code and tests; `docs/perf/` — measured numbers
 - `docs/design/**` — design system and screens (design-director)
 
 ## Non-negotiable conventions
@@ -62,14 +72,15 @@ Filled in by the engineer as they become real (M0).
 - All DB access goes through `src/server/**` / `src/features/*/server` functions
   that take a context and return DTOs. Routes and actions are thin:
   zod-parse → `getRequestContext()` → `requireRole()` → server function.
-- Every user-scoped query runs inside `withUserTx(ctx, fn)`: `SET LOCAL ROLE
-  kmen_user` + `set_config('app.user_id'|'app.org_id', …, true)`. The login role
+- Every user-scoped query runs inside `withUserTx(db, ctx, fn)`
+  (`src/server/db/tx.ts`): `SET LOCAL ROLE kmen_user` +
+  `set_config('app.user_id'|'app.org_id', …, true)`. The login role
   `kmen_app` has **no** domain privileges — outside `withUserTx` you get
   `permission denied`. Do not "fix" that by granting privileges.
 - Jobs act as `actorUserId`; Cron acts as the org owner after `app.maintenance_*()`
   lists ids. No runtime code uses the owner role or bypasses RLS.
 - Hyperdrive caching stays **disabled** (RLS context is not part of a cache key).
-- `proxy.ts` never authorises. Server actions are public endpoints — authorise
+- `src/proxy.ts` never authorises. Server actions are public endpoints — authorise
   inside each one.
 - Required intra-tenant FKs are composite `(org_id, x_id)`; new tables follow.
 - New table ⇒ same migration enables RLS, adds policies `TO kmen_user`, grants,
@@ -126,5 +137,14 @@ the milestone recorded · threat items of the milestone closed in
 - Neon scales to zero after 5 min: the first request after idle is slow — measure
   it separately; do not "fix" with keep-warm pings (CU-hour budget).
 - Cache Components are not fully supported by OpenNext yet — do not enable.
+- Every page renders per request (CSP nonce, ADR 0015): the root layout awaits
+  `connection()`; do not add `generateStaticParams`/ISR.
+- Turbopack traces every `node_modules` file through the Prisma wasm loader;
+  `outputFileTracingExcludes` in `next.config.ts` keeps dev-tool wasm out of the
+  Worker, and `npm run check:worker-size` fails if a new one slips in.
+- Modules imported by `worker.ts` or `src/proxy.ts` cannot `import "server-only"`
+  (bundled without the react-server condition); keep them secret-free.
+- npm blocks dependency install scripts unless listed in `allowScripts`
+  (package.json); approve new ones deliberately with `npm install-scripts`.
 - Queue messages are ≤ 128 KB: ids only, never rows.
 - Zod < 4.5 uses much more memory on Workers.

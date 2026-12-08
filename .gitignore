@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.db.example
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
@@ -14,6 +15,15 @@ node_modules/
 out/
 dist/
 coverage/
+
+# Generated code
+src/server/db/generated/
+cloudflare-env.d.ts
+
+# Test output
+playwright-report/
+test-results/
+blob-report/
 
 # Tooling
 *.log

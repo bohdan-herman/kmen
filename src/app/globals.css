@@ -1,0 +1,30 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/* Base layer: tokens only (docs/design/02-design-system.md). */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas text-fg font-sans text-base antialiased;
+  }
+
+  /* Focus ring: keyboard focus only, ≥ 3:1 on every surface (02 §5). */
+  :focus-visible {
+    outline: var(--k-focus-width) solid var(--color-focus);
+    outline-offset: var(--k-focus-offset);
+  }
+}
+
+/* High contrast (02 §2.1): subtle text becomes muted text, hairlines become
+   control boundaries. Values are existing tokens. */
+@media (prefers-contrast: more) {
+  :root {
+    --k-gray-9: var(--k-gray-10);
+    --k-gray-5: var(--k-gray-8);
+    --k-gray-6: var(--k-gray-8);
+  }
+}

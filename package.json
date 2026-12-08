@@ -1,0 +1,81 @@
+{
+  "name": "kmen",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "postinstall": "npm run gen",
+    "gen": "prisma generate && wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "dev": "next dev",
+    "build": "next build",
+    "cf:build": "opennextjs-cloudflare build",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview --port 3000",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --project unit --project component",
+    "test:integration": "vitest run --project integration",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "db:up": "docker compose up -d --wait",
+    "db:setup": "prisma migrate deploy && prisma db execute --file scripts/db/local-app-password.sql",
+    "db:migrate": "prisma migrate dev",
+    "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
+    "check:client-bundle": "node scripts/check-client-bundle.mjs",
+    "check:worker-size": "wrangler deploy --dry-run --env preview --outdir .wrangler/dry-run && node scripts/check-worker-size.mjs .wrangler/dry-run",
+    "design:contrast": "node docs/design/tools/contrast.mjs"
+  },
+  "dependencies": {
+    "@opennextjs/cloudflare": "1.20.20",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "next": "16.5.1",
+    "next-intl": "4.17.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/postcss": "4.3.5",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "babel-plugin-react-compiler": "1.0.0",
+    "dotenv": "18.0.10",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
+    "eslint-plugin-boundaries": "7.4.5",
+    "jsdom": "31.0.1",
+    "postcss": "8.5.34",
+    "prisma": "7.10.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2",
+    "wrangler": "4.171.1"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "workerd": true,
+    "prisma": true,
+    "@prisma/engines": true,
+    "@parcel/watcher": false,
+    "@swc/core": false,
+    "fsevents": false
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "terser": "5.51.4"
+  }
+}

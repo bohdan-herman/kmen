@@ -1,0 +1,24 @@
+# Local Postgres 18 for development and integration tests.
+# The credentials below are local-only and never used outside this container.
+# Port 57432 avoids clashing with other Postgres instances on the usual ports.
+name: kmen
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_local_only
+      POSTGRES_DB: kmen
+    ports:
+      - "127.0.0.1:57432:5432"
+    volumes:
+      - kmen-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kmen"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  kmen-db:

@@ -1,0 +1,23 @@
+{
+  "Metadata": {
+    "description": "Odsouhlasení provizí pro nezávislé pojišťovací makléře."
+  },
+  "Common": {
+    "skipToContent": "Přeskočit na obsah"
+  },
+  "Home": {
+    "lead": "Odsouhlasení provizí pro nezávislé pojišťovací makléře: výpisy pojišťoven, kmen smluv a výplaty poradců na jednom místě.",
+    "status": "Aplikace se právě staví."
+  },
+  "NotFound": {
+    "title": "Stránka nenalezena.",
+    "body": "Odkaz je špatně, nebo k této části nemáte přístup.",
+    "action": "Přejít na přehled"
+  },
+  "Error": {
+    "title": "Něco se pokazilo na naší straně.",
+    "body": "Zkuste stránku obnovit. Pokud to přetrvává, pošlete nám kód chyby.",
+    "action": "Obnovit",
+    "codeLabel": "Kód chyby"
+  }
+}

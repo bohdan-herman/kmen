@@ -1,6 +1,7 @@
-// Kmen — Cloudflare Worker configuration (ARCHITECT draft, 2026-12-08).
+// Kmen — Cloudflare Worker configuration.
 // See docs/infra/cloudflare.md for what each binding is for and how to create it.
-// Everything marked TODO(user) needs the user's Cloudflare account (ids, secrets).
+// Everything marked TODO(user) needs the owner's Cloudflare account: Hyperdrive
+// ids for the preview deploy (roadmap M0.7), the AI Gateway URL for M8.
 // Secrets are NEVER in this file: use `wrangler secret put <NAME> [--env preview]`.
 //
 // Top level = production. `--env preview` = preview. Bindings and vars are not
@@ -11,7 +12,7 @@
   // Custom entry: re-exports OpenNext's fetch handler and adds queue() and
   // scheduled() (https://opennext.js.org/cloudflare/howtos/custom-worker).
   "main": "worker.ts",
-  // Set to the scaffold date in M0; must be ≥ 2024-09-23 for OpenNext.
+  // Pinned at scaffold time (M0); bump deliberately. OpenNext needs ≥ 2024-09-23.
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
 
@@ -30,9 +31,10 @@
     {
       "binding": "HYPERDRIVE",
       "id": "TODO(user): wrangler hyperdrive create kmen-prod --caching-disabled …",
-      // Local dev: Docker postgres:18 (docker-compose.yml). Overridden by
+      // Local dev: Docker postgres:18 (docker-compose.yml) as kmen_app with its
+      // local-only password (scripts/db/local-app-password.sql). Overridden by
       // CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE if set.
-      "localConnectionString": "postgres://kmen_app:kmen_app_local_only@localhost:5432/kmen"
+      "localConnectionString": "postgres://kmen_app:kmen_app_local_only@localhost:57432/kmen"
     }
   ],
 
@@ -93,7 +95,7 @@
         {
           "binding": "HYPERDRIVE",
           "id": "TODO(user): wrangler hyperdrive create kmen-preview --caching-disabled …",
-          "localConnectionString": "postgres://kmen_app:kmen_app_local_only@localhost:5432/kmen"
+          "localConnectionString": "postgres://kmen_app:kmen_app_local_only@localhost:57432/kmen"
         }
       ],
       "r2_buckets": [
