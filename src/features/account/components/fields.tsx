@@ -1,9 +1,9 @@
 "use client";
 
-import { CircleAlert, Eye, EyeOff } from "lucide-react";
 import { type InputHTMLAttributes, type Ref, useState } from "react";
 
-import { buttonClasses, DESCRIPTION_CLASSES, FIELD_ERROR_CLASSES, ICON, INPUT_CLASSES, LABEL_CLASSES } from "@/shared/ui/styles";
+import { CircleAlertIcon, EyeIcon, EyeOffIcon } from "@/shared/ui/inline-icons";
+import { buttonClasses, DESCRIPTION_CLASSES, FIELD_ERROR_CLASSES, INPUT_CLASSES, LABEL_CLASSES } from "@/shared/ui/styles";
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "className"> {
   id: string;
@@ -30,7 +30,7 @@ function FieldText({ id, description, error }: { id: string; description?: strin
       )}
       {error === undefined ? null : (
         <p id={`${id}-error`} className={FIELD_ERROR_CLASSES}>
-          <CircleAlert size={12} {...ICON} className="mt-0.75 shrink-0" />
+          <CircleAlertIcon size={12} className="mt-0.75 shrink-0" />
           <span>{error}</span>
         </p>
       )}
@@ -88,7 +88,7 @@ export function PasswordField({ id, label, description, error, showLabel, hideLa
           aria-pressed={visible}
           className={`${buttonClasses("ghost", "md")} absolute inset-y-0 right-0 w-(--k-control-lg) px-0 md:w-(--k-control-md)`}
         >
-          {visible ? <EyeOff size={16} {...ICON} /> : <Eye size={16} {...ICON} />}
+          {visible ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
         </button>
       </div>
       <FieldText id={id} description={description} error={error} />
@@ -100,7 +100,7 @@ export function PasswordField({ id, label, description, error, showLabel, hideLa
 export function FormMessage({ children, detail }: { children: string; detail?: string | undefined }) {
   return (
     <div role="alert" className="flex items-start gap-2 rounded-md bg-danger-subtle px-3 py-2 text-sm text-fg">
-      <CircleAlert size={16} {...ICON} className="mt-px shrink-0 text-danger-text" />
+      <CircleAlertIcon size={16} className="mt-px shrink-0 text-danger-text" />
       <p>
         {children}
         {detail === undefined ? null : <span className="mt-1 block text-xs text-fg-subtle">{detail}</span>}

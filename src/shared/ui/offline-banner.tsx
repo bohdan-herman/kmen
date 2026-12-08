@@ -1,9 +1,7 @@
 "use client";
 
-import { WifiOff } from "lucide-react";
-
 import { Banner } from "./banner";
-import { ICON } from "./styles";
+import { WifiOffIcon } from "./inline-icons";
 import { useOnline } from "./use-online";
 
 /** Shown while the browser is offline (03 §16); mutations explain why they are disabled. */
@@ -14,7 +12,7 @@ export function OfflineBanner({ message }: { message: string }) {
   }
   return (
     <div role="status">
-      <Banner tone="warning" icon={<WifiOff size={16} {...ICON} />}>
+      <Banner tone="warning" icon={<WifiOffIcon size={16} />}>
         {message}
       </Banner>
     </div>
