@@ -50,3 +50,41 @@ deployed preview.
 |---|---|---|
 | Warm TTFB `/api/health` from CZ through Hyperdrive | ≤ 600 ms p75 (app routes) | _after M0.7_ |
 | Cold TTFB after ≥ 6 min idle (Neon wake + isolate) | ≤ 2.5 s | _after M0.7_ |
+
+## M1 — 2026-12-08 (local)
+
+Same machine and toolchain; Better Auth 1.7.30, React Aria Components 1.23.0,
+lucide-react 1.89.0 added.
+
+### First-load JavaScript (`tests/e2e/budgets.spec.ts`, gzip)
+
+| Route | Measured | Ceiling |
+|---|---|---|
+| `/` (landing) | **152.1 KiB** | 160 KiB |
+| `/sign-in` | **158.8 KiB** | 160 KiB |
+
+On the way: sign-in first measured 168.9 KiB. Removed: both message files in
+every page's bundle through `global-error.tsx` (−6.6 KiB on every page),
+`next/link` and its prefetching on the auth pages, the lucide-react runtime
+there (−2 KiB). See ADR 0016.
+
+### Worker bundle (`npm run check:worker-size`)
+
+**3,973 KiB gzip** of 4,096 (15,258 KiB raw). Better Auth from its default
+entry measured 4,103 KiB (its Kysely adapter, bundled twice by Turbopack);
+the `minimal` entry fixed that. Headroom is 123 KiB; the unused OG-image wasm
+(`resvg` + `yoga`, ~545 KiB) is the next candidate, but OpenNext patches that
+library itself, so it needs a deliberate change.
+
+### Auth in local workerd (`opennextjs-cloudflare preview`, wall time per request)
+
+| Request | Result |
+|---|---|
+| `POST /api/auth/sign-in/email`, correct password (12 runs, distinct IPs) | p50 **70 ms**, min 59 ms, max 267 ms (first) |
+| same, unknown e-mail | p50 52 ms |
+| `POST /api/auth/sign-up/email` (incl. a siteverify round trip to Cloudflare) | 252 ms |
+
+The bundled hash is `node:crypto` `scrypt` (N 16384, r 16), chosen by Better
+Auth's `workerd` export condition — native, not the pure-JS fallback that
+issue #8860 describes. CPU time on the deployed preview (M1.8 budget
+≤ 300 ms) is still to be measured.

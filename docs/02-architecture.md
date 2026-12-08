@@ -133,7 +133,8 @@ src/
       statements/…, imports/…, files/[fileId]/route.ts
       exports/…, ai/suggest-mapping/route.ts, vitals/route.ts, health/route.ts
   features/
-    orgs/          { components, server, schemas }   # members, invitations, sandbox
+    account/       { components, server }            # sign-in/up forms, language, password (ADR 0016)
+    orgs/          { components, server, schemas }   # app shell, members, invitations, sandbox
     statements/    { components, server, schemas }   # library grid, file upload/download
     imports/
       parser/      # ISOMORPHIC: decode, readSheet, locateHeader, mapRows, normalise, validate
@@ -182,6 +183,11 @@ only; `server` never imports `features/*/components`; `imports/parser` and
 - Better Auth (self-hosted, [ADR 0006](adr/0006-authentication-better-auth.md)),
   tables in schema `auth`, session cookie `HttpOnly; Secure; SameSite=Lax`,
   7 days, no cookie cache.
+- `/api/auth/*` sits behind our own `Origin` check and the per-IP `RL_AUTH`
+  binding (`src/server/auth/handler.ts`): Better Auth checks `Origin` only when
+  cookies are sent. Better Auth is built from its `minimal` entry (no Kysely)
+  per request; endpoints Kmen does not use are disabled. The browser calls
+  the endpoints with plain `fetch` (ADR 0016).
 - `getRequestContext()` (server-only): Better Auth `getSession({ headers })` →
   `{ userId, sessionId }`; for tenant routes also `orgId` from the path (UUID) →
   `requireMembership()` reads the member's role **through RLS** (zero rows →
@@ -221,7 +227,9 @@ only; `server` never imports `features/*/components`; `imports/parser` and
 
 ### 6.4 Authorisation layers
 
-1. Edge: Turnstile on sign-up; Rate Limiting per IP (auth) and per user (API).
+1. Edge: Turnstile on sign-up; Rate Limiting per IP (auth: `RL_AUTH` and Better
+   Auth's database limiter) and per user (API); `Origin` must equal `APP_URL`
+   on every `/api/auth/*` mutation.
 2. `src/proxy.ts`: cookie-presence redirect for UX. Not a security boundary.
 3. Server action / route handler: zod parse → `getRequestContext()` →
    `requireRole()` → feature server function. Mutating route handlers also check
@@ -433,7 +441,7 @@ UUIDs; money in DTOs is `number` (haléře, safe integer asserted).
 
 | Method & path | Who | Purpose | Contract (zod sketch) |
 |---|---|---|---|
-| `GET/POST /api/auth/[...all]` | public | Better Auth (sign-up with Turnstile header, sign-in, sign-out) | Better Auth's own |
+| `GET/POST /api/auth/[...all]` | public | Better Auth: sign-up (header `x-captcha-response`), sign-in, sign-out, session, change password; other endpoints disabled | Better Auth's own; mutations need `Origin` = `APP_URL` (403) and pass `RL_AUTH` (429 + `Retry-After`) |
 | `POST /api/statements` | manager | Register a file before upload | `{ orgId: uuid, insurerId: uuid, period: isoMonth, originalName: string.max(200), fileKind: enum(xlsx,csv), sizeBytes: int.min(1).max(15_728_640), sha256: hex64 }` → `{ fileId, status, alreadyStored: boolean }` |
 | `PUT /api/statements/{fileId}/content` | manager | Upload the original (raw body) | headers `Content-Type ∈ allowlist`, `Content-Length ≤ 15 MiB` → `{ status: 'stored' }` |
 | `GET /api/files/{fileId}` | manager | Download original | streams with `Content-Disposition: attachment` |
@@ -453,7 +461,7 @@ UUIDs; money in DTOs is `number` (haléře, safe integer asserted).
 |---|---|---|---|
 | `createOrganization` | user | `{ name: string.min(2).max(120), kind: enum(standard,sandbox) }` | `app.create_organization()`; sandbox → enqueue `seed_sandbox` |
 | `createInvitation` / `revokeInvitation` | owner | `{ role: enum(manager,advisor), advisorId?: uuid, invitedEmail?: email }` | returns the link once; stores SHA-256 |
-| `acceptInvitation` | user | `{ token: string.length(43) }` | `app.accept_invitation(sha256(token))` |
+| `acceptInvitation` | user | `{ token: string.length(43) }` | `app.accept_invitation(sha256(token))`; the page first shows `app.invitation_preview(sha256(token))`, read by the login role because the visitor may have no account yet |
 | `updateMemberRole` / `removeMember` | owner | `{ membershipId: uuid, role? }` | trigger keeps an owner |
 | `upsertInsurer`, `upsertAgreement`, `saveMappingTemplate` | manager | entity schemas; `MappingSpec` shared with the parser | template versioned |
 | `createPolicy` / `updatePolicy` | manager, advisor (own) | `PolicyInput` with cross-field refinements; `{ id, version, patch }` for edits | optimistic; `VERSION_CONFLICT` returns the current row |
@@ -507,6 +515,10 @@ No MCP server in the MVP.
 | Jobs | match 10k-line file ≤ 8 s enqueue→ready; 11-file demo month ≤ 15 s; sandbox seed ≤ 60 s | job_runs timestamps |
 | DB time | §8.1 per query; matching ≤ 5 s / 10k lines | `EXPLAIN (ANALYZE, BUFFERS)` on the load-test branch |
 | Cold start | first request after ≥ 6 min idle: TTFB ≤ 2.5 s (Neon wake + isolate) | k6 `cold_probe` scenario, reported separately from p95 |
+
+The auth pages meet the ceiling with native controls, plain links and fetch
+to Better Auth ([ADR 0016](adr/0016-auth-pages-light-client.md)); measured
+numbers per milestone are in `docs/perf/baseline.md`.
 
 **Why 160 KiB for the landing and sign-in (decided 2026-12-08, after M0).** The
 original 120 KB target is below the framework floor: Next.js 16.5 + React 19.3
@@ -594,9 +606,9 @@ the deep health check reports `db: down`, the app shows the "out of capacity" sy
 | `ASSETS`, `WORKER_SELF_REFERENCE` | bindings | `wrangler.jsonc` | no | OpenNext |
 | `APP_ENV` | var | `wrangler.jsonc` | no | `local` / `preview` / `production` |
 | `APP_URL` (= Better Auth base URL) | var | `wrangler.jsonc` | no | origin checks, links |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | build-time var | GitHub Actions env / `.env.local` | no | Turnstile widget |
+| `TURNSTILE_SITE_KEY` | runtime var (decided in M1 instead of a build-time `NEXT_PUBLIC_` var: one build serves every environment) | `wrangler.jsonc` vars per env / `.dev.vars` (Cloudflare's test key locally) | no | Turnstile widget on `/sign-up` |
 | `TURNSTILE_SECRET_KEY` | secret | `wrangler secret put` / `.dev.vars` | **yes** | siteverify |
-| `BETTER_AUTH_SECRET` | secret | `wrangler secret put` / `.dev.vars` | **yes** | session signing |
+| `BETTER_AUTH_SECRET` | secret | `wrangler secret put` / `.dev.vars` (generated locally; CI generates one per run) | **yes** | session signing |
 | `HEALTH_CHECK_TOKEN` | secret, optional | generated per deploy by the deploy workflow (`openssl rand -hex 32` → `wrangler secret put`); `.dev.vars` locally; unset = deep check disabled | **yes** (short-lived) | enables the deep `/api/health` check; nobody stores it — the next deploy replaces it |
 | `DEMO_ACCOUNT_PASSWORD` | secret | `wrangler secret put` / `.dev.vars` | not sensitive (shown on the sign-in page) but kept out of git so secret scanners stay meaningful | demo seed and sign-in panel |
 | `AI_MAPPING_ENABLED`, `AI_MONTHLY_BUDGET_USD`, `AI_MODEL` | vars | `wrangler.jsonc` | no | feature flag, budget, model id |

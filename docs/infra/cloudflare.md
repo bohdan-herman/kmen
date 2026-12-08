@@ -72,10 +72,13 @@
    npx wrangler queues create kmen-jobs && npx wrangler queues create kmen-jobs-dlq
    npx wrangler queues create kmen-jobs-preview && npx wrangler queues create kmen-jobs-preview-dlq
    ```
-7. **(user)** Turnstile: create a widget (managed mode) with the hostnames `localhost`,
-   `kmen-preview.bohdan-herman.workers.dev`, `kmen.bohdan-herman.workers.dev`; site
-   key → `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (GitHub Actions variable and
-   `.env.local`); secret → `wrangler secret put TURNSTILE_SECRET_KEY [--env preview]`.
+7. **(user)** Turnstile: create a widget (**invisible** mode, as the design
+   asks — "Turnstile runs invisibly") with the hostnames
+   `kmen-preview.bohdan-herman.workers.dev` and `kmen.bohdan-herman.workers.dev`
+   (local development uses Cloudflare's test keys, so `localhost` is not
+   needed); site key → `TURNSTILE_SITE_KEY` in `wrangler.jsonc` (`vars` and
+   `env.preview.vars`, replacing the TODO; not a secret); secret →
+   `wrangler secret put TURNSTILE_SECRET_KEY [--env preview]`.
 8. **(user)** Secrets per environment:
    ```sh
    npx wrangler secret put BETTER_AUTH_SECRET [--env preview]      # openssl rand -base64 48

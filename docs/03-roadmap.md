@@ -83,28 +83,41 @@ T-DB-10, T-SC-01…04, T-AZ-01 (base), T-OUT-03 (base), T-IN-03 (helper).
 **Goal:** people can sign up, get an organisation, invite colleagues; every
 domain table exists with RLS, and the isolation suite proves it.
 
-- [ ] M1.1 Better Auth ≥ 1.7.30 pinned; per-request factory with the request's
+- [x] M1.1 Better Auth ≥ 1.7.30 pinned; per-request factory with the request's
       Prisma client; email + password; cookie settings; `cf-connecting-ip`;
       rate limits with database storage; no cookie cache.
-- [ ] M1.2 Turnstile captcha plugin on sign-up (siteverify); `RL_AUTH` per IP.
-- [ ] M1.3 Sign-up, sign-in, sign-out pages with all states; profile trigger;
+- [x] M1.2 Turnstile captcha plugin on sign-up (siteverify); `RL_AUTH` per IP.
+- [x] M1.3 Sign-up, sign-in, sign-out pages with all states; profile trigger;
       `createOrganization` (via `app.create_organization`); org switcher;
       `/app/[orgId]` layout with `getRequestContext()` + `requireMembership()`
       (404 on non-membership).
-- [ ] M1.4 Invitations: create (owner), copy link, accept, expire; members page
+- [x] M1.4 Invitations: create (owner), copy link, accept, expire; members page
       (change role, remove; last-owner guard).
-- [ ] M1.5 Migrate **all remaining tables** from `db/schema.draft.prisma` (moved into `prisma/schema.prisma`) with
+- [x] M1.5 Migrate **all remaining tables** from `db/schema.draft.prisma` (moved into `prisma/schema.prisma`) with
       their RLS policies, grants, same-org triggers, period lock, append-only,
       check constraints, `legal_rules` seed rows (ADR 0013); delete
       `db/rls.sql` and `db/schema.draft.prisma`; test "delete organisation" end to end.
-- [ ] M1.6 **Tenant-isolation suite**: fixtures with two orgs, an owner, a
+- [x] M1.6 **Tenant-isolation suite**: fixtures with two orgs, an owner, a
       manager, two advisors; for every table × operation × role, assert
       visibility and write rules through server actions/routes **and** through
       raw SQL as `kmen_app` with the attacker's context.
-- [ ] M1.7 `audit_events` writer; error codes → HTTP/UI mapping; log allowlist.
+- [x] M1.7 `audit_events` writer; error codes → HTTP/UI mapping; log allowlist.
 - [ ] M1.8 Measure sign-up/sign-in CPU on preview; if > 300 ms, implement the
       `password.hash/verify` fallback (ADR 0006).
-- [ ] M1.9 Demo guards (`profiles.is_demo`: no password change, no org delete).
+- [x] M1.9 Demo guards (`profiles.is_demo`: no password change, no org delete).
+
+**Status (2026-12-08):** done locally except M1.8 on the preview.
+US-01 and US-02 pass end to end on desktop and phone against workerd;
+isolation specs exist for all 26 tables (each role × read/update/delete/insert,
+plus a catalog sweep of every org-scoped table), data-layer and action tests
+attack with forged contexts. M1.8: in local workerd, sign-in takes p50 70 ms
+wall (scrypt runs natively through `node:crypto`, which Better Auth selects on
+workerd — the ADR 0006 fallback is already what ships); the CPU measurement on
+the preview waits for the first deploy. Deviations: sign-up also asks for the
+user's name and the brokerage name; the sample-brokerage and add-insurer
+actions of the first-run overview are disabled with the reason until M7/M5;
+the owner-issued password-reset link the sign-in copy mentions is not built
+(security question for the architect, see `docs/security/checklist.md`).
 
 **Acceptance:** US-01, US-02; isolation suite green for all tables.
 **Tests:** component tests for auth forms (validation, errors, pending); e2e

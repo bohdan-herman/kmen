@@ -47,7 +47,12 @@ Node 24 (`.nvmrc`), npm. Local Postgres runs in Docker on port **57432**.
 
 Local files (gitignored, copy from the examples): `.env.db` (tooling DB URLs —
 never `.env`, which Next/OpenNext/Wrangler would bundle into the Worker) and
-`.dev.vars` (Worker vars and secrets).
+`.dev.vars` (Worker vars and secrets). `.dev.vars` needs `BETTER_AUTH_SECRET`
+(`openssl rand -base64 48`) and, for the deep health check in e2e,
+`HEALTH_CHECK_TOKEN` (`openssl rand -hex 32`); the Turnstile keys in the
+example are Cloudflare's documented **test** keys (always pass, invisible) —
+never put real keys there. E2E needs internet for one journey (Cloudflare's
+real Turnstile widget) and for siteverify; the other journeys stub the widget.
 
 ## Docs map
 
@@ -58,7 +63,7 @@ never `.env`, which Next/OpenNext/Wrangler would bundle into the Worker) and
 - `docs/adr/` — 0001 Neon instead of Supabase · 0002 OpenNext hosting · 0003 Prisma + Hyperdrive ·
   0004 RLS-enforced Prisma · 0005 migrations · 0006 Better Auth · 0007 R2 · 0008 browser parsing ·
   0009 matching · 0010 money/ledger · 0011 jobs · 0012 AI · 0013 legal rules · 0014 grid/UI ·
-  0015 CSP nonces (every page dynamic)
+  0015 CSP nonces (every page dynamic) · 0016 auth pages: native controls, fetch to Better Auth
 - `docs/security/threat-model.md` — threats T-xx mapped to roadmap tasks
 - `docs/infra/cloudflare.md` + `wrangler.jsonc` — resources, bootstrap, limits
 - `prisma/schema.prisma` (every table), `prisma/migrations/` (DDL + roles, RLS, triggers,
@@ -148,3 +153,25 @@ the milestone recorded · threat items of the milestone closed in
   (package.json); approve new ones deliberately with `npm install-scripts`.
 - Queue messages are ≤ 128 KB: ids only, never rows.
 - Zod < 4.5 uses much more memory on Workers.
+- Never edit a committed migration (the init one is applied on Neon `preview`);
+  every schema change is a new migration.
+- Prisma's CLI ignores `sslmode=verify-full`/`verify-ca` (it connected in plain
+  text to a non-TLS server): owner URLs use `sslmode=require&sslaccept=strict`;
+  `tests/support/db.ts` turns that into `verify-full` for node-postgres.
+- Better Auth: import from `better-auth/minimal` (the default entry bundles
+  Kysely twice); its rate limits and Turnstile plugin run only on HTTP calls to
+  `/api/auth/*`, not on `auth.api.*`; its logger is reduced to error fields
+  because messages contain e-mails.
+- Auth pages (`/sign-in`, `/sign-up`, `/invite/*`) sit at ~159 of 160 KiB JS:
+  no React Aria, zod, next/link or lucide-react there (ADR 0016). Credential
+  forms are `method="post"`, uncontrolled (read `FormData`) and disabled until
+  hydrated.
+- CSP and React Aria: `<meta property="csp-nonce">` in the root layout feeds the
+  styles it injects; `SelectField` renders after hydration (its hidden
+  `<select>` has an inline `style` attribute the CSP blocks in server HTML).
+  Never server-render a `style` attribute.
+- `INSERT … RETURNING` needs the SELECT policy too: write rows the writer may
+  not read back (audit events by advisors) with `createMany`.
+- E2E: give each test its own `cf-connecting-ip` (`asDistinctClient`) or the
+  per-IP auth limits (3 sign-ins per 10 s) trip; server actions that redirect
+  navigate client-side (no `load` event) — assert with `toHaveURL`.

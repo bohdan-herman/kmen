@@ -30,6 +30,37 @@ external step), **open** (later milestone).
 | T-DOS-03 | Public `/api/health` never touches the database; the deep check needs `x-health-token` = `HEALTH_CHECK_TOKEN` (constant-time compare), generated per deploy by the workflow | `src/server/health/handler.ts`, `src/server/security/constant-time.ts`, `src/server/db/health.ts`, `.github/workflows/deploy-preview.yml` | `tests/unit/health-handler.test.ts` (no DB call without/with a wrong token), `tests/unit/constant-time.test.ts`, `tests/integration/health.test.ts` (RLS shows no organisation), e2e `platform.spec.ts` › health | done (deployed run pending M0.7) |
 | T-AI-06 (part) | Secret names never in client bundles | `scripts/check-client-bundle.mjs` | CI job `build` | base (Anthropic key handling: M8) |
 
+## Closed or advanced in M1
+
+| ID | Mitigation | Code | Verified by | Status |
+|---|---|---|---|---|
+| T-AUTH-01 | Per-IP `RL_AUTH` before Better Auth on every `/api/auth/*` mutation; Better Auth's limiter in `auth.rate_limits` (3 sign-ins / 10 s per IP and path); client IP from `cf-connecting-ip`; neutral "e-mail or password doesn't match" | `src/server/auth/handler.ts`, `src/server/security/rate-limit.ts`, `src/server/auth/better-auth.ts` | `tests/integration/auth.test.ts` (429 after 3 attempts, rows in `auth.rate_limits`, binding refusal before any DB work); e2e `auth.spec.ts` › counts down | done (limits on the preview: after deploy) |
+| T-AUTH-02 | Turnstile on sign-up through Better Auth's captcha plugin (siteverify, fails closed); sandbox cap 25 with an advisory lock | `better-auth.ts`, `sign-up-form.tsx`, migration `domain_tables` C2 | `auth.test.ts` (no token → 400, rejected token → 403, no user created); `integrity.test.ts` › caps live sandboxes; e2e with Cloudflare's real widget | done (real keys: owner) |
+| T-AUTH-03 | Cookies `HttpOnly`, `SameSite=Lax`, `Path=/`, `__Secure-` + `Secure` over HTTPS; CSP nonce also for React Aria's injected styles; no `style` attributes in server HTML | `better-auth.ts`, `src/app/layout.tsx`, `src/shared/ui/select.tsx` | `auth.test.ts` (cookie attributes, `__Secure-` over HTTPS); e2e: no CSP violation on any M1 page | done |
+| T-AUTH-04 | No cookie cache; sign-out deletes the session row | `better-auth.ts`, `src/features/account/server/actions.ts` | `auth.test.ts` (session gone after sign-out); e2e: the old cookie opens nothing | done |
+| T-AUTH-05 | 32-byte token, only SHA-256 stored, 7 days, single use under row lock; a member opening it does not burn it; taken advisor identity refused | `src/features/orgs/server/invitations.ts`, migration C2 | `integrity.test.ts` › invitations; `orgs-server.test.ts` (token never stored, malformed tokens never queried) | done |
+| T-AZ-01 | Every page under `/app/[orgId]`, every action and route verifies session and membership itself | `src/server/auth/context.ts`, `src/features/*/server/actions.ts` | `tests/unit/org-actions.test.ts` (no session/membership → refused before the data layer); `request-context.test.ts` | done |
+| T-AZ-02, T-AZ-03 | RLS on all 26 tables; forged org ids yield nothing; foreign objects 404 | migration `domain_tables` C6; `requireMembership()` | `tests/isolation/*.test.ts` (role × operation × table, both orgs), `tenant-catalog.test.ts`, `orgs-server.test.ts` (forged contexts), e2e › 404 for another tenant | done |
+| T-DB-04 | Context reset per transaction under pooling | `src/server/db/tx.ts` | M0 tests + every isolation spec on a shared pool | done |
+| T-DB-05 | Advisors see and change only their own book; cannot reassign | policies `OWN_BOOK` + WITH CHECK | `clients.test.ts`, `policies.test.ts` (abuse case 1), `exceptions.test.ts` (assignee) | done |
+| T-DB-06 | Composite FKs; same-org trigger for optional references | migration C4b | `integrity.test.ts` › same-organisation references | done |
+| T-DB-08 | Exactly two writing definer functions, both for `app.current_user_id()`; read-only definer functions for maintenance and the invitation preview; `search_path` pinned, no PUBLIC execute | migration C2/C3 | `db-invariants.test.ts`, `integrity.test.ts` | done |
+| T-IN-03 | `Origin` = `APP_URL` on `/api/auth/*` mutations (Better Auth alone checks only when cookies are sent, and not at all under test runners) | `src/server/auth/handler.ts` | `auth.test.ts` (cross-site and origin-less sign-in/sign-up → 403) | done |
+| T-OUT-01 | Typed results with error codes; expected DB failures mapped in one place; no messages to clients | `src/server/errors.ts`, data layer | `tests/unit/errors.test.ts`, `orgs-server.test.ts` | done |
+| T-R-01 (base) | `audit_events` append-only (grants + trigger); writer appends as the actor with `createMany`; org create / member join written inside the definer functions | `src/server/audit.ts`, migration C2/C4d | `audit_events.test.ts`, `integrity.test.ts`, `orgs-server.test.ts` (role changes audited) | base (period close, exports: M4/M6) |
+| T-PRIV-01 | Logger allowlist; Better Auth's messages (which contain e-mails) never logged; SQLSTATE read from driver details | `src/server/log.ts`, `better-auth.ts` | `tests/unit/log.test.ts` | done |
+| T-PRIV-03 | Deleting an organisation removes every org-scoped row, including append-only ones | migration C4c/C4d, `deleteOrganization()` | `delete-organization.test.ts`, e2e › deletes after the typed name | done (R2 file cleanup: M7.2) |
+| T-DEMO-01 | Demo profile cannot change its password (Better Auth hook) or delete its organisation (data layer + RLS `kind <> 'demo'`); column grants keep `is_demo` and `kind` out of reach | `better-auth.ts`, `organizations.ts`, migration C6 | `auth.test.ts` › demo password; `orgs-server.test.ts` › DEMO_LOCKED; `delete-organization.test.ts` › demo; `profiles.test.ts`, `organizations.test.ts` (column privileges) | done |
+| — | Credentials never in URLs: credential forms POST-only, disabled until hydration, uncontrolled | `src/features/account/components/*` | e2e › never lets a form submit before hydration; component tests | done |
+
+## Observations from M1 (for the architecture owner)
+
+| Ref | Observation | Proposal |
+|---|---|---|
+| M1-1 | The sign-in copy (04-screens §1) says "ask the organisation's owner for a reset link", and the decision says password reset is a one-time link the owner copies. Not built in M1. An owner-issued reset link would let the owner of org A take over a user who also owns org B. | Decide before building: limit owner-issued resets to users whose only memberships are in the owner's organisation, or require the user's current session/e-mail later. |
+| M1-2 | The per-IP `RL_AUTH` binding and Better Auth's limiter key on `cf-connecting-ip`; Cloudflare sets it in production, locally any client can send it (used by the e2e suite). | Nothing to change; noted so nobody trusts the header outside Cloudflare. |
+| M1-3 | Sign-in is at 158.8 of 160 KiB. | Next lever: drop next-intl's client runtime from the auth pages (12.5 KiB) by passing translated strings as props (ADR 0016). |
+
 ## Observations from M0 (for the architecture owner)
 
 | Ref | Observation | Proposal |
