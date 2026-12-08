@@ -16,6 +16,7 @@ export function proxy(request: NextRequest): NextResponse {
     nonce,
     isDev: process.env.NODE_ENV === "development",
     upgradeInsecureRequests: request.nextUrl.protocol === "https:",
+    allowTurnstile: request.nextUrl.pathname === "/sign-up",
   });
 
   let response: NextResponse;

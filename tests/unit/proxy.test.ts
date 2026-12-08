@@ -22,6 +22,14 @@ describe("proxy", () => {
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
   });
 
+  it("allows the Turnstile frame on the sign-up page only", () => {
+    const frameSrc = (path: string) =>
+      /frame-src ([^;]+)/.exec(proxy(new NextRequest(`https://kmen.example.dev${path}`)).headers.get("Content-Security-Policy") ?? "")?.[1];
+    expect(frameSrc("/sign-up")).toBe("https://challenges.cloudflare.com");
+    expect(frameSrc("/sign-in")).toBe("'none'");
+    expect(frameSrc("/app/x")).toBe("'none'");
+  });
+
   it("uses a fresh nonce for every request", () => {
     const first = nonceOf(proxy(new NextRequest("https://kmen.example.dev/")).headers.get("Content-Security-Policy"));
     const second = nonceOf(proxy(new NextRequest("https://kmen.example.dev/")).headers.get("Content-Security-Policy"));

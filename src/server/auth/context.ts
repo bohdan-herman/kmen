@@ -17,6 +17,11 @@ export interface UserContext {
   requestId: string;
 }
 
+/** The signed-in user as shown to themselves (never logged). */
+export interface SessionUser extends UserContext {
+  email: string;
+}
+
 /** A verified member of the organisation named in the URL. */
 export interface MemberContext extends UserContext {
   orgId: string;
@@ -39,13 +44,13 @@ async function requestId(): Promise<string> {
  * The signed-in user, verified against `auth.sessions` on every request (no
  * cookie cache), or null. Never trusts the proxy's cookie check (T-AZ-01).
  */
-export const getRequestContext = cache(async (): Promise<UserContext | null> => {
+export const getRequestContext = cache(async (): Promise<SessionUser | null> => {
   const session = await getAuth().api.getSession({ headers: await headers() });
-  return session === null ? null : { userId: session.user.id, requestId: await requestId() };
+  return session === null ? null : { userId: session.user.id, email: session.user.email, requestId: await requestId() };
 });
 
 /** Pages: the signed-in user, or a redirect to sign-in that comes back here. */
-export async function requireUser(returnTo: string): Promise<UserContext> {
+export async function requireUser(returnTo: string): Promise<SessionUser> {
   const user = await getRequestContext();
   if (user === null) {
     redirect(`/sign-in?next=${encodeURIComponent(returnTo)}`);
@@ -73,7 +78,8 @@ export const getMembership = cache(async (orgId: string): Promise<MemberContext 
     return null;
   }
   return {
-    ...user,
+    userId: user.userId,
+    requestId: user.requestId,
     orgId,
     orgName: membership.org.name,
     orgKind: membership.org.kind,

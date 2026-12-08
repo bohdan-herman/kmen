@@ -1,0 +1,43 @@
+"use server";
+
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { LOCALE_COOKIE, LOCALES } from "@/i18n/locale";
+import { getAuth, getRequestContext } from "@/server/auth/context";
+import { getDb } from "@/server/db/client";
+import { withUserTx } from "@/server/db/tx";
+import { z } from "zod";
+
+const localeInput = z.object({ locale: z.enum(LOCALES) });
+
+/** Ends the session server-side (the row is deleted) and clears the cookie (T-AUTH-04). */
+export async function signOutAction(): Promise<void> {
+  await getAuth().api.signOut({ headers: await headers() });
+  redirect("/sign-in");
+}
+
+/**
+ * Switches the interface language: the cookie for this device and, when
+ * signed in, the profile (02 §3.3: `lang` follows the profile).
+ */
+export async function setLocaleAction(form: FormData): Promise<void> {
+  const parsed = localeInput.safeParse({ locale: form.get("locale") });
+  if (!parsed.success) {
+    return;
+  }
+  const { locale } = parsed.data;
+  (await cookies()).set(LOCALE_COOKIE, locale, {
+    path: "/",
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    maxAge: 60 * 60 * 24 * 365,
+  });
+  const user = await getRequestContext();
+  if (user !== null) {
+    await withUserTx(getDb(), { ...user, orgId: null }, (tx) =>
+      tx.profile.update({ where: { id: user.userId }, data: { locale } }),
+    );
+  }
+}

@@ -1,0 +1,128 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { getMembership, getRequestContext } from "@/server/auth/context";
+import { getDb } from "@/server/db/client";
+import { getServerEnv } from "@/server/env";
+import { fail, type Result } from "@/server/errors";
+
+import { acceptInvitation, type CreatedInvitationDto, createInvitation, revokeInvitation } from "./invitations";
+import { removeMember, updateMemberRole } from "./members";
+import { createOrganization, deleteOrganization } from "./organizations";
+
+/*
+ * Server actions are public HTTP endpoints (architecture §6.4): each one
+ * loads the verified session and membership itself, and the data layer and
+ * RLS decide what it may do. Inputs are `unknown` and parsed by the data layer.
+ */
+
+async function member(orgId: unknown) {
+  return typeof orgId === "string" ? getMembership(orgId) : null;
+}
+
+/** Sign-up's second step: the new user's organisation (US-01). */
+export async function createFirstOrganizationAction(input: unknown): Promise<Result<{ orgId: string }>> {
+  const user = await getRequestContext();
+  if (user === null) {
+    return fail("UNAUTHENTICATED");
+  }
+  return createOrganization(getDb(), user, input);
+}
+
+export interface CreateOrganizationFormState {
+  error: "VALIDATION" | "FAILED" | null;
+  name: string;
+}
+
+/** The "new organisation" page (`useActionState`); redirects into the new organisation. */
+export async function createOrganizationFormAction(
+  _previous: CreateOrganizationFormState,
+  form: FormData,
+): Promise<CreateOrganizationFormState> {
+  const name = String(form.get("name") ?? "");
+  const user = await getRequestContext();
+  if (user === null) {
+    redirect("/sign-in?next=/app/new");
+  }
+  const result = await createOrganization(getDb(), user, { name });
+  if (!result.ok) {
+    return { error: result.code === "VALIDATION" ? "VALIDATION" : "FAILED", name };
+  }
+  redirect(`/app/${result.value.orgId}`);
+}
+
+export async function createInvitationAction(orgId: unknown, input: unknown): Promise<Result<CreatedInvitationDto>> {
+  const ctx = await member(orgId);
+  if (ctx === null) {
+    return fail("NOT_FOUND");
+  }
+  const result = await createInvitation(getDb(), ctx, input, getServerEnv().APP_URL);
+  if (result.ok) {
+    revalidatePath(`/app/${ctx.orgId}/settings/members`);
+  }
+  return result;
+}
+
+export async function revokeInvitationAction(orgId: unknown, input: unknown): Promise<Result<null>> {
+  const ctx = await member(orgId);
+  if (ctx === null) {
+    return fail("NOT_FOUND");
+  }
+  const result = await revokeInvitation(getDb(), ctx, input);
+  revalidatePath(`/app/${ctx.orgId}/settings/members`);
+  return result;
+}
+
+export async function updateMemberRoleAction(orgId: unknown, input: unknown): Promise<Result<null>> {
+  const ctx = await member(orgId);
+  if (ctx === null) {
+    return fail("NOT_FOUND");
+  }
+  const result = await updateMemberRole(getDb(), ctx, input);
+  revalidatePath(`/app/${ctx.orgId}`, "layout");
+  return result;
+}
+
+export async function removeMemberAction(orgId: unknown, input: unknown): Promise<Result<null>> {
+  const ctx = await member(orgId);
+  if (ctx === null) {
+    return fail("NOT_FOUND");
+  }
+  const result = await removeMember(getDb(), ctx, input);
+  revalidatePath(`/app/${ctx.orgId}/settings/members`);
+  return result;
+}
+
+/** Accepts an invitation and opens the organisation. */
+export async function acceptInvitationAction(token: unknown): Promise<Result<null>> {
+  const user = await getRequestContext();
+  if (user === null) {
+    return fail("UNAUTHENTICATED");
+  }
+  const result = await acceptInvitation(getDb(), user, typeof token === "string" ? token : "");
+  if (!result.ok) {
+    return result;
+  }
+  redirect(`/app/${result.value.orgId}`);
+}
+
+export interface DeleteOrganizationFormState {
+  error: "MISMATCH" | "DEMO_LOCKED" | "FAILED" | null;
+}
+
+export async function deleteOrganizationFormAction(
+  _previous: DeleteOrganizationFormState,
+  form: FormData,
+): Promise<DeleteOrganizationFormState> {
+  const ctx = await member(form.get("orgId"));
+  if (ctx === null) {
+    return { error: "FAILED" };
+  }
+  const result = await deleteOrganization(getDb(), ctx, { confirmName: String(form.get("confirmName") ?? "") });
+  if (!result.ok) {
+    return { error: result.code === "VALIDATION" ? "MISMATCH" : result.code === "DEMO_LOCKED" ? "DEMO_LOCKED" : "FAILED" };
+  }
+  redirect("/app");
+}

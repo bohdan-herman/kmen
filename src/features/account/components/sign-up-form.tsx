@@ -1,0 +1,249 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { type FormEvent, useCallback, useRef, useState } from "react";
+
+import type { Result } from "@/server/errors";
+import { isBreachedPassword, missingPasswordCharacters, PASSWORD_MAX_LENGTH } from "@/shared/auth/password-policy";
+import { buttonClasses } from "@/shared/ui/styles";
+import { useHydrated } from "@/shared/ui/use-hydrated";
+import { useOnline } from "@/shared/ui/use-online";
+
+import { postAuth } from "./auth-client";
+import { FormMessage, PasswordField, TextField } from "./fields";
+import { Turnstile } from "./turnstile";
+import { useCountdown } from "./use-countdown";
+
+type Problem = "duplicate" | "turnstile" | "unavailable" | "orgFailed";
+
+interface SignUpFormProps {
+  siteKey: string;
+  /** After sign-up: an invitation to accept, or the new organisation. */
+  next: string | null;
+  /** Server action that creates the new user's organisation (passed in by the page). */
+  createOrganization: (input: { name: string }) => Promise<Result<{ orgId: string }>>;
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+$/;
+/** How long a submit waits for Turnstile before saying the check failed. */
+const TOKEN_WAIT_MS = 15_000;
+
+/**
+ * Sign-up (US-01): account, then the caller's organisation. With an
+ * invitation in `next` no organisation is created — the user joins one.
+ */
+export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProps) {
+  const t = useTranslations("Auth");
+  const tc = useTranslations("Common");
+  const locale = useLocale();
+  const online = useOnline();
+  const hydrated = useHydrated();
+  const countdown = useCountdown();
+  const joining = next?.startsWith("/invite/") === true;
+  const [values, setValues] = useState({ name: "", orgName: "", email: "", password: "" });
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [breached, setBreached] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
+  const [resetKey, setResetKey] = useState(0);
+  const [verifying, setVerifying] = useState(false);
+  const tokenWaiter = useRef<((token: string | null) => void) | null>(null);
+  const onToken = useCallback((next: string | null) => {
+    setToken(next);
+    if (next !== null) {
+      tokenWaiter.current?.(next);
+      tokenWaiter.current = null;
+    }
+  }, []);
+  const onTurnstileError = useCallback(() => {
+    tokenWaiter.current?.(null);
+    tokenWaiter.current = null;
+    setProblem("turnstile");
+  }, []);
+
+  /** A submit before Turnstile has answered waits for it instead of failing. */
+  function nextToken(): Promise<string | null> {
+    if (token !== null) {
+      return Promise.resolve(token);
+    }
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        tokenWaiter.current = null;
+        resolve(null);
+      }, TOKEN_WAIT_MS);
+      tokenWaiter.current = (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      };
+    });
+  }
+
+  const show = (field: string) => submitted || touched[field] === true;
+  const errors = {
+    name: show("name") && values.name.trim() === "" ? t("nameInvalid") : undefined,
+    orgName: !joining && show("orgName") && (values.orgName.trim().length < 2 || values.orgName.trim().length > 120) ? t("orgNameInvalid") : undefined,
+    email: show("email") && !EMAIL.test(values.email.trim()) ? (values.email === "" ? t("required") : t("emailInvalid")) : undefined,
+    password: breached
+      ? t("passwordBreached")
+      : show("password") && missingPasswordCharacters(values.password) > 0
+        ? t("passwordMissing", { count: missingPasswordCharacters(values.password) })
+        : undefined,
+  };
+  const blocked = !online || countdown.seconds > 0;
+
+  function update(field: keyof typeof values, value: string) {
+    setValues((current) => ({ ...current, [field]: value }));
+    if (field === "password") {
+      setBreached(false);
+    }
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    // Inputs are uncontrolled, so text typed before hydration is kept; the
+    // form is the source of truth at submit time.
+    const form = new FormData(event.currentTarget);
+    const typed = {
+      name: String(form.get("name") ?? ""),
+      orgName: String(form.get("organization") ?? ""),
+      email: String(form.get("email") ?? ""),
+      password: String(form.get("new-password") ?? ""),
+    };
+    setValues(typed);
+    setSubmitted(true);
+    const isBreached = isBreachedPassword(typed.password);
+    setBreached(isBreached);
+    const orgNameLength = typed.orgName.trim().length;
+    if (
+      pending ||
+      blocked ||
+      isBreached ||
+      missingPasswordCharacters(typed.password) > 0 ||
+      typed.name.trim() === "" ||
+      !EMAIL.test(typed.email.trim()) ||
+      (!joining && (orgNameLength < 2 || orgNameLength > 120))
+    ) {
+      return;
+    }
+    setPending(true);
+    setProblem(null);
+    setVerifying(token === null);
+    const captcha = await nextToken();
+    setVerifying(false);
+    if (captcha === null) {
+      setPending(false);
+      setProblem("turnstile");
+      return;
+    }
+    const outcome = await postAuth(
+      "/sign-up/email",
+      { name: typed.name.trim(), email: typed.email.trim(), password: typed.password },
+      { "x-captcha-response": captcha },
+    );
+    // Tokens are single-use: whatever happened, the next attempt needs a new one.
+    setToken(null);
+    setResetKey((key) => key + 1);
+    if (outcome.kind !== "ok") {
+      setPending(false);
+      if (outcome.kind === "error" && outcome.status === 422 && outcome.code !== "PASSWORD_TOO_SHORT") {
+        setProblem("duplicate");
+      } else if (outcome.kind === "error" && outcome.code === "PASSWORD_COMPROMISED") {
+        setBreached(true);
+      } else if (outcome.kind === "error" && outcome.status === 429) {
+        countdown.start(outcome.retryAfterSeconds ?? 60);
+      } else if (outcome.kind === "error" && (outcome.status === 403 || outcome.code === "MISSING_RESPONSE")) {
+        setProblem("turnstile");
+      } else {
+        setProblem("unavailable");
+      }
+      return;
+    }
+    if (joining && next !== null) {
+      window.location.assign(next);
+      return;
+    }
+    const created = await createOrganization({ name: typed.orgName });
+    window.location.assign(created.ok ? `/app/${created.value.orgId}` : "/app/new?reason=org-failed");
+  }
+
+  return (
+    <form method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+      {countdown.seconds > 0 ? <FormMessage>{t("rateLimited", { seconds: countdown.seconds })}</FormMessage> : null}
+      {problem === "duplicate" ? <FormMessage>{t("duplicateEmail")}</FormMessage> : null}
+      {problem === "turnstile" ? <FormMessage>{t("turnstileFailed")}</FormMessage> : null}
+      {problem === "unavailable" ? <FormMessage>{t("unavailable")}</FormMessage> : null}
+      <TextField
+        id="name"
+        label={t("name")}
+        name="name"
+        autoComplete="name"
+        autoFocus
+        maxLength={120}
+        onChange={(event) => update("name", event.target.value)}
+        onBlur={() => setTouched((state) => ({ ...state, name: values.name !== "" }))}
+        error={errors.name}
+      />
+      {joining ? null : (
+        <TextField
+          id="orgName"
+          label={t("orgName")}
+          name="organization"
+          autoComplete="organization"
+          maxLength={120}
+          description={t("orgNameDescription")}
+          onChange={(event) => update("orgName", event.target.value)}
+          onBlur={() => setTouched((state) => ({ ...state, orgName: values.orgName !== "" }))}
+          error={errors.orgName}
+        />
+      )}
+      <TextField
+        id="email"
+        label={t("email")}
+        type="email"
+        name="email"
+        autoComplete="email"
+        inputMode="email"
+        spellCheck={false}
+        onChange={(event) => update("email", event.target.value)}
+        onBlur={() => setTouched((state) => ({ ...state, email: values.email !== "" }))}
+        error={errors.email}
+      />
+      <PasswordField
+        id="password"
+        label={t("password")}
+        name="new-password"
+        autoComplete="new-password"
+        maxLength={PASSWORD_MAX_LENGTH}
+        description={errors.password === undefined ? t("passwordLength") : undefined}
+        onChange={(event) => update("password", event.target.value)}
+        onBlur={() => {
+          setTouched((state) => ({ ...state, password: values.password !== "" }));
+          setBreached(isBreachedPassword(values.password));
+        }}
+        error={errors.password}
+        showLabel={t("showPassword")}
+        hideLabel={t("hidePassword")}
+      />
+      <Turnstile siteKey={siteKey} language={locale} onToken={onToken} onError={onTurnstileError} resetKey={resetKey} />
+      <button
+        type="submit"
+        className={`${buttonClasses("primary", "md")} w-full md:w-auto md:self-start`}
+        aria-busy={pending}
+        disabled={blocked || !hydrated}
+        aria-describedby={online ? undefined : "offline-reason"}
+      >
+        {t("signUp")}
+      </button>
+      {online ? null : (
+        <p id="offline-reason" className="text-sm text-fg-muted">
+          {tc("offlineReason")}
+        </p>
+      )}
+      <p role="status" className={verifying ? "text-sm text-fg-muted" : "sr-only"}>
+        {verifying ? t("verifying") : pending ? t("signingUp") : ""}
+      </p>
+    </form>
+  );
+}

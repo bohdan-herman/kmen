@@ -79,7 +79,9 @@
     "AI_MAPPING_ENABLED": "false",
     "AI_MODEL": "claude-haiku-5-5",
     "AI_MONTHLY_BUDGET_USD": "10",
-    "AI_GATEWAY_BASE_URL": "TODO(user): https://gateway.ai.cloudflare.com/v1/<account_id>/kmen/anthropic"
+    "AI_GATEWAY_BASE_URL": "TODO(user): https://gateway.ai.cloudflare.com/v1/<account_id>/kmen/anthropic",
+    // Public Turnstile site key (not a secret); the widget is created in the dashboard.
+    "TURNSTILE_SITE_KEY": "TODO(user): Turnstile site key for kmen.bohdan-herman.workers.dev"
   },
   // Secrets (wrangler secret put …): BETTER_AUTH_SECRET, TURNSTILE_SECRET_KEY,
   // DEMO_ACCOUNT_PASSWORD, ANTHROPIC_API_KEY and AI_GATEWAY_TOKEN (M8).
@@ -129,7 +131,8 @@
         "AI_MAPPING_ENABLED": "false",
         "AI_MODEL": "claude-haiku-5-5",
         "AI_MONTHLY_BUDGET_USD": "2",
-        "AI_GATEWAY_BASE_URL": "TODO(user): https://gateway.ai.cloudflare.com/v1/<account_id>/kmen-preview/anthropic"
+        "AI_GATEWAY_BASE_URL": "TODO(user): https://gateway.ai.cloudflare.com/v1/<account_id>/kmen-preview/anthropic",
+        "TURNSTILE_SITE_KEY": "TODO(user): Turnstile site key for kmen-preview.bohdan-herman.workers.dev"
       }
     }
   }

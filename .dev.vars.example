@@ -8,3 +8,11 @@ APP_URL=http://localhost:3000
 # Generate a local value with `openssl rand -hex 32`; deployed environments get a
 # fresh one on every deploy from the deploy workflow.
 # HEALTH_CHECK_TOKEN=
+# Cloudflare's documented Turnstile TEST keys (invisible widget, always passes);
+# never real keys here. Deployed: TURNSTILE_SITE_KEY in wrangler.jsonc vars,
+# TURNSTILE_SECRET_KEY with `wrangler secret put`.
+TURNSTILE_SITE_KEY=1x00000000000000000000BB
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# Required: signs session cookies. Generate a local value with
+# `openssl rand -base64 48` (CI generates one per run).
+# BETTER_AUTH_SECRET=
