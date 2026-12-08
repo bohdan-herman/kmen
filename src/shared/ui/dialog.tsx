@@ -41,8 +41,8 @@ export function AppDialog({ title, closeLabel, isOpen, onOpenChange, size = "md"
             <Heading slot="title" className="text-lg font-semibold">
               {title}
             </Heading>
-            <Button slot="close" aria-label={closeLabel} className={`${buttonClasses("ghost", "md")} -mr-2 w-(--k-control-md) px-0`}>
-              <X size={16} {...ICON} />
+            <Button slot="close" aria-label={closeLabel} className={`${buttonClasses("ghost", "icon-md")} -mr-2`}>
+              <X size={16} {...ICON} className="shrink-0" />
             </Button>
           </div>
           <div className="min-h-0 overflow-y-auto pb-[env(safe-area-inset-bottom)]">

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 
 import { errorCode, PageMessage } from "@/shared/ui/page-message";
+import { buttonClasses } from "@/shared/ui/styles";
 
 interface ErrorPageProps {
   error: unknown;
@@ -22,7 +23,7 @@ export default function ErrorPage({ error, retry }: ErrorPageProps) {
         <button
           type="button"
           onClick={retry}
-          className="h-(--k-control-md) rounded-md bg-accent px-3 font-medium text-on-accent transition-colors duration-(--k-dur-1) ease-standard hover:bg-accent-hover"
+          className={buttonClasses("primary", "md")}
         >
           {t("action")}
         </button>

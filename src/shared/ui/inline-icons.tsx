@@ -11,9 +11,10 @@ interface IconProps extends Omit<SVGProps<SVGSVGElement>, "children"> {
   size?: number;
 }
 
-function Svg({ size = 16, children, ...props }: IconProps & { children: ReactNode }) {
+function Svg({ size = 16, children, className, ...props }: IconProps & { children: ReactNode }) {
   return (
     <svg
+      className={className === undefined ? "shrink-0" : `shrink-0 ${className}`}
       xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}

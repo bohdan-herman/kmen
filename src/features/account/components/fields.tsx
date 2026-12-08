@@ -86,9 +86,9 @@ export function PasswordField({ id, label, description, error, showLabel, hideLa
           onClick={() => setVisible((shown) => !shown)}
           aria-label={visible ? hideLabel : showLabel}
           aria-pressed={visible}
-          className={`${buttonClasses("ghost", "md")} absolute inset-y-0 right-0 w-(--k-control-lg) px-0 md:w-(--k-control-md)`}
+          className={`${buttonClasses("ghost", "icon-md")} absolute top-1/2 right-0 -translate-y-1/2`}
         >
-          {visible ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+          {visible ? <EyeOffIcon size={16} className="shrink-0" /> : <EyeIcon size={16} className="shrink-0" />}
         </button>
       </div>
       <FieldText id={id} description={description} error={error} />

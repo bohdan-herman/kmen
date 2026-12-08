@@ -5,17 +5,22 @@
  */
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "danger-ghost" | "link";
-export type ButtonSize = "sm" | "md" | "lg";
+/** `icon-sm` / `icon-md`: square icon-only buttons (03 §1), never a text size with overridden padding. */
+export type ButtonSize = "sm" | "md" | "lg" | "icon-sm" | "icon-md";
 
 const BUTTON_BASE =
   "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap select-none " +
-  "transition-colors duration-(--k-dur-1) ease-standard motion-safe:active:scale-98 motion-safe:data-pressed:scale-98 " +
+  // Named colour properties: `transition-colors` also animates outline-color, so
+  // the focus ring would fade in from the text colour on every Tab (02 §8.2).
+  "transition-[color,background-color,border-color] duration-(--k-dur-1) ease-standard motion-safe:active:scale-98 motion-safe:data-pressed:scale-98 " +
   "disabled:cursor-not-allowed data-disabled:cursor-not-allowed aria-busy:cursor-progress";
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
   sm: "h-(--k-control-sm) px-2 text-sm",
   md: "h-(--k-control-md) px-3 text-base",
   lg: "h-(--k-control-lg) px-4 text-md",
+  "icon-sm": "size-(--k-control-sm) px-0",
+  "icon-md": "size-(--k-control-md) px-0",
 };
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
