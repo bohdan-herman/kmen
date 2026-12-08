@@ -23,16 +23,16 @@ raw (dev-tool wasm traced into the Worker, see ADR 0003 verification log).
 
 ### First-load JavaScript (Playwright, `tests/e2e/budgets.spec.ts`)
 
-| Route | Measured (gzip) | Target | CI ceiling |
-|---|---|---|---|
-| `/` (landing) | **152.5 KiB** | 120 KiB — **not met** | 160 KiB |
+| Route | Measured (gzip) | Budget (CI ceiling) |
+|---|---|---|
+| `/` (landing) | **152.5 KiB** | 160 KiB |
 
 Breakdown: the framework root chunks (React DOM, Next.js router and runtime,
 Turbopack runtime) are 133 KiB before any application code; next-intl's client
-runtime is 12.7 KiB; the rest is ~7 KiB. The 120 KiB target is below the
-framework floor of Next.js 16.5 + React 19.3 — **open question for the
-architecture owner** (raise the landing/sign-in budget, or accept the measured
-value with this reason).
+runtime is 12.7 KiB; the rest is ~7 KiB. The original 120 KiB target was below
+the framework floor of Next.js 16.5 + React 19.3; on 2026-12-08 it was replaced
+by a **160 KiB ceiling** = floor (≈ 133 KiB) + ≤ 27 KiB of own code
+(architecture §11.1).
 
 ### TTFB in local workerd (`opennextjs-cloudflare preview`, 30 requests each)
 

@@ -498,7 +498,7 @@ No MCP server in the MVP.
 | INP (p75) | ≤ 200 ms field; lab: select-all 1,000 rows + bulk action ≤ 100 ms, filter keystroke ≤ 100 ms | Playwright + Event Timing, field beacon |
 | CLS | ≤ 0.05 | Lighthouse, field |
 | TTFB, warm (CZ) | ≤ 600 ms p75 on app routes | field beacon, k6 |
-| First-load JS (gzip) | landing, sign-in ≤ 120 KB; app shell + inbox ≤ 190 KB; book ≤ 200 KB; import ≤ 210 KB; **parser worker ≤ 300 KB, lazy** | Playwright measures the JS each route loads (`tests/e2e/budgets.spec.ts`; Next.js 16 no longer reports per-route sizes); size-limit for the parser worker chunk (M2.7). M0: Next.js 16.5 + React 19.3 alone load 133 KB, landing 152.5 KB — see `docs/perf/baseline.md` |
+| First-load JS (gzip) | landing, sign-in **≤ 160 KiB ceiling** (see below); app shell + inbox ≤ 190 KB; book ≤ 200 KB; import ≤ 210 KB; **parser worker ≤ 300 KB, lazy** | Playwright measures the JS each route loads (`tests/e2e/budgets.spec.ts`; Next.js 16 no longer reports per-route sizes) and CI fails above the ceiling; size-limit for the parser worker chunk (M2.7) |
 | Main thread during import | no long task > 50 ms | Playwright trace on the 11-file fixture |
 | Parse throughput | 50k rows (11 files, ~6 MB) ≤ 3.0 s on the CI runner, ≤ 2.0 s on an M1-class laptop | `perf/parse-bench` in Playwright |
 | Virtualised tables | ≤ 60 rows in the DOM; no long task > 50 ms while scrolling 7,000 rows | Playwright trace |
@@ -507,6 +507,15 @@ No MCP server in the MVP.
 | Jobs | match 10k-line file ≤ 8 s enqueue→ready; 11-file demo month ≤ 15 s; sandbox seed ≤ 60 s | job_runs timestamps |
 | DB time | §8.1 per query; matching ≤ 5 s / 10k lines | `EXPLAIN (ANALYZE, BUFFERS)` on the load-test branch |
 | Cold start | first request after ≥ 6 min idle: TTFB ≤ 2.5 s (Neon wake + isolate) | k6 `cold_probe` scenario, reported separately from p95 |
+
+**Why 160 KiB for the landing and sign-in (decided 2026-12-08, after M0).** The
+original 120 KB target is below the framework floor: Next.js 16.5 + React 19.3
+load **≈ 133 KiB gzip** (React DOM, the App Router runtime, the Turbopack
+runtime) before any application code (measured in M0, `docs/perf/baseline.md`).
+The ceiling is that floor plus **≤ 27 KiB of our own code** (next-intl's client
+runtime, the pages' client components), so it constrains exactly the part we
+control. It is a hard ceiling, not a target: CI fails above it. Upgrades that
+move the floor are re-measured and recorded in `docs/perf/baseline.md`.
 
 ### 11.2 Load test target (k6, against the preview deployment + `loadtest` Neon branch)
 

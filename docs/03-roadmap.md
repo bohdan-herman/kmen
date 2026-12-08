@@ -65,9 +65,10 @@ e2e on desktop + phone are green. **Blocked on the owner:** the preview deploy
 was replaced by a Playwright first-load-JS budget per route (Next.js 16 no
 longer reports per-route sizes) and a Worker bundle budget
 (`scripts/check-worker-size.mjs`); `size-limit` returns for the parser worker
-chunk in M2.7. The landing's 120 KiB JS target is below the framework floor
-(133 KiB before app code; landing measured at 152.5 KiB, `docs/perf/baseline.md`)
-— open question for the architecture owner.
+chunk in M2.7. The landing's 120 KiB JS target was below the framework floor
+(133 KiB before app code; landing measured at 152.5 KiB, `docs/perf/baseline.md`);
+decided 2026-12-08: a 160 KiB ceiling for the landing and sign-in, enforced in
+CI (architecture §11.1).
 
 **Tests:** env schema unit tests; integration test for `withUserTx` (context set,
 reset after commit, two interleaved users on one pool); invariant SQL in CI.
@@ -109,7 +110,7 @@ sign-up → org → invite → accept as advisor (desktop + phone); isolation su
 **Closes:** T-AUTH-01…05, T-AZ-01…03, T-DB-04…06, T-DB-08, T-OUT-01, T-R-01
 (base), T-PRIV-01, T-PRIV-03, T-DEMO-01.
 **Perf checks:** sign-in p95 ≤ 600 ms and CPU ≤ 300 ms on preview; auth pages
-JS ≤ 120 KB.
+JS ≤ 160 KiB (ceiling, architecture §11.1).
 
 ## M2 — Statement import pipeline (signature: parsing in a Web Worker)
 
