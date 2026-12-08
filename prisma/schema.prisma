@@ -555,7 +555,8 @@ model Insurer {
   id                  String                @id @default(dbgenerated("uuidv7()")) @db.Uuid
   orgId               String                @map("org_id") @db.Uuid
   name                String
-  shortCode           String                @map("short_code") @db.VarChar(8)
+  /// Three-letter code shown in the UI instead of a colour (LIP, VLT, …).
+  shortCode           String                @map("short_code") @db.Char(3)
   /// Day of month by which the statement is expected (statement_overdue deadline).
   statementDayOfMonth Int                   @map("statement_day_of_month")
   /// Incremented whenever normalisation rules change; stored on each import.

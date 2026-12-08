@@ -222,11 +222,11 @@ Engineering quality (measured and published in the README):
 |---|---|---|
 | 0:00 | Open the live demo, sign in as the demo manager | Overview: "November — 11 statements waiting, 3 renewal windows close this week" |
 | 0:10 | Statements → select all 11 waiting → Import | Per-file progress; "5,712 rows parsed in 0.6 s" (in a background worker; the page stays responsive) |
-| 0:25 | Matching finishes | "96.3 % matched · 212 exceptions in 6 groups" |
+| 0:25 | Matching finishes | "96.9 % matched · 247 exceptions in 7 groups" |
 | 0:35 | Inbox → group "Lipová — policy number format changed (140)" | Explanation and the suggestion "strip prefix `LP-` → 140 lines would match" |
-| 0:45 | "Make it a rule" | The group collapses, the counter runs 212 → 72 |
-| 0:55 | "Missing payments — 37 · 41,200 Kč" → select all → Add to claim list → Export | A CSV claim list per insurer downloads |
-| 1:10 | Keyboard triage: `j`, `j`, `e` → "claim raised" on two amount mismatches | Optimistic updates; undo toast |
+| 0:45 | "Make it a rule" | The group collapses, the counter runs 247 → 107; matched rises to 99.4 % |
+| 0:55 | "Missing payments — 37 · 41,200 Kč" → select the group → Add to claim list → Export | The group leaves the inbox (107 → 70); a CSV claim list per insurer downloads |
+| 1:10 | Keyboard triage: move with `j`, resolve two amount mismatches as "claim raised" | Optimistic updates (70 → 68); undo toast |
 | 1:20 | Book → saved view "Renewal window ≤ 30 days" → advisor Tomáš | 23 policies; one opened: notice deadline 14 Jan, send by 7 Jan, "§ 2807 OZ" source |
 | 1:35 | Phone frame, signed in as Tomáš | Only his deadlines and his payouts; the same URL of a colleague's policy returns "not found" |
 | 1:50 | Back as manager: Close period → preview | Per-advisor payouts; "Close" writes an immutable snapshot |

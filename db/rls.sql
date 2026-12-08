@@ -526,7 +526,7 @@ alter table public.organizations       add constraint organizations_margin_chk  
 alter table public.advisors            add constraint advisors_ico_chk              check (registration_ico is null or registration_ico ~ '^[0-9]{8}$');
 alter table public.advisor_splits      add constraint advisor_splits_bp_chk         check (split_bp between 0 and 10000);
 alter table public.insurers            add constraint insurers_statement_day_chk    check (statement_day_of_month between 1 and 28);
-alter table public.insurers            add constraint insurers_short_code_chk       check (short_code ~ '^[A-Z0-9]{2,8}$');
+alter table public.insurers            add constraint insurers_short_code_chk       check (short_code ~ '^[A-Z]{3}$');
 alter table public.commission_agreements add constraint agreements_rates_chk        check (first_year_rate_bp between 0 and 30000 and renewal_rate_bp between 0 and 30000 and (acquisition_bp is null or acquisition_bp between 0 and 30000));
 alter table public.commission_agreements add constraint agreements_window_chk       check ((clawback_method in ('none', 'zdpz_50_pro_rata')) or clawback_window_months between 1 and 120);
 alter table public.commission_agreements add constraint agreements_dates_chk        check (effective_to is null or effective_to > effective_from);

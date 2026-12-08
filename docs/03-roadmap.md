@@ -153,8 +153,9 @@ idempotent; the demo organisation can be generated.
       service and matching; waiting month as real files in R2; manifest.
 
 **Acceptance:** US-20; re-running matching on the same import yields identical
-results and no duplicate exceptions; the seed manifest shows 212 exceptions in 6
-groups for the waiting month.
+results and no duplicate exceptions; the seed manifest for the waiting month
+shows 5,712 lines, 96.9 % matched, 247 exceptions in 7 groups and 37 missing
+payments worth CZK 41,200 ([docs/04 §3](04-domain-and-seed-data.md)).
 **Tests:** unit (DSL, suggester, legal dates — property tests: deadline is
 always 42 days before the period end, send-by is a working day); integration
 (matching on fixtures, idempotency, redelivery); job tests with a fake queue.
@@ -181,7 +182,9 @@ honest optimistic UI, "make it a rule", claim list.
 - [ ] M4.7 Empty (inbox zero), loading, error, partial states; phone layout
       (list → detail).
 
-**Acceptance:** US-21…25; demo script steps 0:35–1:10 pass as an e2e test.
+**Acceptance:** US-21…25; demo script steps 0:35–1:10 pass as an e2e test with
+the manifest's counters: 247 → 107 after the rule, → 70 after the claim list,
+→ 68 after two keyboard resolutions (5 groups left).
 **Tests:** component tests (keyboard, selection, optimistic rollback);
 integration (version conflicts, assignee permissions); e2e on desktop and phone;
 axe; visual snapshot.

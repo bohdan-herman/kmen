@@ -107,7 +107,24 @@ All money in haléře (`bigint`), rates in basis points ([ADR 0010](adr/0010-mon
 | Přístav re-sent last month's lines | 12 | `duplicate_line` | bulk dismiss |
 | Horal pads policy numbers to 10 digits | ~450 | nothing (canonical key handles it) | "normalisation just works" |
 
-Total ≈ **212 open exceptions in 6 groups**.
+Total: **247 open exceptions in 7 cause groups** (140 + 37 + 25 + 15 + 12 + 10 + 8).
+The two `unknown_policy` causes are separate groups because their `group_key`
+differs (Lipová's number shape vs. policies missing from the book).
+
+### Seed manifest — the single source of truth for demo numbers
+
+The generator writes these values into its manifest; the brief's demo script,
+the e2e tests and the UI copy use them and nothing else.
+
+| Quantity | Value |
+|---|---|
+| Lines in the waiting month (11 files) | 5,712 |
+| Lines matched after import | 5,535 → **96.9 %** (unknown 155, suggested 10 and duplicates 12 count as not matched) |
+| Open exceptions after import | **247 in 7 groups** |
+| Missing payments | 37 policies, **CZK 41,200** |
+| After "make it a rule" (strip prefix `LP-`) | 140 lines match → **247 → 107** open, 6 groups; matched 5,675 → 99.4 % |
+| After the 37 missing payments go to the claim list (*claim raised*) | **107 → 70** open, 5 groups |
+| After two amount mismatches are resolved as *claim raised* | **70 → 68** open, 5 groups (15 unknown, 10 suggested, 23 amount mismatch, 8 clawbacks, 12 duplicates) |
 
 ## 4. The 11 fictional insurers and their statement formats
 
@@ -116,8 +133,10 @@ All names checked on 2026-12-08 against the ČNB list of insurers in Czechia
 [ČNB](https://www.cnb.cz/cs/statistika/menova-a-financni-statistika/seznam-ic/))
 and a web search: no collisions. Rejected during the check: "Jiskra Direct"
 (echoes a real insurer's brand), "Brázda vzájemná" (echoes a real mutual's
-name pattern), "Kotva" (a famous Prague brand). Brand colours in the UI are
-neutral per-insurer hues from the design system, not imitations.
+name pattern), "Kotva" (a famous Prague brand). In the UI an insurer is
+identified by its **three-letter code** (`LIP`, `VLT`, `ROS`, …) in a monospaced
+face next to its name — no per-insurer colours, so eleven hues never compete
+with the single accent colour, and nothing imitates a real brand.
 
 | # | Insurer (code) | File | Encoding / delimiter | Header layout | Numbers | Dates | Sign / kind | Policy number | Quirks | Statement day |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -161,4 +180,5 @@ room in Neon Free's 1 GB per project for the temporary load-test branch.
   rendered as real XLSX/CSV files (SheetJS write in the job), stored in R2 under
   the org's prefix and shown in the statements screen as "waiting".
 - Emits a manifest (counts per anomaly) that e2e tests assert against
-  ("212 exceptions in 6 groups").
+  (the manifest table in §3: 5,712 lines, 96.9 % matched, 247 exceptions in 7
+  groups, then 107 → 70 → 68 through the demo script).
