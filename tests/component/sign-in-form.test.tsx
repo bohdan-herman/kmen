@@ -65,6 +65,21 @@ describe("SignInForm", () => {
     expect(assign).toHaveBeenCalledWith("/app/abc");
   });
 
+  it("accepts a Czech internationalised domain and sends its ASCII form", async () => {
+    const fetch = answer(200);
+    renderForm();
+    await fillAndSubmit("petra@javor-partneři.cz", "kůň skáče přes 3 ploty");
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toMatchObject({ email: "petra@xn--javor-partnei-frc.cz" });
+  });
+
+  it("shows the server's e-mail refusal next to the field, not as an outage", async () => {
+    answer(400, { code: "INVALID_EMAIL" });
+    renderForm();
+    await fillAndSubmit("tomáš@javor.cz", "kůň skáče přes 3 ploty");
+    expect(await screen.findByText(cs.Auth.emailInvalid)).toBeInTheDocument();
+    expect(screen.queryByText(cs.Auth.unavailable)).not.toBeInTheDocument();
+  });
+
   it("says neutrally that the credentials do not match, clears the password and focuses it", async () => {
     answer(401, { code: "INVALID_EMAIL_OR_PASSWORD" });
     renderForm();

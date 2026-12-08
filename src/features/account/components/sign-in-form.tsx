@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useRef, useState } from "react";
 
+import { toAsciiEmail } from "@/shared/auth/email";
 import { buttonClasses } from "@/shared/ui/styles";
 import { useHydrated } from "@/shared/ui/use-hydrated";
 import { useOnline } from "@/shared/ui/use-online";
@@ -11,7 +12,7 @@ import { postAuth } from "./auth-client";
 import { FormMessage, PasswordField, TextField } from "./fields";
 import { useCountdown } from "./use-countdown";
 
-type Problem = { kind: "wrong" } | { kind: "unavailable"; status: number | null };
+type Problem = { kind: "wrong" } | { kind: "email" } | { kind: "unavailable"; status: number | null };
 
 function emailError(value: string, invalid: string, required: string): string | undefined {
   if (value.trim() === "") {
@@ -35,7 +36,8 @@ export function SignInForm({ next }: { next: string }) {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
 
-  const emailMessage = emailTouched || submitted ? emailError(email, t("emailInvalid"), t("required")) : undefined;
+  const emailMessage =
+    problem?.kind === "email" ? t("emailInvalid") : emailTouched || submitted ? emailError(email, t("emailInvalid"), t("required")) : undefined;
   const passwordMessage = submitted && password === "" ? t("required") : undefined;
   const blocked = !online || countdown.seconds > 0;
 
@@ -54,7 +56,7 @@ export function SignInForm({ next }: { next: string }) {
     }
     setPending(true);
     setProblem(null);
-    const outcome = await postAuth("/sign-in/email", { email: typedEmail.trim(), password: typedPassword, rememberMe: true });
+    const outcome = await postAuth("/sign-in/email", { email: toAsciiEmail(typedEmail), password: typedPassword, rememberMe: true });
     if (outcome.kind === "ok") {
       window.location.assign(next);
       return;
@@ -70,6 +72,8 @@ export function SignInForm({ next }: { next: string }) {
       passwordRef.current?.focus();
     } else if (outcome.kind === "error" && outcome.status === 429) {
       countdown.start(outcome.retryAfterSeconds ?? 60);
+    } else if (outcome.kind === "error" && outcome.code === "INVALID_EMAIL") {
+      setProblem({ kind: "email" });
     } else {
       setProblem({ kind: "unavailable", status: outcome.kind === "error" ? outcome.status : null });
     }
@@ -92,7 +96,12 @@ export function SignInForm({ next }: { next: string }) {
         spellCheck={false}
         autoFocus
         required
-        onChange={(event) => setEmail(event.target.value)}
+        onChange={(event) => {
+          setEmail(event.target.value);
+          if (problem?.kind === "email") {
+            setProblem(null);
+          }
+        }}
         onBlur={() => setEmailTouched(email !== "")}
         error={emailMessage}
       />

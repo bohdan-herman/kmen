@@ -60,3 +60,18 @@ describe("allowAuthAttempt", () => {
     expect(limit).toHaveBeenCalledWith({ key: "auth:203.0.113.7" });
   });
 });
+
+describe("toAsciiEmail", () => {
+  it("turns a Czech internationalised domain into its ASCII form and trims", async () => {
+    const { toAsciiEmail } = await import("@/shared/auth/email");
+    expect(toAsciiEmail("  petra@javor-partneři.cz ")).toBe("petra@xn--javor-partnei-frc.cz");
+    expect(toAsciiEmail("Petra@Javor.CZ")).toBe("Petra@javor.cz");
+  });
+
+  it("leaves what it cannot parse for the server to reject", async () => {
+    const { toAsciiEmail } = await import("@/shared/auth/email");
+    expect(toAsciiEmail("petra@")).toBe("petra@");
+    expect(toAsciiEmail("no-at-sign")).toBe("no-at-sign");
+    expect(toAsciiEmail("a@b c")).toBe("a@b c");
+  });
+});

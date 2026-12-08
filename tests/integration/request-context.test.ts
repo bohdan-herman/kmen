@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import type * as EnvModule from "@/server/env";
 import { parseServerEnv } from "@/server/env";
 
 import { appDatabaseUrl, createAppDb, createOwnerDb } from "../support/db";
@@ -26,7 +27,7 @@ const navigation = vi.hoisted(() => ({
 vi.mock("next/headers", () => ({ headers: () => Promise.resolve(request.headers) }));
 vi.mock("next/navigation", () => navigation);
 vi.mock("@/server/env", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@/server/env")>();
+  const original = await importOriginal<typeof EnvModule>();
   const env = original.parseServerEnv({
     APP_ENV: "local",
     APP_URL: "http://localhost:3000",
@@ -38,7 +39,7 @@ vi.mock("@/server/env", async (importOriginal) => {
   });
   return { ...original, getServerEnv: () => env };
 });
-const db = vi.hoisted(() => ({ current: undefined as unknown }));
+const db = vi.hoisted((): { current: unknown } => ({ current: undefined }));
 vi.mock("@/server/db/client", () => ({ getDb: () => db.current }));
 
 let appDb: ReturnType<typeof createAppDb>;

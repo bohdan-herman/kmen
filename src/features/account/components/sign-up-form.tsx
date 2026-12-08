@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useCallback, useRef, useState } from "react";
 
 import type { Result } from "@/server/errors";
+import { toAsciiEmail } from "@/shared/auth/email";
 import { isBreachedPassword, missingPasswordCharacters, PASSWORD_MAX_LENGTH } from "@/shared/auth/password-policy";
 import { buttonClasses } from "@/shared/ui/styles";
 import { useHydrated } from "@/shared/ui/use-hydrated";
@@ -14,7 +15,7 @@ import { FormMessage, PasswordField, TextField } from "./fields";
 import { Turnstile } from "./turnstile";
 import { useCountdown } from "./use-countdown";
 
-type Problem = "duplicate" | "turnstile" | "unavailable" | "orgFailed";
+type Problem = "duplicate" | "turnstile" | "unavailable" | "email";
 
 interface SignUpFormProps {
   siteKey: string;
@@ -84,7 +85,14 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
   const errors = {
     name: show("name") && values.name.trim() === "" ? t("nameInvalid") : undefined,
     orgName: !joining && show("orgName") && (values.orgName.trim().length < 2 || values.orgName.trim().length > 120) ? t("orgNameInvalid") : undefined,
-    email: show("email") && !EMAIL.test(values.email.trim()) ? (values.email === "" ? t("required") : t("emailInvalid")) : undefined,
+    email:
+      problem === "email"
+        ? t("emailInvalid")
+        : show("email") && !EMAIL.test(values.email.trim())
+          ? values.email === ""
+            ? t("required")
+            : t("emailInvalid")
+          : undefined,
     password: breached
       ? t("passwordBreached")
       : show("password") && missingPasswordCharacters(values.password) > 0
@@ -95,6 +103,9 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
 
   function update(field: keyof typeof values, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
+    if (field === "email" && problem === "email") {
+      setProblem(null);
+    }
     if (field === "password") {
       setBreached(false);
     }
@@ -139,7 +150,7 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
     }
     const outcome = await postAuth(
       "/sign-up/email",
-      { name: typed.name.trim(), email: typed.email.trim(), password: typed.password },
+      { name: typed.name.trim(), email: toAsciiEmail(typed.email), password: typed.password },
       { "x-captcha-response": captcha },
     );
     // Tokens are single-use: whatever happened, the next attempt needs a new one.
@@ -151,6 +162,8 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
         setProblem("duplicate");
       } else if (outcome.kind === "error" && outcome.code === "PASSWORD_COMPROMISED") {
         setBreached(true);
+      } else if (outcome.kind === "error" && outcome.code === "INVALID_EMAIL") {
+        setProblem("email");
       } else if (outcome.kind === "error" && outcome.status === 429) {
         countdown.start(outcome.retryAfterSeconds ?? 60);
       } else if (outcome.kind === "error" && (outcome.status === 403 || outcome.code === "MISSING_RESPONSE")) {
