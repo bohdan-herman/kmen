@@ -1,0 +1,75 @@
+import { expect, test } from "./fixtures";
+
+const STATIC_HEADERS = {
+  "strict-transport-security": /^max-age=\d{8,}; includeSubDomains$/,
+  "x-content-type-options": /^nosniff$/,
+  "x-frame-options": /^DENY$/,
+  "referrer-policy": /^strict-origin-when-cross-origin$/,
+  "permissions-policy": /camera=\(\).*geolocation=\(\).*microphone=\(\)/,
+  "cross-origin-opener-policy": /^same-origin$/,
+  "cross-origin-resource-policy": /^same-origin$/,
+};
+
+test.describe("health", () => {
+  test("reports the database up through the runtime role path", async ({ request }) => {
+    const response = await request.get("/api/health");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toBe("no-store");
+    expect(await response.json()).toEqual({ ok: true, db: "up", version: expect.any(String) });
+  });
+});
+
+test.describe("security headers", () => {
+  for (const path of ["/", "/api/health", "/this/does/not/exist"]) {
+    test(`are set on ${path}`, async ({ request }) => {
+      const headers = (await request.get(path)).headers();
+      for (const [name, pattern] of Object.entries(STATIC_HEADERS)) {
+        expect(headers[name], name).toMatch(pattern);
+      }
+      const csp = headers["content-security-policy"] ?? "";
+      expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(csp).toContain("object-src 'none'");
+      expect(csp).not.toContain("unsafe-inline");
+      expect(csp).not.toContain("unsafe-eval");
+    });
+  }
+
+  test("every script carries the nonce of its response's CSP, and nonces change per request", async ({ request }) => {
+    const nonces: string[] = [];
+    for (let i = 0; i < 2; i += 1) {
+      const response = await request.get("/");
+      const nonce = /'nonce-([^']+)'/.exec(response.headers()["content-security-policy"] ?? "")?.[1];
+      expect(nonce).toBeDefined();
+      const html = await response.text();
+      const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+      expect(scripts.length).toBeGreaterThan(0);
+      for (const tag of scripts) {
+        expect(tag).toContain(`nonce="${nonce ?? ""}"`);
+      }
+      nonces.push(nonce ?? "");
+    }
+    expect(nonces[0]).not.toBe(nonces[1]);
+  });
+});
+
+test.describe("static assets", () => {
+  test("are immutable and never sniffed", async ({ request }) => {
+    const html = await (await request.get("/")).text();
+    const script = /<script src="(\/_next\/static\/[^"]+\.js)"/.exec(html)?.[1];
+    expect(script).toBeDefined();
+    const headers = (await request.get(script ?? "")).headers();
+    expect(headers["cache-control"]).toBe("public,max-age=31536000,immutable");
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+  });
+});
+
+test.describe("proxy", () => {
+  test("sends a visitor without a session from /app to sign-in, keeping the target", async ({ request }) => {
+    const response = await request.get("/app/0191f6c2-0000-7000-8000-000000000000/inbox?group=lip", { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    const location = new URL(response.headers().location ?? "", "http://localhost");
+    expect(location.pathname).toBe("/sign-in");
+    expect(location.searchParams.get("next")).toBe("/app/0191f6c2-0000-7000-8000-000000000000/inbox?group=lip");
+  });
+});
