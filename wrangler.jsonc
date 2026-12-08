@@ -94,7 +94,9 @@
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
-          "id": "TODO(user): wrangler hyperdrive create kmen-preview --caching-disabled …",
+          // kmen-preview: origin = Neon branch `preview` (direct host) as kmen_app,
+          // caching disabled (verified with `wrangler hyperdrive get`). Ids are not secrets.
+          "id": "3697e42066a64853928c05e63cfcaa0a",
           "localConnectionString": "postgres://kmen_app:kmen_app_local_only@localhost:57432/kmen"
         }
       ],

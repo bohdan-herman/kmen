@@ -48,7 +48,9 @@ OpenNext, Prisma 7 through Hyperdrive to Neon with the RLS context, CI green.
       `wrangler hyperdrive get`); record warm TTFB and cold-start TTFB in
       `docs/perf/baseline.md`. **Blocked on the owner** (Neon branch + roles,
       Hyperdrive/R2/Queues, GitHub secrets); the workflow
-      `deploy-preview.yml` is ready.
+      `deploy-preview.yml` is ready. Progress (2026-12-08): Neon branch `preview`
+      exists with the init migration applied; Hyperdrive `kmen-preview` exists
+      (caching disabled) and its id is in `wrangler.jsonc`.
 - [x] M0.8 Fill `CLAUDE.md` commands; `.env.example`, `.dev.vars.example`
       (the tooling env file is `.env.db.example`: Next/OpenNext/Wrangler bundle `.env`).
 

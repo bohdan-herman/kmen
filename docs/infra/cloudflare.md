@@ -62,6 +62,9 @@
    ```
    Put the returned ids into `wrangler.jsonc` (ids are not secrets). Verify with
    `npx wrangler hyperdrive get <id>` that caching is disabled.
+   *Status 2026-12-08:* `kmen-preview` exists (Neon `preview` direct host,
+   `kmen_app`, caching disabled, verified) and its id is in `wrangler.jsonc`;
+   `kmen-prod` is still to be created.
 6. **(user)** R2 and Queues:
    ```sh
    npx wrangler r2 bucket create kmen-statements --jurisdiction eu
