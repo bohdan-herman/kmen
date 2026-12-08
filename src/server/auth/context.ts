@@ -1,0 +1,98 @@
+import "server-only";
+
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
+import { z } from "zod";
+
+import { getDb } from "../db/client";
+import type { MemberRole, OrgKind } from "../db/generated/client";
+import { withUserTx } from "../db/tx";
+import { getServerEnv } from "../env";
+import { type Auth, createAuth } from "./better-auth";
+
+/** A verified user: the only source of `app.user_id` (ADR 0004, ADR 0006). */
+export interface UserContext {
+  userId: string;
+  requestId: string;
+}
+
+/** A verified member of the organisation named in the URL. */
+export interface MemberContext extends UserContext {
+  orgId: string;
+  orgName: string;
+  orgKind: OrgKind;
+  role: MemberRole;
+  advisorId: string | null;
+  membershipId: string;
+}
+
+/** The request's Better Auth instance, built once per render. */
+export const getAuth = cache((): Auth => createAuth(getDb(), getServerEnv()));
+
+/** Cloudflare's ray id ties our log lines to the edge request; a UUID locally. */
+async function requestId(): Promise<string> {
+  return (await headers()).get("cf-ray") ?? crypto.randomUUID();
+}
+
+/**
+ * The signed-in user, verified against `auth.sessions` on every request (no
+ * cookie cache), or null. Never trusts the proxy's cookie check (T-AZ-01).
+ */
+export const getRequestContext = cache(async (): Promise<UserContext | null> => {
+  const session = await getAuth().api.getSession({ headers: await headers() });
+  return session === null ? null : { userId: session.user.id, requestId: await requestId() };
+});
+
+/** Pages: the signed-in user, or a redirect to sign-in that comes back here. */
+export async function requireUser(returnTo: string): Promise<UserContext> {
+  const user = await getRequestContext();
+  if (user === null) {
+    redirect(`/sign-in?next=${encodeURIComponent(returnTo)}`);
+  }
+  return user;
+}
+
+/**
+ * The caller's membership in `orgId`, read through RLS, or null. A malformed
+ * id, a foreign organisation and a missing one all look the same, so ids do
+ * not reveal whether an organisation exists (architecture §6.1).
+ */
+export const getMembership = cache(async (orgId: string): Promise<MemberContext | null> => {
+  const user = await getRequestContext();
+  if (user === null || !z.uuid().safeParse(orgId).success) {
+    return null;
+  }
+  const membership = await withUserTx(getDb(), { ...user, orgId }, (tx) =>
+    tx.membership.findFirst({
+      where: { orgId, userId: user.userId },
+      select: { id: true, role: true, advisorId: true, org: { select: { name: true, kind: true } } },
+    }),
+  );
+  if (membership === null) {
+    return null;
+  }
+  return {
+    ...user,
+    orgId,
+    orgName: membership.org.name,
+    orgKind: membership.org.kind,
+    role: membership.role,
+    advisorId: membership.advisorId,
+    membershipId: membership.id,
+  };
+});
+
+/** Pages under /app/[orgId]: a member, a redirect to sign-in, or 404. */
+export async function requireMembership(orgId: string, returnTo: string): Promise<MemberContext> {
+  await requireUser(returnTo);
+  const member = await getMembership(orgId);
+  if (member === null) {
+    notFound();
+  }
+  return member;
+}
+
+export function hasRole(member: Pick<MemberContext, "role">, ...roles: MemberRole[]): boolean {
+  return roles.includes(member.role);
+}

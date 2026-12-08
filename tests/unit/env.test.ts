@@ -2,10 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import { parseServerEnv } from "@/server/env";
 
+const rateLimit = { limit: () => Promise.resolve({ success: true }) };
+
 const valid = {
   APP_ENV: "preview",
   APP_URL: "https://kmen-preview.example.workers.dev",
   HYPERDRIVE: { connectionString: "postgresql://kmen_app:secret-value@db.internal:5432/kmen" },
+  BETTER_AUTH_SECRET: "s".repeat(48),
+  TURNSTILE_SITE_KEY: "1x00000000000000000000BB",
+  TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+  RL_AUTH: rateLimit,
 };
 
 describe("parseServerEnv", () => {
@@ -42,6 +48,9 @@ describe("parseServerEnv", () => {
     ["a non-http URL", { ...valid, APP_URL: "javascript:alert(1)" }, "APP_URL"],
     ["a missing Hyperdrive binding", { ...valid, HYPERDRIVE: undefined }, "HYPERDRIVE"],
     ["a non-Postgres connection string", { ...valid, HYPERDRIVE: { connectionString: "mysql://x" } }, "HYPERDRIVE.connectionString"],
+    ["a short session secret", { ...valid, BETTER_AUTH_SECRET: "short" }, "BETTER_AUTH_SECRET"],
+    ["a missing Turnstile secret", { ...valid, TURNSTILE_SECRET_KEY: undefined }, "TURNSTILE_SECRET_KEY"],
+    ["a missing rate-limit binding", { ...valid, RL_AUTH: {} }, "RL_AUTH"],
   ])("rejects %s and names the setting", (_label, raw, name) => {
     expect(() => parseServerEnv(raw)).toThrow(name);
   });

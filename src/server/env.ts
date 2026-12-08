@@ -20,6 +20,16 @@ export const serverEnvSchema = z
     }),
     /** Enables the deep /api/health check; set per deploy by the deploy workflow. */
     HEALTH_CHECK_TOKEN: z.string().min(32).optional(),
+    /** Signs session cookies (ADR 0006). */
+    BETTER_AUTH_SECRET: z.string().min(32),
+    /** Public Turnstile site key for the sign-up widget; the secret verifies its tokens. */
+    TURNSTILE_SITE_KEY: z.string().min(1),
+    TURNSTILE_SECRET_KEY: z.string().min(1),
+    /** Workers Rate Limiting binding: per-IP limit on the auth endpoints (T-AUTH-01). */
+    RL_AUTH: z.custom<RateLimit>(
+      (value) => typeof value === "object" && value !== null && "limit" in value && typeof value.limit === "function",
+      "expected a Rate Limiting binding",
+    ),
   })
   .refine((env) => env.APP_ENV === "local" || env.APP_URL.startsWith("https://"), {
     message: "APP_URL must use https outside local development",

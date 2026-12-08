@@ -1,0 +1,62 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { allowAuthAttempt } from "@/server/security/rate-limit";
+import { randomToken, sha256Hex } from "@/server/security/tokens";
+import { safeNextPath } from "@/shared/auth/next-path";
+import { isBreachedPassword, missingPasswordCharacters, PASSWORD_MIN_LENGTH } from "@/shared/auth/password-policy";
+
+describe("password policy", () => {
+  it("requires 12 characters and counts what is missing", () => {
+    expect(PASSWORD_MIN_LENGTH).toBe(12);
+    expect(missingPasswordCharacters("short")).toBe(7);
+    expect(missingPasswordCharacters("long enough!")).toBe(0);
+  });
+
+  it("recognises breached passwords regardless of case and surrounding spaces", () => {
+    expect(isBreachedPassword("Password1234")).toBe(true);
+    expect(isBreachedPassword("  heslo1234567 ")).toBe(true);
+    expect(isBreachedPassword("kůň skáče přes 3 ploty")).toBe(false);
+  });
+});
+
+describe("safeNextPath", () => {
+  it.each([
+    ["/app/0191f6c2-0000-7000-8000-000000000000/inbox?group=lip", "/app/0191f6c2-0000-7000-8000-000000000000/inbox?group=lip"],
+    ["/invite/abc", "/invite/abc"],
+  ])("keeps the same-site path %s", (next, expected) => {
+    expect(safeNextPath(next)).toBe(expected);
+  });
+
+  it.each([null, undefined, "", "https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)"])(
+    "falls back to /app for %s",
+    (next) => {
+      expect(safeNextPath(next)).toBe("/app");
+    },
+  );
+});
+
+describe("tokens", () => {
+  it("are 43 base64url characters and unique", () => {
+    const tokens = new Set(Array.from({ length: 50 }, randomToken));
+    expect(tokens.size).toBe(50);
+    for (const token of tokens) {
+      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    }
+  });
+
+  it("hash to lower-case hex SHA-256", async () => {
+    expect(await sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  });
+});
+
+describe("allowAuthAttempt", () => {
+  it("limits per client IP from cf-connecting-ip", async () => {
+    const limit = vi.fn<RateLimit["limit"]>().mockResolvedValue({ success: false });
+    const request = new Request("https://kmen.example.dev/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "cf-connecting-ip": "203.0.113.7" },
+    });
+    expect(await allowAuthAttempt({ limit }, request)).toBe(false);
+    expect(limit).toHaveBeenCalledWith({ key: "auth:203.0.113.7" });
+  });
+});

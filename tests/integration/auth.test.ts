@@ -1,0 +1,258 @@
+import { randomUUID } from "node:crypto";
+
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { type Auth, createAuth } from "@/server/auth/better-auth";
+import { handleAuthRequest } from "@/server/auth/handler";
+import type { PrismaClient } from "@/server/db/generated/client";
+import { parseServerEnv } from "@/server/env";
+
+import { appDatabaseUrl, createAppDb, createOwnerDb } from "../support/db";
+
+/**
+ * The real Better Auth configuration (ADR 0006) against Postgres as
+ * `kmen_app`, driven through its HTTP handler the way the browser does. Only
+ * Cloudflare's siteverify is stubbed; everything else — hashing, sessions,
+ * rate limits, origin checks, hooks — runs for real.
+ */
+
+const ORIGIN = "http://localhost:3000";
+const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+function envFor(appUrl: string) {
+  return parseServerEnv({
+    APP_ENV: "local",
+    APP_URL: appUrl,
+    HYPERDRIVE: { connectionString: appDatabaseUrl() },
+    BETTER_AUTH_SECRET: "test-secret-".repeat(4),
+    TURNSTILE_SITE_KEY: "1x00000000000000000000BB",
+    TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+    RL_AUTH: { limit: () => Promise.resolve({ success: true }) },
+  });
+}
+
+const allowAll: RateLimit = { limit: () => Promise.resolve({ success: true }) };
+
+let owner: PrismaClient;
+let app: PrismaClient;
+let auth: Auth;
+const emails: string[] = [];
+
+beforeAll(() => {
+  owner = createOwnerDb();
+  app = createAppDb();
+  auth = createAuth(app, envFor(ORIGIN));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+afterAll(async () => {
+  await owner.user.deleteMany({ where: { email: { in: emails } } });
+  await owner.rateLimit.deleteMany({ where: { key: { contains: "198.51.100." } } });
+  await Promise.all([owner.$disconnect(), app.$disconnect()]);
+});
+
+/** A fresh documentation-range IP per call, so Better Auth's per-IP limits stay out of the way. */
+let ipCounter = 0;
+function nextIp(): string {
+  ipCounter += 1;
+  return `198.51.100.${String(ipCounter)}`;
+}
+
+/** Lets siteverify answer like Cloudflare does for the test secret key. */
+function stubSiteverify(success: boolean): void {
+  const realFetch = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith(SITEVERIFY)) {
+      return Promise.resolve(Response.json({ success, "error-codes": success ? [] : ["invalid-input-response"] }));
+    }
+    return realFetch(input, init);
+  });
+}
+
+interface Call {
+  body?: Record<string, unknown>;
+  cookie?: string;
+  ip?: string;
+  origin?: string | null;
+  captcha?: string;
+  method?: "GET" | "POST";
+}
+
+async function call(target: Auth, path: string, { body, cookie, ip, origin = ORIGIN, captcha, method = "POST" }: Call = {}) {
+  const headers = new Headers({ "cf-connecting-ip": ip ?? nextIp() });
+  if (body !== undefined) {
+    headers.set("content-type", "application/json");
+  }
+  if (origin !== null) {
+    headers.set("origin", origin);
+  }
+  if (cookie !== undefined) {
+    headers.set("cookie", cookie);
+  }
+  if (captcha !== undefined) {
+    headers.set("x-captcha-response", captcha);
+  }
+  const request = new Request(`${ORIGIN}/api/auth${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await handleAuthRequest(request, { auth: target, rateLimit: allowAll, appUrl: ORIGIN });
+  const text = await response.text();
+  const json = response.headers.get("content-type")?.includes("json") === true && text !== "" ? (JSON.parse(text) as unknown) : null;
+  return { status: response.status, json: json as Record<string, unknown> | null, headers: response.headers };
+}
+
+function sessionCookie(headers: Headers): string {
+  const cookie = headers.getSetCookie().find((value) => value.includes("session_token="));
+  if (cookie === undefined) {
+    throw new Error("no session cookie");
+  }
+  return cookie.split(";")[0] ?? "";
+}
+
+async function signUp(password = "kůň skáče přes 3 ploty") {
+  const email = `auth-${randomUUID()}@example.com`;
+  emails.push(email);
+  stubSiteverify(true);
+  const response = await call(auth, "/sign-up/email", {
+    body: { name: "Petra Dvořáková", email, password },
+    captcha: "XXXX.DUMMY.TOKEN.XXXX",
+  });
+  return { email, response };
+}
+
+describe("sign-up", () => {
+  it("creates the user, a profile with the e-mail, and signs in with a hardened cookie", async () => {
+    const { email, response } = await signUp();
+    expect(response.status).toBe(200);
+    const cookie = response.headers.getSetCookie().find((value) => value.startsWith("better-auth.session_token="));
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=Lax/i);
+    expect(cookie).toMatch(/Path=\//);
+    const user = await owner.user.findUniqueOrThrow({ where: { email }, include: { profile: true } });
+    expect(user.profile).toMatchObject({ displayName: "Petra Dvořáková", email, locale: "cs" });
+    expect(user.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/); // uuidv7 from Postgres
+  });
+
+  it("requires a Turnstile token and a passing siteverify (T-AUTH-02)", async () => {
+    const email = `auth-${randomUUID()}@example.com`;
+    emails.push(email);
+    const body = { name: "Bot", email, password: "kůň skáče přes 3 ploty" };
+    expect((await call(auth, "/sign-up/email", { body })).status).toBe(400);
+    stubSiteverify(false);
+    expect((await call(auth, "/sign-up/email", { body, captcha: "forged" })).status).toBe(403);
+    expect(await owner.user.findUnique({ where: { email } })).toBeNull();
+  });
+
+  it("refuses short and breached passwords", async () => {
+    expect((await signUp("kratke")).response).toMatchObject({ status: 400, json: { code: "PASSWORD_TOO_SHORT" } });
+    expect((await signUp("Password1234")).response).toMatchObject({ status: 400, json: { code: "PASSWORD_COMPROMISED" } });
+  });
+
+  it("refuses a second account for the same e-mail", async () => {
+    const { email } = await signUp();
+    stubSiteverify(true);
+    const again = await call(auth, "/sign-up/email", {
+      body: { name: "Again", email, password: "jiné dlouhé heslo 42" },
+      captcha: "XXXX.DUMMY.TOKEN.XXXX",
+    });
+    expect(again.status).toBe(422);
+  });
+
+  it("uses __Secure- cookies over HTTPS", async () => {
+    const secureAuth = createAuth(app, envFor("https://kmen.example.dev"));
+    const email = `auth-${randomUUID()}@example.com`;
+    emails.push(email);
+    stubSiteverify(true);
+    const response = await secureAuth.handler(
+      new Request("https://kmen.example.dev/api/auth/sign-up/email", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://kmen.example.dev",
+          "cf-connecting-ip": nextIp(),
+          "x-captcha-response": "XXXX.DUMMY.TOKEN.XXXX",
+        },
+        body: JSON.stringify({ name: "Secure", email, password: "kůň skáče přes 3 ploty" }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const cookie = response.headers.getSetCookie().find((value) => value.includes("session_token="));
+    expect(cookie).toMatch(/^__Secure-better-auth\.session_token=/);
+    expect(cookie).toMatch(/; Secure/i);
+  });
+});
+
+describe("sign-in, session and sign-out", () => {
+  it("signs in, reads the session from the database, and revokes it on sign-out (T-AUTH-04)", async () => {
+    const { email } = await signUp();
+    const wrong = await call(auth, "/sign-in/email", { body: { email, password: "úplně jiné heslo 1" } });
+    expect(wrong.status).toBe(401);
+    const signedIn = await call(auth, "/sign-in/email", { body: { email, password: "kůň skáče přes 3 ploty" } });
+    expect(signedIn.status).toBe(200);
+    const cookie = sessionCookie(signedIn.headers);
+    const session = await call(auth, "/get-session", { cookie, method: "GET" });
+    expect(session.json).toMatchObject({ user: { email } });
+    expect((await call(auth, "/sign-out", { cookie })).status).toBe(200);
+    expect((await call(auth, "/get-session", { cookie, method: "GET" })).json).toBeNull();
+  });
+
+  it("rejects cross-site and origin-less mutations before Better Auth runs (T-IN-03)", async () => {
+    const { email } = await signUp();
+    const body = { email, password: "kůň skáče přes 3 ploty" };
+    expect((await call(auth, "/sign-in/email", { body, origin: "https://evil.example" })).status).toBe(403);
+    expect((await call(auth, "/sign-in/email", { body, origin: null })).status).toBe(403);
+    stubSiteverify(true);
+    const crossSiteSignUp = await call(auth, "/sign-up/email", {
+      body: { name: "X", email: `auth-${randomUUID()}@example.com`, password: "kůň skáče přes 3 ploty" },
+      captcha: "XXXX.DUMMY.TOKEN.XXXX",
+      origin: "https://evil.example",
+    });
+    expect(crossSiteSignUp.status).toBe(403);
+  });
+
+  it("stops a client over the per-IP limit before any database work", async () => {
+    const denied: RateLimit = { limit: () => Promise.resolve({ success: false }) };
+    const request = new Request(`${ORIGIN}/api/auth/sign-in/email`, {
+      method: "POST",
+      headers: { origin: ORIGIN, "content-type": "application/json", "cf-connecting-ip": nextIp() },
+      body: JSON.stringify({ email: "a@example.com", password: "whatever-long-1" }),
+    });
+    const failing = { handler: () => Promise.reject(new Error("must not be called")) };
+    const response = await handleAuthRequest(request, { auth: failing, rateLimit: denied, appUrl: ORIGIN });
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("60");
+  });
+
+  it("limits sign-in attempts per IP in the database (T-AUTH-01)", async () => {
+    const ip = nextIp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      statuses.push((await call(auth, "/sign-in/email", { body: { email: "nobody@example.com", password: "nesprávné heslo" }, ip })).status);
+    }
+    expect(statuses.slice(0, 3)).toEqual([401, 401, 401]);
+    expect(statuses.slice(3)).toEqual([429, 429]);
+    expect(await owner.rateLimit.count({ where: { key: { contains: ip } } })).toBeGreaterThan(0);
+  });
+});
+
+describe("account endpoints", () => {
+  it("are disabled when Kmen does not use them", async () => {
+    const { response } = await signUp();
+    const cookie = sessionCookie(response.headers);
+    for (const path of ["/update-user", "/change-email", "/delete-user", "/request-password-reset", "/sign-in/social"]) {
+      expect((await call(auth, path, { body: {}, cookie })).status, path).toBe(404);
+    }
+  });
+
+  it("refuse a password change for the shared demo account (T-DEMO-01)", async () => {
+    const { email, response } = await signUp();
+    const cookie = sessionCookie(response.headers);
+    const body = { currentPassword: "kůň skáče přes 3 ploty", newPassword: "nové dlouhé heslo 2026" };
+    await owner.profile.updateMany({ where: { email }, data: { isDemo: true } });
+    expect(await call(auth, "/change-password", { body, cookie })).toMatchObject({ status: 403, json: { code: "DEMO_LOCKED" } });
+    await owner.profile.updateMany({ where: { email }, data: { isDemo: false } });
+    expect((await call(auth, "/change-password", { body, cookie })).status).toBe(200);
+  });
+});
