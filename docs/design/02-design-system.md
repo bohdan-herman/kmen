@@ -331,7 +331,10 @@ density choice is saved per user and screen.
 - **Touch layouts (< 1280 px with coarse pointer, and all phones):** every
   control ≥ **44 × 44 px** (`--k-control-lg`, Apple's default control size
   [S10]); list rows ≥ 48 px; 8 px between adjacent targets ([S11]). Rule:
-  `@media (pointer: coarse)` raises `--k-control-md` to 44 px.
+  `@media (pointer: coarse)` raises `--k-control-sm` and `--k-control-md` to
+  44 px — in `tokens.css` since the M1 review, which measured 28 px small
+  controls on a phone. Components that hard-code a height (`h-8`, `size-10`,
+  `min-h-10`) bypass this rule and are defects.
 - **Focus:** `:focus-visible` only ([S14]) — `outline: 2px solid var(--color-focus);
   outline-offset: 2px; border-radius: inherit`. Inside grids and lists the
   outline is inset (`outline-offset: -2px`) so neighbours do not clip it. The
@@ -400,7 +403,10 @@ hairlines, not shadowed cards.
    Removing rows or groups is a fade of the leaving element plus a FLIP
    `translateY` of the elements below it — never an animated height.
 2. **Interruptible:** CSS transitions (not keyframes) for state changes, so a
-   reversal starts from the current position ([S15]).
+   reversal starts from the current position ([S15]). Colour transitions name
+   their properties (`transition-[color,background-color,border-color]`);
+   `transition-colors` also animates `outline-color`, so the focus ring fades
+   in from the text colour on every `Tab`.
 3. **Exit faster than enter** by 50 ms ([S13]).
 4. **No animation for keyboard-repeated actions**: `j/k`, arrow keys, `x`,
    selection, focus moves, command-palette filtering, tab switches ([S15], [S16]).
@@ -473,7 +479,9 @@ Icon vocabulary (one icon per concept):
 ## 10. Money, numbers and dates
 
 Formatting lives in `src/shared/format.ts` (engineer) and follows these rules
-([S31], [S32]):
+([S31], [S32]). The UI language `en` formats with the **`en-GB`** locale tag
+(day before month, `15 Dec 2026`); a bare `en` resolves to `en-US`
+(`12/15/2026`), which the M1 review found in the pending-invitation dates.
 
 | Value | cs | en | Rule |
 |---|---|---|---|

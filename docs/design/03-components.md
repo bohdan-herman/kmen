@@ -47,6 +47,12 @@ trailing `kbd` hint (desktop only) · optional count.
 
 Radius `rounded-md`. Gap icon ↔ label 6 px.
 
+**Icon-only buttons** (password toggle, dialog close, toolbar icons) are a size
+of their own, not a text button with overridden padding: square
+`size-(--k-control-sm|md)`, `px-0`, the icon `shrink-0` at 16 px (20 px on
+touch). Overriding `px-3` with `px-0` in the same class list is order-dependent
+in Tailwind 4 and squeezed the icon to 8 px in the M1 build.
+
 **States:** default · hover · focus-visible · pressed (`scale(0.98)`, pointer
 only) · disabled (only when the reason is shown next to it or in a tooltip — e.g.
 *"Nejdřív vyřešte 3 výjimky"*) · loading (spinner replaces the icon, label
@@ -134,7 +140,18 @@ disabled item (with reason) · loading (async) · empty · error (async failed:
 *„Hledání selhalo. Zkusit znovu“* row).
 
 **Keyboard:** arrows move, `Enter` selects, `Esc` closes and restores, typing
-filters (combobox) or type-ahead (select), `Home/End`.
+filters (combobox) or type-ahead (select), `Home/End`. A select whose change
+**applies immediately** (member role, anything that writes on change) must not
+commit on type-ahead while it is closed — in React Aria a closed `Select`
+selects on a typed letter, so such controls use `MenuTrigger` + `Menu` with
+`selectionMode="single"` (opening is required) or stage the value until
+confirmed. Found in the M1 review: one `v` on a focused role select made a
+member an owner.
+
+**Focus:** the trigger shows the global `:focus-visible` ring (02 §5). Do not
+pair `outline-none` with `data-focus-visible:outline-2`: in Tailwind 4
+`outline-none` sets `--tw-outline-style: none`, which `outline-2` inherits, so
+the ring never appears.
 
 **A11y:** RAC handles `role=combobox`/`listbox`, `aria-activedescendant`,
 announcements of result counts.
@@ -406,7 +423,7 @@ action, dismiss where allowed:
 |---|---|---|
 | Demo | `info-subtle` / `info-text` | Sdílená ukázka — data se každou noc obnoví. [Vlastní ukázka na 7 dní] |
 | Sandbox | `info-subtle` | Vaše ukázková kancelář se smaže 15. 12. 2026. |
-| Offline | `warning-subtle` | Jste offline. Změny se uloží, až se připojení obnoví. |
+| Offline | `warning-subtle` | Jste offline. Změny teď nejde uložit; až se připojení obnoví, půjde to znovu. · en: You're offline. Changes can't be saved until you reconnect. (Mutations are disabled offline — 04 §0 — so the banner must not promise queued sending; the import's chunk upload, which does pause and resume, has its own message.) |
 | Period closed | `bg-sunken` / `fg-muted` | Období říjen 2026 je uzavřené. Opravy zadávejte jako úpravu v listopadu. [Vytvořit úpravu] |
 | Neon cold start (> 2 s) | none — a skeleton with *„Probouzím databázi…“* after 2 s | — |
 
@@ -528,7 +545,11 @@ placeholders for the Lucide icons listed in [02 §9](02-design-system.md#9-icons
 ```
 
 Items 32 px, icon 20 + label `text-base`, active item `bg-selected
-text-accent-text font-medium` with a 2 px accent bar; hover `bg-hover`.
+text-accent-text font-medium` and `aria-current="page"`; hover `bg-hover`.
+(The 2 px leading accent bar is for selected rows in lists and tables, where
+it separates *selected* from *hovered*; in the navigation the three cues above
+are enough — dropped in the M1 review.) The org switcher and the user menu
+are buttons with the global `:focus-visible` ring — never `outline-none`.
 Keyboard: `g` then `i/s/k/c/t/o/n` (go to inbox, statements, kmen, clients,
 termíny, období, nastavení); shown in tooltips. Advisors see: Přehled, Výjimky
 (own), Kmen (own), Klienti (own), Termíny, Výplaty.
@@ -555,6 +576,15 @@ pill on Výjimky/Termíny. Hidden while the keyboard is open.
 screen), context (period switcher *„Listopad 2026 ▾“* on period-bound screens),
 ⌘K button, user menu (desktop) / search icon (phone). Sticky with a hairline
 that appears only after scrolling.
+
+*M1 state, accepted in the review:* below 1280 px the top bar carries the org
+switcher (name truncates, the chevron sits right after the name — the trigger
+is `w-auto max-w-full`, not the full bar width) and, on phones, the user
+avatar; the screen title stays the page's `h1`. On desktop there is no top bar
+until the period switcher and ⌘K exist; the title is the page `h1`. Both
+triggers are ≥ 44 px on touch. The user menu holds language, theme (*Systém /
+Světlý / Tmavý*, 02 §2.1) and sign-out; on phones it opens as an action sheet
+(§13).
 
 ## 26. Pagination and infinite loading
 
