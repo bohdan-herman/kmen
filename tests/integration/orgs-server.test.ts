@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createInvitation, acceptInvitation, listPendingInvitations, previewInvitation, revokeInvitation } from "@/features/orgs/server/invitations";
 import { listMembers, removeMember, updateMemberRole } from "@/features/orgs/server/members";
-import { createOrganization, deleteOrganization, listMyOrganizations } from "@/features/orgs/server/organizations";
+import { createOrganization, deleteOrganization, listMyOrganizations, loadShell } from "@/features/orgs/server/organizations";
 import { sha256Hex } from "@/server/security/tokens";
 
 import { memberCtx, userCtx } from "../support/contexts";
@@ -25,6 +25,15 @@ describe("organisations", () => {
     expect(await listMyOrganizations(db(), userCtx(ownerX))).toEqual([{ id: orgX, name: "Org X", kind: "standard", role: "owner" }]);
     expect(await listMyOrganizations(db(), userCtx(advisorX))).toEqual([{ id: orgX, name: "Org X", kind: "standard", role: "advisor" }]);
     expect(await listMyOrganizations(db(), userCtx(outsider))).toEqual([]);
+  });
+
+  it("loads the shell: the caller's organisations and own profile, never another tenant's", async () => {
+    const { advisorX, orgX, orgY } = h.world();
+    const shell = await loadShell(db(), memberCtx(advisorX, orgX, "advisor"));
+    expect(shell.organizations).toEqual([{ id: orgX, name: "Org X", kind: "standard", role: "advisor" }]);
+    expect(shell.profile).toMatchObject({ displayName: "Test advisor-x", isDemo: false });
+    const forged = await loadShell(db(), memberCtx(advisorX, orgY, "owner"));
+    expect(forged.organizations.map((org) => org.id)).not.toContain(orgY);
   });
 
   it("creates an organisation owned by the caller, and validates the name", async () => {

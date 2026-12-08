@@ -28,6 +28,29 @@ export async function listMyOrganizations(db: Db, user: UserContext): Promise<Or
   return memberships.map(({ role, org }) => ({ id: org.id, name: org.name, kind: org.kind, role }));
 }
 
+export interface ShellDto {
+  organizations: OrganizationSummary[];
+  profile: { displayName: string; email: string; isDemo: boolean };
+}
+
+/** Everything the app shell shows (switcher, user menu), in one transaction. */
+export async function loadShell(db: Db, member: MemberContext): Promise<ShellDto> {
+  const [memberships, profile] = await withUserTx(db, member, (tx) =>
+    Promise.all([
+      tx.membership.findMany({
+        where: { userId: member.userId },
+        select: { role: true, org: { select: { id: true, name: true, kind: true } } },
+        orderBy: [{ org: { name: "asc" } }, { org: { id: "asc" } }],
+      }),
+      tx.profile.findUniqueOrThrow({ where: { id: member.userId }, select: { displayName: true, email: true, isDemo: true } }),
+    ]),
+  );
+  return {
+    organizations: memberships.map(({ role, org }) => ({ id: org.id, name: org.name, kind: org.kind, role })),
+    profile,
+  };
+}
+
 /**
  * Creates an organisation with the caller as owner (US-01) through
  * `app.create_organization()`, the one path that may insert organisations.
