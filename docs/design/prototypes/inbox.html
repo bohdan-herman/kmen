@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Výjimky · listopad 2026 — Kmen (prototype)</title>
+<!-- Prototype only: the app self-hosts these through next/font. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=block" rel="stylesheet">
+<link rel="stylesheet" href="prototypes.css">
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="shell.js"></script>
+</head>
+<body class="bg-canvas text-base text-fg">
+<script>
+const { ic, money } = Kmen;
+
+const GROUPS = [
+  { id: 'lip', icon: 'circle-help', title: 'Lipová — změnil se formát čísla smlouvy', count: 140,
+    rule: 'Odebrat předponu <span class="font-mono">LP-</span> → spáruje všech 140' },
+  { id: 'missing', icon: 'circle-dashed', title: 'Chybějící platby', count: 37, sum: 4120000, open: true },
+  { id: 'amount', icon: 'scale', title: 'Rozdíl v částce — první rok placen sazbou následné provize', count: 25 },
+  { id: 'unknown', icon: 'circle-help', title: 'Smlouvy, které nejsou v kmeni', count: 15 },
+  { id: 'dup', icon: 'copy', title: 'Duplicitní řádky — Přístav poslal říjnové řádky znovu', count: 12 },
+  { id: 'fuzzy', icon: 'git-compare-arrows', title: 'Návrhy na spárování', count: 10 },
+  { id: 'claw', icon: 'undo-2', title: 'Neočekávaná storna u aktivních smluv', count: 8 },
+];
+
+// Missing payments (first 9 of 37). Amounts in haléře; expected commission.
+const ROWS = [
+  { no: 'VL/2023/004512', client: 'Novotný Martin', product: 'Domácnost', ins: 'VLT', who: 'LM', age: '2 h', exp: 31840, active: true },
+  { no: 'R-77001234', client: 'Kučerová Hana', product: 'Havarijní pojištění', ins: 'ROS', who: 'OS', age: '2 h', exp: 112600, checked: true },
+  { no: 'BZ-2024-0045', client: 'Procházka Lukáš', product: 'Majetek', ins: 'BRZ', who: 'TK', age: '2 h', exp: 204000, checked: true },
+  { no: 'SK 1234567 01', client: 'Autodoprava Valenta s.r.o.', product: 'Flotila · 42 vozidel', ins: 'SKA', who: 'TK', age: '2 h', exp: 341220, checked: true },
+  { no: 'J123456', client: 'Truhlářství Ořech s.r.o.', product: 'Odpovědnost', ins: 'JIS', who: 'JH', age: '2 h', exp: 98000 },
+  { no: '123-456-789', client: 'Němcová Ilona', product: 'Úrazové pojištění', ins: 'MLY', who: 'LM', age: '2 h', exp: 9650 },
+  { no: '4512345-K', client: 'Pospíšilová Žaneta', product: 'Životní pojištění', ins: 'LED', who: 'OS', age: '2 h', exp: 121000 },
+  { no: 'P 2023 004512', client: 'Společenství vlastníků jednotek domu Dobrovského 1234/56, Olomouc', product: 'Majetek', ins: 'PRI', who: 'PD', age: '2 h', exp: 286000 },
+  { no: 'SL00098765', client: 'Růžička Tadeáš', product: 'Životní pojištění', ins: 'SED', who: 'JH', age: '2 h', exp: 64000 },
+];
+
+const checkbox = (on) => `<span role="checkbox" aria-checked="${on}" class="grid size-4 place-items-center rounded-sm border ${on ? 'border-accent bg-accent text-on-accent' : 'border-control bg-raised'}">${on ? ic('check', 12) : ''}</span>`;
+const kbd = (k, extra = '') => `<kbd class="rounded-sm border border-line bg-sunken px-1 font-mono text-xs text-fg-subtle ${extra}">${k}</kbd>`;
+const kbdOnAccent = (k) => `<kbd class="rounded-sm bg-accent-hover px-1 font-mono text-xs text-on-accent">${k}</kbd>`;
+
+function groupHeader(g) {
+  return `<div class="sticky top-0 z-(--k-z-sticky) border-b border-line bg-sunken">
+    <div class="flex h-10 items-center gap-2 px-3 md:px-4">
+      ${ic(g.open ? 'chevron-down' : 'chevron-right', 16, 'text-fg-subtle')}
+      ${ic(g.icon, 16, 'hidden text-fg-muted md:block')}
+      <span class="min-w-0 truncate text-sm font-medium text-fg">${g.title}</span>
+      <span class="shrink-0 text-sm tabular text-fg-subtle">${g.count}</span>
+      ${g.sum ? `<span class="ml-auto shrink-0 text-sm tabular text-danger-text">chybí ${money(g.sum, { whole: true })}</span>` : ''}
+    </div>
+    ${g.rule ? `<div class="flex items-center gap-3 px-3 pb-2.5 pl-9 md:px-4 md:pl-10">
+        <span class="flex min-w-0 flex-1 items-start gap-1.5 text-sm text-fg-muted md:items-center">${ic('list-checks', 16, 'mt-px text-accent-text md:mt-0')}<span class="md:truncate">${g.rule}</span></span>
+        <button class="flex h-10 shrink-0 items-center gap-2 rounded-md border border-control bg-raised px-3 text-sm font-medium text-fg hover:bg-hover md:h-7 md:px-2.5">Vytvořit pravidlo ${kbd('R', 'hidden md:inline')}</button>
+      </div>` : ''}
+  </div>`;
+}
+
+// Inside a group the cause is the group title, so a row carries what differs:
+// client, policy, amount. Active row (open in the detail) = canvas + accent bar;
+// checked rows = selected tint. Tints only from md up: phones have no detail
+// pane and enter selection mode explicitly.
+function row(r) {
+  const tone = r.checked ? 'md:bg-selected' : r.active ? 'xl:bg-canvas' : 'hover:bg-hover';
+  return `<div role="row" aria-selected="${!!r.checked}" class="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-line px-4 py-3 md:h-14 md:grid-cols-[16px_minmax(0,1fr)_auto] md:py-0 ${tone}">
+    ${r.active ? '<span class="absolute inset-y-0 left-0 hidden w-0.5 bg-accent xl:block"></span>' : ''}
+    <span class="hidden md:block">${checkbox(!!r.checked)}</span>
+    <span class="min-w-0">
+      <span class="block truncate text-base text-fg ${r.active ? 'xl:font-medium' : ''}">${r.client}</span>
+      <span class="block truncate text-sm text-fg-muted"><span class="font-mono">${r.no}</span><span class="hidden md:inline"> · ${r.product}</span></span>
+      <span class="mt-0.5 block truncate text-xs text-fg-subtle md:hidden">${r.product} · ${r.who} · před ${r.age}</span>
+    </span>
+    <span class="self-start text-right md:self-center">
+      <span class="block text-base tabular whitespace-nowrap text-fg">${money(r.exp)}</span>
+      <span class="block text-xs text-fg-subtle"><span class="font-mono">${r.ins}</span><span class="hidden md:inline"> · ${r.who} · ${r.age}</span></span>
+    </span>
+  </div>`;
+}
+
+// Each group shows its first 9 rows; the rest opens in place, so every group stays reachable.
+const more = `<button class="flex h-10 w-full items-center gap-2 border-b border-line px-4 text-sm font-medium text-accent-text hover:bg-hover md:pl-11">${ic('chevron-down', 16)}Zobrazit všech 37 <span class="font-normal text-fg-subtle">· dalších 28</span></button>`;
+const list = GROUPS.map((g) => groupHeader(g) + (g.open ? ROWS.map(row).join('') + more : '')).join('');
+
+const history = [
+  ['listopad 2026', null], ['říjen 2026', 31840], ['září 2026', 31840], ['srpen 2026', 31840], ['červenec 2026', 31840],
+].map(([m, v]) => `<tr class="border-b border-line">
+    <td class="py-1.5 pr-4 text-sm text-fg">${m}</td>
+    <td class="py-1.5 pr-4 text-right text-sm tabular text-fg-muted">${money(31840)}</td>
+    <td class="py-1.5 text-right text-sm tabular ${v ? 'text-fg' : 'text-danger-text'}">${v ? money(v) : 'nepřišlo'}</td>
+    <td class="py-1.5 pl-3 text-sm">${v ? `<span class="inline-flex items-center gap-1 text-success-text">${ic('circle-check', 12)}Spárováno</span>` : `<span class="inline-flex items-center gap-1 text-danger-text">${ic('circle-alert', 12)}Chybí</span>`}</td>
+  </tr>`).join('');
+
+const detail = `<section class="hidden min-w-0 overflow-auto xl:block" aria-label="Detail výjimky">
+  <div class="px-8 py-6">
+    <div class="flex items-center gap-2 text-sm text-fg-muted">
+      ${ic('circle-dashed', 16)}<span>Chybějící platba · 1 z 37</span>
+      <span class="ml-auto flex items-center gap-1">
+        <button class="grid size-7 place-items-center rounded-md hover:bg-hover" aria-label="Předchozí (K)">${ic('arrow-up', 16)}</button>
+        <button class="grid size-7 place-items-center rounded-md hover:bg-hover" aria-label="Další (J)">${ic('arrow-down', 16)}</button>
+      </span>
+    </div>
+    <h2 class="mt-2 text-xl font-semibold text-fg">Nepřišla platba za listopad</h2>
+    <p class="mt-1 text-sm text-fg-muted"><span class="font-mono text-fg">VL/2023/004512</span> · Novotný Martin · Domácnost · Vltavín · Lenka Marková</p>
+
+    <dl class="mt-6 grid grid-cols-3 border-y border-line">
+      <div class="py-3 pr-4"><dt class="text-xs text-fg-subtle">Očekáváno</dt><dd class="mt-0.5 text-lg font-semibold tabular">${money(31840)}</dd></div>
+      <div class="border-l border-line px-4 py-3"><dt class="text-xs text-fg-subtle">Přišlo</dt><dd class="mt-0.5 text-lg font-semibold tabular">${money(0)}</dd></div>
+      <div class="border-l border-line px-4 py-3"><dt class="text-xs text-fg-subtle">Chybí</dt><dd class="mt-0.5 text-lg font-semibold tabular text-danger-text">${money(-31840)}</dd></div>
+    </dl>
+
+    <h3 class="mt-6 text-sm font-medium text-fg">Proč je tu tato výjimka</h3>
+    <p class="mt-1.5 max-w-prose text-md text-fg">Smlouva je aktivní a za listopad měla přijít následná provize <span class="tabular">318,40&nbsp;Kč</span> — 15&nbsp;% z měsíčního pojistného <span class="tabular">2&nbsp;122,67&nbsp;Kč</span>, 3. rok trvání. Ve výpisu Vltavínu za listopad řádek s touto smlouvou není; v předchozích měsících platba přišla.</p>
+    <p class="mt-2 text-sm text-fg-muted">Podle provizní smlouvy s Vltavínem platné od 1.&nbsp;1.&nbsp;2026 · <a href="#" class="font-medium text-accent-text underline-offset-2 hover:underline">Zobrazit výpočet</a></p>
+
+    <h3 class="mt-6 text-sm font-medium text-fg">Rozhodnutí</h3>
+    <div class="mt-2 flex flex-wrap items-center gap-2">
+      <button class="flex h-8 items-center gap-2 rounded-md border border-control bg-raised px-3 font-medium text-fg hover:bg-hover">Do reklamace ${kbd('C')}</button>
+      <button class="flex h-8 items-center gap-2 rounded-md border border-control bg-raised px-3 font-medium text-fg hover:bg-hover">Vyřešit jinak ${ic('chevron-down', 16, 'text-fg-subtle')} ${kbd('E')}</button>
+      <span class="mx-1 h-5 w-px bg-line"></span>
+      <button class="flex h-8 items-center gap-2 rounded-md px-2.5 font-medium text-fg-muted hover:bg-hover hover:text-fg">${ic('user-round', 16)}Přiřadit ${kbd('A')}</button>
+      <button class="flex h-8 items-center gap-2 rounded-md px-2.5 font-medium text-fg-muted hover:bg-hover hover:text-fg">${ic('clock', 16)}Odložit ${kbd('S')}</button>
+    </div>
+
+    <h3 class="mt-8 text-sm font-medium text-fg">Platby za posledních 5 měsíců</h3>
+    <table class="mt-2 w-full">
+      <thead><tr class="border-b border-line-strong text-xs text-fg-subtle">
+        <th class="py-1.5 pr-4 text-left font-medium">Období</th><th class="py-1.5 pr-4 text-right font-medium">Očekáváno</th>
+        <th class="py-1.5 text-right font-medium">Přišlo</th><th class="py-1.5 pl-3 text-left font-medium">Stav</th></tr></thead>
+      <tbody>${history}</tbody>
+    </table>
+    <div class="mt-4 flex gap-4 text-sm">
+      <a href="#" class="flex items-center gap-1 font-medium text-accent-text">Otevřít smlouvu v kmeni ${ic('chevron-right', 16)}</a>
+      <a href="#" class="flex items-center gap-1 font-medium text-accent-text">Výpis Vltavínu za listopad ${ic('chevron-right', 16)}</a>
+    </div>
+  </div>
+</section>`;
+
+const toolbar = `<div class="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 md:px-5 xl:px-6">
+  <p class="mr-2 text-sm text-fg-muted"><span class="font-medium tabular text-fg">247</span> otevřených · chybí <span class="tabular text-danger-text">41&nbsp;200&nbsp;Kč</span></p>
+  <div class="hidden items-center gap-1 md:flex">
+    ${['Pojišťovna', 'Druh', 'Poradce', 'Přiřazeno'].map((f) => `<button class="flex h-7 items-center gap-1 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg">${f}${ic('chevron-down', 16, 'text-fg-subtle')}</button>`).join('')}
+  </div>
+  <button class="ml-auto flex h-10 items-center gap-1.5 rounded-md border border-control bg-raised px-3 text-sm font-medium md:hidden">${ic('filter', 16)}Filtry</button>
+  <label class="ml-auto hidden h-7 w-56 items-center gap-2 rounded-md border border-control bg-raised px-2 text-sm text-fg-subtle md:flex">${ic('search', 16)}<span class="flex-1">Hledat</span>${kbd('/')}</label>
+  <button class="hidden size-7 place-items-center rounded-md text-fg-muted hover:bg-hover md:grid" aria-label="Klávesové zkratky (?)">${kbd('?')}</button>
+</div>`;
+
+const bulk = `<div class="absolute inset-x-3 bottom-3 z-(--k-z-bulkbar) hidden items-center gap-1 rounded-lg bg-raised p-1.5 pl-2 shadow-bar md:flex">
+  <button class="grid size-7 place-items-center rounded-md text-fg-muted hover:bg-hover" aria-label="Zrušit výběr (Esc)">${ic('x', 16)}</button>
+  <span class="mr-auto truncate pl-1 text-sm whitespace-nowrap"><span class="font-medium tabular">3</span> vybrané · <span class="tabular text-fg-muted">${money(657820)}</span></span>
+  <button class="flex h-8 shrink-0 items-center gap-2 rounded-md bg-accent px-3 font-medium whitespace-nowrap text-on-accent hover:bg-accent-hover">Do reklamace ${kbdOnAccent('C')}</button>
+  <button class="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 font-medium whitespace-nowrap text-fg hover:bg-hover">Vyřešit ${kbd('E')}</button>
+  <button class="grid size-8 place-items-center rounded-md text-fg-muted hover:bg-hover" aria-label="Další akce">${ic('ellipsis', 16)}</button>
+</div>`;
+
+Kmen.shell({
+  active: 'inbox',
+  title: 'Výjimky',
+  context: 'listopad 2026',
+  mainClass: 'flex flex-col overflow-hidden',
+  content: `${toolbar}
+    <div class="min-h-0 flex-1 xl:grid xl:grid-cols-[560px_minmax(0,1fr)]">
+      <div class="relative h-full min-h-0 border-line xl:border-r">
+        <div class="h-full overflow-auto bg-sunken pb-20 md:pb-16" role="grid" aria-label="Otevřené výjimky, listopad 2026" aria-rowcount="247" aria-multiselectable="true">${list}</div>
+        ${bulk}
+      </div>
+      ${detail}
+    </div>
+    <div role="status" class="sr-only">3 vybrané, 6 578,20 Kč</div>`,
+});
+</script>
+</body>
+</html>

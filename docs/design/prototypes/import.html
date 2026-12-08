@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Importovat výpisy · listopad 2026 — Kmen (prototype)</title>
+<!-- Prototype only: the app self-hosts these through next/font. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=block" rel="stylesheet">
+<link rel="stylesheet" href="prototypes.css">
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="shell.js"></script>
+</head>
+<body class="bg-canvas text-base text-fg">
+<script>
+// Mid-import: 11 waiting statements were parsed in the browser worker in 0.6 s;
+// files upload in 2,000-row chunks (two in flight) and are matched by a queue job.
+const { ic, money, num } = Kmen;
+
+const FILES = [
+  { ins: 'LIP', name: 'Lipova_2026-11.xlsx', rows: 1412, state: 'done', match: '90,1', exc: 140 },
+  { ins: 'VLT', name: 'Vltavin_11_2026.csv', rows: 618, state: 'done', match: '98,7', exc: 8 },
+  { ins: 'ROS', name: 'Rosnicka_2026-11.csv', rows: 612, state: 'matching', step: 6, skipped: 2, focus: true },
+  { ins: 'HOR', name: 'Horal_listopad.xlsx', rows: 804, state: 'matching', step: 2 },
+  { ins: 'BRZ', name: 'brazda-commission-2026-11.csv', rows: 377, state: 'uploading', pct: 100, chunk: '1 z 1' },
+  { ins: 'SKA', name: 'Skalni_provize_11-2026.xlsx', rows: 1645, state: 'uploading', pct: 40, chunk: '1 z 1' },
+  { ins: 'JIS', name: 'Jiskra 2026-11.xlsx', rows: 236, state: 'queued' },
+  { ins: 'MLY', name: 'Mlynska_11-2026.csv', rows: 198, state: 'queued' },
+  { ins: 'LED', name: 'ledacek_202611.txt', rows: 154, state: 'queued' },
+  { ins: 'SED', name: 'SedmikraskaLife_2026_11.xlsx', rows: 119, state: 'queued' },
+  { ins: 'PRI', name: 'Pristav-listopad.csv', rows: 137, state: 'queued' },
+  { ins: '—', name: 'UNSEEN_LAYOUT.xlsx', rows: null, state: 'mapping' },
+];
+
+const bar = (pct, tone = 'bg-accent') => `<span class="block h-1 w-full overflow-hidden rounded-full bg-fill" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span class="block h-full origin-left rounded-full ${tone}" style="transform: scaleX(${pct / 100})"></span></span>`;
+
+function status(f) {
+  switch (f.state) {
+    case 'done': return `<span class="flex shrink-0 items-center gap-1.5 text-success-text">${ic('circle-check', 16)}<span>Hotovo</span></span><span class="truncate text-fg-muted"><span class="tabular">${f.match}&nbsp;%</span> spárováno · <span class="tabular">${f.exc}</span> výjimek</span>`;
+    case 'matching': return `<span class="flex items-center gap-1.5 text-fg">${ic('git-compare-arrows', 16, 'text-fg-muted')}<span>Párování</span></span><span class="text-fg-muted">krok <span class="tabular">${f.step}</span> z 8</span>`;
+    case 'uploading': return `<span class="flex items-center gap-1.5 text-fg">${ic('upload', 16, 'text-fg-muted')}<span>Nahrávám</span></span><span class="text-fg-muted">dávka ${f.chunk}</span>`;
+    case 'queued': return `<span class="flex items-center gap-1.5 text-fg-muted">${ic('circle', 16, 'text-fg-subtle')}<span>Načteno</span></span><span class="text-fg-subtle">čeká na nahrání</span>`;
+    case 'mapping': return `<span class="flex items-center gap-1.5 text-warning-text">${ic('circle-help', 16)}<span>Neznámý formát</span></span><span class="text-fg-muted">nebude importován</span>`;
+  }
+}
+
+function fileRow(f) {
+  const pct = f.state === 'done' ? 100 : f.state === 'matching' ? 66 + f.step * 4 : f.state === 'uploading' ? Math.round(f.pct * 0.6) : f.state === 'queued' ? 33 : 0;
+  return `<li class="relative border-b border-line ${f.focus ? 'bg-canvas' : 'hover:bg-hover'}">
+    ${f.focus ? '<span class="absolute inset-y-0 left-0 w-0.5 bg-accent"></span>' : ''}
+    <div class="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 pt-2.5 pb-2 md:px-5">
+      <span class="font-mono text-sm text-fg-muted">${f.ins}</span>
+      <span class="min-w-0">
+        <span class="block truncate text-sm font-medium text-fg">${f.name}</span>
+        <span class="flex min-w-0 gap-2 overflow-hidden text-xs whitespace-nowrap">${status(f)}</span>
+      </span>
+      <span class="text-right text-sm tabular text-fg-muted">${f.rows ? `${num(f.rows)} ř.` : f.state === 'mapping' ? `<button class="flex h-10 items-center rounded-md border border-control bg-raised px-3 text-sm font-medium text-fg md:h-7 md:px-2.5">Namapovat</button>` : ''}</span>
+    </div>
+    ${f.state === 'uploading' || f.state === 'matching' ? `<div class="px-4 pb-2.5 pl-17 md:px-5 md:pl-18">${bar(pct)}</div>` : '<div class="pb-0.5"></div>'}
+  </li>`;
+}
+
+// Rosnička preview: CSV in Windows-1250, ';', decimal comma, clawback flag column.
+const PREVIEW = [
+  [1, 'R-77001234', 'Kučerová Hana', 'HAV', '11/2026', '2 815,00', '337,80', 'N'],
+  [2, 'R-77003391', 'Řezníček Tadeáš', 'POV', '11/2026', '412,50', '49,50', 'N'],
+  [3, 'R-77009910', 'Šťastná Ludmila', 'DOM', '11/2026', '540,00', '81,00', 'N'],
+  [4, 'R-77012388', 'Bartoš Pavel', 'POV', '10/2026', '398,00', '476,40', 'A'],
+  [5, 'R-77015502', 'Ďurišová Žofie', 'MAJ', '11/2026', '1 120,00', '168,00', 'N'],
+  [6, 'R-77021177', 'Jelínek Ivo', 'POV', '11/2026', '356,00', '42,72', 'N'],
+  [37, 'R-77034410', 'Novák Bohumil', 'POV', '11/2026', '1 029,00', '123,4O', 'N', 'Částka „123,4O“ není číslo (písmeno O místo nuly).'],
+  [38, 'R-77035001', 'Horáčková Věra', 'ODP', '11/2026', '890,00', '133,50', 'N'],
+  [212, '', 'Fiala Radek', 'POV', '11/2026', '402,00', '48,24', 'N', 'Chybí číslo smlouvy.'],
+  [213, 'R-77051236', 'Klímová Daniela', 'HAV', '11/2026', '1 950,00', '234,00', 'N'],
+];
+// Header = the field it maps to; the file's own header underneath only when it differs.
+const HEAD = [['#', ''], ['Č. smlouvy', 'Číslo smlouvy'], ['Pojistník', 'Klient'], ['Produkt', 'Produkt'], ['Období', 'Období'], ['Pojistné', 'Pojistné'], ['Částka', 'Provize'], ['Storno', 'Storno (A/N)']];
+
+const previewTable = `<div class="overflow-auto rounded-lg border border-line">
+  <table class="w-full border-separate border-spacing-0 text-sm">
+    <thead><tr>${HEAD.map(([raw, field], i) => `<th scope="col" class="sticky top-0 border-b border-line bg-sunken px-3 py-1.5 text-left align-bottom font-normal whitespace-nowrap ${i >= 5 && i <= 6 ? 'text-right' : ''}">
+      ${field ? `<span class="block text-xs font-medium text-fg">${field}</span>` : `<span class="block text-xs text-fg-subtle">${raw}</span>`}${field && !field.startsWith(raw) ? `<span class="block font-mono text-xs text-fg-subtle">${raw}</span>` : field ? '<span class="block text-xs">&nbsp;</span>' : ''}</th>`).join('')}</tr></thead>
+    <tbody>${PREVIEW.map((r) => {
+      const err = r[8];
+      const cells = r.slice(0, 8).map((c, i) => `<td class="h-8 border-b border-line px-3 whitespace-nowrap ${i === 0 ? 'text-right text-fg-subtle tabular' : ''} ${i === 1 || i === 4 ? 'font-mono' : ''} ${i >= 5 && i <= 6 ? 'text-right tabular' : ''} ${err && ((i === 6 && /O/.test(c)) || (i === 1 && !c)) ? 'text-danger-text' : ''}">${c || '—'}</td>`).join('');
+      return `<tr class="${err ? 'bg-danger-subtle' : ''}">${cells}</tr>${err ? `<tr class="bg-danger-subtle"><td></td><td colspan="7" class="border-b border-line px-3 pb-2 text-sm text-danger-text"><span class="inline-flex items-center gap-1.5">${ic('circle-alert', 12)}Řádek ${r[0]}: ${err} Řádek se přeskočí.</span></td></tr>` : ''}`;
+    }).join('')}</tbody>
+  </table>
+</div>`;
+
+const steps = [
+  ['Načteno', 'done', '0,05 s · Windows-1250 · 612 řádků'],
+  ['Nahráno', 'done', '1 dávka · originál uložen'],
+  ['Párování', 'active', 'krok 6 z 8: návrhy podobných smluv'],
+  ['Hotovo', 'todo', ''],
+];
+
+const detail = `<section class="hidden min-w-0 overflow-auto px-8 py-6 xl:block" aria-label="Detail souboru">
+  <p class="flex items-center gap-2 text-sm text-fg-muted"><span class="font-mono">ROS</span> Rosnička pojišťovna · šablona „Rosnička 2024“ v.&nbsp;3</p>
+  <h2 class="mt-1 text-xl font-semibold">Rosnicka_2026-11.csv</h2>
+  <ol class="mt-5 grid grid-cols-4 border-y border-line">${steps.map(([t, s, d], i) => `<li class="py-3 ${i ? 'border-l border-line pl-4' : 'pr-4'}">
+      <span class="flex items-center gap-1.5 text-sm font-medium ${s === 'todo' ? 'text-fg-subtle' : 'text-fg'}">${ic(s === 'done' ? 'circle-check' : s === 'active' ? 'git-compare-arrows' : 'circle', 16, s === 'done' ? 'text-success-text' : s === 'active' ? 'text-accent-text' : 'text-fg-subtle')}${t}</span>
+      <span class="mt-0.5 block text-xs text-fg-muted">${d || '&nbsp;'}</span></li>`).join('')}</ol>
+  <div class="mt-5 flex items-baseline gap-6 text-sm">
+    <p><span class="tabular text-lg font-semibold">610</span> <span class="text-fg-muted">řádků se importuje</span></p>
+    <p><span class="tabular text-lg font-semibold text-danger-text">2</span> <span class="text-fg-muted">přeskočeny kvůli chybě</span></p>
+    <p><span class="tabular text-lg font-semibold">${money(18241240)}</span> <span class="text-fg-muted">součet provizí</span></p>
+  </div>
+  <div class="mt-5 mb-2 flex items-center gap-2">
+    <h3 class="text-sm font-medium">Náhled — prvních 50 řádků a všechny chyby</h3>
+    <button class="ml-auto flex h-7 items-center gap-1 rounded-md px-2 text-sm text-fg-muted hover:bg-hover">Jen chyby (2)</button>
+  </div>
+  ${previewTable}
+</section>`;
+
+const done = FILES.filter((f) => f.state === 'done').length;
+const header = `<div class="border-b border-line px-4 py-3 md:px-5 xl:px-6">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <p class="text-sm"><span class="font-medium tabular">${done} z 11</span> <span class="text-fg-muted">výpisů hotovo · 5 712 řádků · ${money(218431040)}</span></p>
+    <p class="text-sm text-fg-subtle">Načteno za 0,6 s v prohlížeči — stránka zůstává použitelná.</p>
+    <button class="ml-auto hidden h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-fg-muted hover:bg-hover hover:text-fg md:flex">Zrušit zbývající</button>
+  </div>
+  <div class="mt-2.5">${bar(41)}</div>
+</div>`;
+
+Kmen.shell({
+  active: 'statements',
+  title: 'Importovat výpisy',
+  context: 'listopad 2026',
+  banner: false,
+  mainClass: 'flex flex-col overflow-hidden',
+  content: `${header}
+    <div class="min-h-0 flex-1 xl:grid xl:grid-cols-[440px_minmax(0,1fr)]">
+      <div class="h-full overflow-auto border-line bg-sunken pb-20 xl:border-r xl:pb-6">
+        <h2 class="flex h-9 items-center px-4 text-xs font-medium text-fg-subtle md:px-5">Soubory (12)</h2>
+        <ul class="border-t border-line">${FILES.map(fileRow).join('')}</ul>
+        <p class="px-4 py-3 text-sm text-fg-muted md:px-5"><span class="font-mono">UNSEEN_LAYOUT.xlsx</span> nemá šablonu. Namapujte sloupce a importujte ho zvlášť — ostatní na něj nečekají.</p>
+      </div>
+      ${detail}
+    </div>
+    <div role="status" class="sr-only">2 z 11 výpisů hotovo.</div>`,
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kmen · Odeslat výpověď do 30 dní — Kmen (prototype)</title>
+<!-- Prototype only: the app self-hosts these through next/font. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=block" rel="stylesheet">
+<link rel="stylesheet" href="prototypes.css">
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="shell.js"></script>
+</head>
+<body class="bg-canvas text-base text-fg">
+<script>
+// 23 of Tomáš Krejčí's 1,800 policies whose notice must be sent within 30 days
+// of 8 Dec 2026. Send-by = notice deadline − 5 Czech working days (24.–26. 12.
+// and 1. 1. are holidays); notice deadline = period end − 6 weeks (§ 2807 OZ).
+const ROWS = [{"no":"J782554","client":"Kučerová Hana","ins":"JIS","insName":"Jiskra","product":"Havarijní pojištění","freq":"čtvrtletně","prem":2093700,"send":"2026-12-09","notice":"2026-12-16","days":1},{"no":"0022337","client":"Novotný Martin","ins":"LIP","insName":"Lipová","product":"Povinné ručení","freq":"měsíčně","prem":738900,"send":"2026-12-10","notice":"2026-12-17","days":2},{"no":"J632084","client":"Procházka Lukáš","ins":"JIS","insName":"Jiskra","product":"Životní pojištění","freq":"měsíčně","prem":1390000,"send":"2026-12-14","notice":"2026-12-19","days":6},{"no":"554710","client":"Veselý Radek","ins":"HOR","insName":"Horal","product":"Povinné ručení","freq":"měsíčně","prem":370400,"send":"2026-12-14","notice":"2026-12-19","days":6},{"no":"192-664-534","client":"Horák Zdeněk","ins":"MLY","insName":"Mlýnská","product":"Povinné ručení","freq":"měsíčně","prem":497100,"send":"2026-12-14","notice":"2026-12-19","days":6},{"no":"0039260","client":"Němcová Ilona","ins":"LIP","insName":"Lipová","product":"Životní pojištění","freq":"měsíčně","prem":1605600,"send":"2026-12-16","notice":"2026-12-23","days":8},{"no":"P 2023 052993","client":"Pokorný Jiří","ins":"PRI","insName":"Přístav","product":"Povinné ručení","freq":"měsíčně","prem":772700,"send":"2026-12-17","notice":"2026-12-24","days":9},{"no":"0082963","client":"Marek Vojtěch","ins":"LIP","insName":"Lipová","product":"Havarijní pojištění","freq":"čtvrtletně","prem":952600,"send":"2026-12-18","notice":"2026-12-29","days":10},{"no":"R-77151262","client":"Pospíšilová Žaneta","ins":"ROS","insName":"Rosnička","product":"Domácnost","freq":"ročně","prem":593300,"send":"2026-12-21","notice":"2026-12-30","days":13},{"no":"6175466-K","client":"Hájek Ondřej","ins":"LED","insName":"Ledňáček","product":"Povinné ručení","freq":"měsíčně","prem":767600,"send":"2026-12-21","notice":"2026-12-30","days":13},{"no":"2728987-K","client":"Jelínková Věra","ins":"LED","insName":"Ledňáček","product":"Cestovní (roční)","freq":"ročně","prem":224000,"send":"2026-12-22","notice":"2026-12-31","days":14},{"no":"SK 7247794 01","client":"Autodoprava Valenta s.r.o.","ins":"SKA","insName":"Skalní","product":"Flotila · 42 vozidel","freq":"čtvrtletně","prem":38640000,"send":"2026-12-23","notice":"2027-01-01","days":15},{"no":"VL/2019/074972","client":"Beneš Štěpán","ins":"VLT","insName":"Vltavín","product":"Životní pojištění","freq":"měsíčně","prem":3533400,"send":"2026-12-28","notice":"2027-01-05","days":20},{"no":"0075066","client":"Fialová Dagmar","ins":"LIP","insName":"Lipová","product":"Životní pojištění","freq":"měsíčně","prem":1874800,"send":"2026-12-28","notice":"2027-01-05","days":20},{"no":"6270514-K","client":"Růžička Tadeáš","ins":"LED","insName":"Ledňáček","product":"Odpovědnost","freq":"pololetně","prem":1473400,"send":"2026-12-28","notice":"2027-01-05","days":20},{"no":"SK 6029255 01","client":"Truhlářství Ořech s.r.o.","ins":"SKA","insName":"Skalní","product":"Odpovědnost","freq":"pololetně","prem":792400,"send":"2026-12-29","notice":"2027-01-06","days":21},{"no":"185831","client":"Pekárna U Řeky s.r.o.","ins":"HOR","insName":"Horal","product":"Majetek","freq":"ročně","prem":2099700,"send":"2026-12-30","notice":"2027-01-07","days":22},{"no":"P 2022 046020","client":"Ořechová-Šťastná Žaneta","ins":"PRI","insName":"Přístav","product":"Domácnost","freq":"ročně","prem":680200,"send":"2026-12-31","notice":"2027-01-08","days":23},{"no":"3381904-K","client":"Šimková Ludmila","ins":"LED","insName":"Ledňáček","product":"Domácnost","freq":"ročně","prem":748800,"send":"2027-01-04","notice":"2027-01-09","days":27},{"no":"VL/2020/045833","client":"Kříž Bořivoj","ins":"VLT","insName":"Vltavín","product":"Životní pojištění","freq":"měsíčně","prem":2570100,"send":"2027-01-04","notice":"2027-01-09","days":27},{"no":"R-77041111","client":"Zelená louka a.s.","ins":"ROS","insName":"Rosnička","product":"Odpovědnost","freq":"pololetně","prem":890900,"send":"2027-01-04","notice":"2027-01-09","days":27},{"no":"VL/2025/042123","client":"Dušková Radka","ins":"VLT","insName":"Vltavín","product":"Životní pojištění","freq":"měsíčně","prem":3077600,"send":"2027-01-06","notice":"2027-01-13","days":29},{"no":"J723241","client":"Čermák Ivo","ins":"JIS","insName":"Jiskra","product":"Cestovní (roční)","freq":"ročně","prem":293400,"send":"2027-01-07","notice":"2027-01-14","days":30}];
+const { ic, money } = Kmen;
+const kbd = (k) => `<kbd class="rounded-sm border border-line bg-sunken px-1 font-mono text-xs text-fg-subtle">${k}</kbd>`;
+const CHECKED = new Set([5, 6]);
+const d = (iso) => { const [y, m, dd] = iso.split('-').map(Number); return `${dd}. ${m}. ${y}`; };
+const rel = (n) => n === 1 ? 'zítra' : n < 5 ? `za ${n} dny` : `za ${n} dní`;
+const checkbox = (on) => `<span role="checkbox" aria-checked="${on}" class="grid size-4 place-items-center rounded-sm border ${on ? 'border-accent bg-accent text-on-accent' : 'border-control bg-raised'}">${on ? ic('check', 12) : ''}</span>`;
+
+const th = (label, cls = '', sort = '') => `<th scope="col" class="sticky top-0 z-(--k-z-sticky) h-8 border-b border-line bg-sunken px-3 text-xs font-medium whitespace-nowrap text-fg-subtle ${cls}" ${sort ? `aria-sort="${sort}"` : ''}>${label}</th>`;
+
+const body = ROWS.map((r, i) => {
+  const on = CHECKED.has(i);
+  const soon = r.days <= 3;
+  const bg = on ? 'bg-selected' : 'bg-canvas group-hover:bg-sunken';
+  return `<tr aria-rowindex="${i + 2}" aria-selected="${on}" class="group h-8 text-sm">
+    <td class="sticky left-0 z-1 w-10 border-b border-line pl-3 ${bg}">${checkbox(on)}</td>
+    <td class="sticky left-10 z-1 border-r border-b border-line pr-3 font-mono whitespace-nowrap ${bg}">${r.no}</td>
+    <td class="max-w-56 truncate border-b border-line px-3 ${on ? 'bg-selected' : ''}">${r.client}</td>
+    <td class="border-b border-line px-3 whitespace-nowrap ${on ? 'bg-selected' : ''}"><span class="font-mono text-fg-muted">${r.ins}</span> ${r.insName}</td>
+    <td class="border-b border-line px-3 whitespace-nowrap ${on ? 'bg-selected' : ''}">${r.product}</td>
+    <td class="border-b border-line px-3 text-right tabular whitespace-nowrap ${on ? 'bg-selected' : ''}">${money(r.prem)}</td>
+    <td class="border-b border-line px-3 whitespace-nowrap text-fg-muted ${on ? 'bg-selected' : ''}">${r.freq}</td>
+    <td class="border-b border-line px-3 text-right tabular whitespace-nowrap ${on ? 'bg-selected' : ''}">${d(r.send)} <span class="${soon ? 'text-warning-text' : 'text-fg-subtle'}">· ${rel(r.days)}</span></td>
+    <td class="border-b border-line px-3 text-right tabular whitespace-nowrap ${on ? 'bg-selected' : ''}">${d(r.notice)}</td>
+    <td class="w-10 border-b border-line pr-2 text-right ${on ? 'bg-selected' : ''}"><button class="grid size-7 place-items-center rounded-md text-fg-subtle opacity-0 group-hover:opacity-100 hover:bg-hover focus-visible:opacity-100" aria-label="Akce pro ${r.no}">${ic('ellipsis', 16)}</button></td>
+  </tr>`;
+}).join('');
+
+const total = ROWS.reduce((a, r) => a + r.prem, 0);
+
+const table = `<div class="relative hidden min-h-0 flex-1 md:block">
+  <div class="h-full overflow-auto pb-24" role="grid" aria-label="Kmen — Odeslat výpověď do 30 dní" aria-rowcount="24" aria-colcount="10" aria-multiselectable="true">
+    <table class="w-full border-separate border-spacing-0">
+      <thead><tr>
+        ${th(checkbox(false), 'left-0 z-(--k-z-bulkbar) w-10 pl-3 text-left')}
+        ${th('Číslo smlouvy', 'left-10 z-(--k-z-bulkbar) border-r pr-3 text-left')}
+        ${th('Klient', 'text-left')}${th('Pojišťovna', 'text-left')}${th('Produkt', 'text-left')}
+        ${th('Pojistné / rok', 'text-right')}${th('Placení', 'text-left')}
+        ${th(`<span class="inline-flex items-center gap-1 text-accent-text">${ic('arrow-up', 12)}Odeslat výpověď do</span>`, 'text-right', 'ascending')}
+        ${th('Výpověď musí dorazit do', 'text-right')}${th('<span class="sr-only">Akce</span>', 'w-10')}
+      </tr></thead>
+      <tbody>${body}</tbody>
+    </table>
+  </div>
+  <div class="absolute inset-x-0 bottom-0 z-(--k-z-bulkbar) flex h-8 items-center gap-4 border-t border-line bg-sunken px-6 text-sm text-fg-muted">
+    <span><span class="tabular text-fg">23</span> smluv · vybrané <span class="tabular text-fg">2</span></span>
+    <span class="ml-auto">Pojistné celkem <span class="font-medium tabular text-fg">${money(total)}</span></span>
+  </div>
+  <div class="absolute bottom-12 left-1/2 z-(--k-z-nav) flex -translate-x-1/2 items-center gap-1 rounded-lg bg-raised p-1.5 pl-2 whitespace-nowrap shadow-bar">
+    <button class="grid size-7 place-items-center rounded-md text-fg-muted hover:bg-hover" aria-label="Zrušit výběr (Esc)">${ic('x', 16)}</button>
+    <span class="mr-3 pl-1 text-sm"><span class="font-medium tabular">2</span> vybrané · pojistné <span class="tabular text-fg-muted">${money(ROWS[5].prem + ROWS[6].prem)}</span></span>
+    <button class="flex h-8 items-center gap-2 rounded-md bg-accent px-3 font-medium text-on-accent hover:bg-accent-hover">Přiřadit poradci <kbd class="rounded-sm bg-accent-hover px-1 font-mono text-xs text-on-accent">A</kbd></button>
+    <button class="flex h-8 items-center gap-1.5 rounded-md px-2.5 font-medium text-fg hover:bg-hover">${ic('download', 16)}Exportovat</button>
+  </div>
+</div>`;
+
+const cards = `<ul class="flex flex-col gap-2 px-4 pt-1 pb-20 md:hidden" aria-label="Smlouvy">${ROWS.slice(0, 8).map((r) => `<li>
+  <a href="#" class="block rounded-lg border border-line bg-raised p-3">
+    <span class="flex items-baseline justify-between gap-3"><span class="font-mono text-sm text-fg-muted">${r.no}</span><span class="tabular text-base text-fg whitespace-nowrap">${money(r.prem, { whole: true })}</span></span>
+    <span class="mt-0.5 block truncate text-md font-medium text-fg">${r.client}</span>
+    <span class="block truncate text-sm text-fg-muted">${r.insName} · ${r.product}</span>
+    <span class="mt-2 flex items-center gap-1 border-t border-line pt-2 text-sm"><span class="text-fg">Odeslat výpověď do ${d(r.send).replace(/ \d{4}$/, '')}</span><span class="${r.days <= 3 ? 'text-warning-text' : 'text-fg-subtle'}">· ${rel(r.days)}</span>${ic('chevron-right', 16, 'ml-auto text-fg-subtle')}</span>
+  </a></li>`).join('')}</ul>`;
+
+const toolbar = `<div class="flex shrink-0 flex-col gap-2 border-b border-line px-4 py-2 md:px-5 xl:px-6">
+  <div class="flex items-center gap-2">
+    <button class="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-md border border-control bg-raised px-3 text-sm font-medium md:h-8 md:flex-none">${ic('list-checks', 16, 'text-fg-muted')}<span class="truncate">Odeslat výpověď do 30 dní</span>${ic('chevron-down', 16, 'text-fg-subtle')}</button>
+    <label class="hidden h-8 w-60 items-center gap-2 rounded-md border border-control bg-raised px-2 text-sm text-fg-subtle md:flex">${ic('search', 16)}<span class="flex-1">Číslo smlouvy nebo klient</span>${kbd('/')}</label>
+    <div class="hidden items-center gap-1 xl:flex">${['Pojišťovna', 'Produkt', 'Stav'].map((f) => `<button class="flex h-8 items-center gap-1 rounded-md px-2 text-sm text-fg-muted hover:bg-hover hover:text-fg">${f}${ic('chevron-down', 16, 'text-fg-subtle')}</button>`).join('')}</div>
+    <button class="flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-control bg-raised px-3 text-sm font-medium md:hidden">${ic('filter', 16)}Filtry (2)</button>
+    <div class="ml-auto hidden items-center gap-2 md:flex">
+      <div class="flex h-8 items-center rounded-md bg-fill p-0.5 text-sm" role="radiogroup" aria-label="Hustota">
+        <button role="radio" aria-checked="true" class="h-7 rounded-sm bg-raised px-2.5 font-medium text-fg shadow-popover">Kompaktní</button>
+        <button role="radio" aria-checked="false" class="h-7 rounded-sm px-2.5 text-fg-muted">Pohodlné</button>
+      </div>
+      <button class="flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm text-fg-muted hover:bg-hover">${ic('columns-3', 16)}Sloupce</button>
+      <button class="flex h-8 items-center gap-2 rounded-md bg-accent px-3 font-medium text-on-accent hover:bg-accent-hover">${ic('plus', 16)}Nová smlouva</button>
+    </div>
+  </div>
+  <div class="flex items-center gap-2 text-sm md:flex-wrap">
+    <span class="mr-1 shrink-0 text-fg-muted"><span class="font-medium tabular text-fg">23</span> z <span class="tabular">7 000</span> smluv</span>
+    ${['Poradce: Tomáš Krejčí', 'Odeslat do: ≤ 30 dní', 'Stav: aktivní'].map((t) => `<span class="hidden h-6 items-center gap-1 rounded-sm border border-line bg-sunken pr-0.5 pl-2 text-fg md:inline-flex">${t}<button class="grid size-5 place-items-center rounded-sm text-fg-subtle hover:bg-hover" aria-label="Odebrat filtr ${t}">${ic('x', 12)}</button></span>`).join('')}
+    <button class="hidden font-medium text-accent-text md:inline">Zrušit filtry</button>
+    <span class="truncate text-fg-subtle md:hidden">· Tomáš Krejčí · podle data odeslání</span>
+  </div>
+</div>`;
+
+Kmen.shell({
+  active: 'book',
+  title: 'Kmen',
+  mainClass: 'flex flex-col overflow-hidden',
+  content: `${toolbar}${table}<div class="min-h-0 flex-1 overflow-auto md:hidden">${cards}</div>`,
+});
+</script>
+</body>
+</html>
