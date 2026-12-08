@@ -7,7 +7,7 @@
  *
  * Usage: node scripts/check-worker-size.mjs <outdir>
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -19,15 +19,27 @@ if (outdir === undefined) {
   process.exit(1);
 }
 
+/** Reads a regular file through one descriptor, so the check and the read see the same file. */
+function readRegularFile(file) {
+  const fd = openSync(file, "r");
+  try {
+    return fstatSync(fd).isFile() ? readFileSync(fd) : null;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 let raw = 0;
 let gzip = 0;
 const modules = [];
 for (const name of readdirSync(outdir)) {
-  const file = path.join(outdir, name);
-  if (!statSync(file).isFile() || name.endsWith(".map") || name === "README.md") {
+  if (name.endsWith(".map") || name === "README.md") {
     continue;
   }
-  const bytes = readFileSync(file);
+  const bytes = readRegularFile(path.join(outdir, name));
+  if (bytes === null) {
+    continue;
+  }
   const compressed = gzipSync(bytes, { level: 9 }).length;
   raw += bytes.length;
   gzip += compressed;
