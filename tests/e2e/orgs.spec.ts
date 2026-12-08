@@ -23,15 +23,16 @@ async function otherVisitor(browser: Browser, page: Page, baseURL: string | unde
 async function inviteAdvisor(page: Page, orgId: string, advisorName: string): Promise<string> {
   await page.goto(`/app/${orgId}/settings/members`);
   await page.getByRole("button", { name: "Pozvat" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: /Role/ }).click();
-  await page.getByRole("option", { name: "Poradce" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nová pozvánka" });
+  // Advisor is the default role (04 §11.1).
   await dialog.getByLabel("Jméno poradce").fill(advisorName);
   await dialog.getByRole("button", { name: "Vytvořit odkaz" }).click();
-  const link = dialog.getByLabel("Odkaz s pozvánkou");
-  await expect(link).toHaveValue(/\/invite\/[A-Za-z0-9_-]{43}$/);
-  await expect(dialog.getByText("Odkaz platí 7 dní a jde použít jednou.", { exact: false })).toBeVisible();
-  return await link.inputValue();
+  const ready = page.getByRole("dialog", { name: "Odkaz je připravený" });
+  const link = ready.getByTestId("invite-link");
+  await expect(link).toHaveText(/\/invite\/[A-Za-z0-9_-]{43}$/);
+  await expect(ready.getByRole("button", { name: "Kopírovat odkaz" })).toBeFocused();
+  await expect(ready.getByText("Odkaz platí 7 dní a jde použít jednou.", { exact: false })).toBeVisible();
+  return (await link.textContent()) ?? "";
 }
 
 test.describe("invitations (US-02)", () => {
@@ -41,7 +42,7 @@ test.describe("invitations (US-02)", () => {
     await expectAccessible(page);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: "Čekající pozvánky" })).toBeVisible();
-    await expect(page.getByText("Poradce — Tomáš Krejčí")).toBeVisible();
+    await expect(page.getByText("Tomáš Krejčí", { exact: true })).toBeVisible();
 
     const advisor = await otherVisitor(browser, page, baseURL);
     await advisor.goto(url);
@@ -104,18 +105,26 @@ test.describe("members (04-screens §11)", () => {
     await page.waitForLoadState("load");
     const role = page.getByRole("button", { name: /Role pro Jana Horáková/ }).filter({ visible: true });
     await role.click();
-    await page.getByRole("option", { name: "Manažer" }).click();
+    await page.getByRole("menuitemradio", { name: "Manažer" }).click();
     await expect(role).toHaveText(/Manažer/);
-    await expect(page.getByText("Role změněna.").first()).toBeAttached();
+    await expect(page.getByText("Role změněna na Manažer.").filter({ visible: true })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("button", { name: /Role pro Jana Horáková/ }).filter({ visible: true })).toHaveText(/Manažer/);
 
+    // Making someone an owner asks first.
+    await page.getByRole("button", { name: /Role pro Jana Horáková/ }).filter({ visible: true }).click();
+    await page.getByRole("menuitemradio", { name: "Vlastník" }).click();
+    const promote = page.getByRole("alertdialog", { name: "Přidat vlastníka?" });
+    await expect(promote).toBeVisible();
+    await promote.getByRole("button", { name: "Zrušit" }).click();
+
     await page.getByRole("button", { name: "Odebrat Jana Horáková" }).filter({ visible: true }).click();
-    const confirm = page.getByRole("alertdialog");
-    await expect(confirm.getByText("Jana Horáková ztratí přístup. Data, která v Kancelář Svoboda vytvořil(a), zůstanou.")).toBeVisible();
+    const confirm = page.getByRole("alertdialog", { name: "Odebrat člena?" });
+    await expect(confirm.getByText("Jana Horáková ztratí přístup do organizace.", { exact: false })).toBeVisible();
     await expectAccessible(page);
     await confirm.getByRole("button", { name: "Odebrat člena" }).click();
-    await expect(page.getByText("Jana Horáková")).toHaveCount(0);
+    await expect(page.getByText("Člen odebrán: Jana Horáková.").filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Role pro Jana Horáková/ })).toHaveCount(0);
   });
 
   test("answers another tenant's organisation with 404, never 403", async ({ page, browser, baseURL }) => {

@@ -14,9 +14,14 @@ export default async function SettingsLayout({ children, params }: LayoutProps<"
     { href: `${base}/profile`, label: t("profile") },
     ...(member.role === "owner" && member.orgKind !== "demo" ? [{ href: `${base}/organization`, label: t("organization") }] : []),
   ];
+  // Below 1280 px a row above the page (a column beside the tablet rail leaves
+  // the members table ~450 px); with a single section, no navigation at all (04 §11).
+  if (sections.length < 2) {
+    return children;
+  }
   return (
-    <div className="flex flex-col gap-6 md:flex-row md:gap-8">
-      <nav aria-label={t("sections")} className="flex shrink-0 gap-1 overflow-x-auto md:w-48 md:flex-col">
+    <div className="flex flex-col gap-6 xl:flex-row xl:gap-8">
+      <nav aria-label={t("sections")} className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 xl:mx-0 xl:w-48 xl:flex-col xl:px-0">
         {sections.map((section) => (
           <NavLink key={section.href} href={section.href} label={section.label} variant="sidebar" icon={null} />
         ))}
