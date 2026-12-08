@@ -1,0 +1,32 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      next-and-react:
+        patterns: ["next", "eslint-config-next", "react", "react-dom", "@types/react", "@types/react-dom"]
+      cloudflare:
+        patterns: ["@opennextjs/cloudflare", "wrangler"]
+      prisma:
+        patterns: ["prisma", "@prisma/*"]
+      test-tooling:
+        patterns: ["vitest", "@vitest/*", "@playwright/test", "@axe-core/playwright", "@testing-library/*", "jsdom"]
+    ignore:
+      # Prisma 8 cannot read Prisma 7 schemas (ADR 0003); upgrading needs an ADR.
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint and eslint-config-next support TypeScript < 6.1.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      # eslint-config-next's React and a11y plugins declare ESLint ≤ 9.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

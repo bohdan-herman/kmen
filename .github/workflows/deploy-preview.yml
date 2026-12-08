@@ -1,0 +1,62 @@
+name: Deploy preview
+
+# Runs only after the owner has created the Cloudflare and Neon resources,
+# added the `preview` environment secrets and set the repository variable
+# DEPLOY_PREVIEW=true (docs/infra/cloudflare.md §3).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-preview
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  deploy:
+    name: Migrate Neon `preview`, build, deploy kmen-preview
+    if: vars.DEPLOY_PREVIEW == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: preview
+      url: https://kmen-preview.bohdan-herman.workers.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The owner URL is scoped to this step only: never visible to the build.
+      - name: Apply migrations (owner role, direct connection)
+        run: npx prisma@7 migrate deploy
+        env:
+          DATABASE_URL_OWNER: ${{ secrets.DATABASE_URL_OWNER }}
+      # Catches what SQL migrations cannot guarantee on Neon, e.g. a kmen_app
+      # role created in the Console (member of neon_superuser) or a table without RLS.
+      - name: Database invariants on the Neon branch
+        run: npx vitest run --project integration tests/integration/db-invariants.test.ts
+        env:
+          DATABASE_URL_OWNER: ${{ secrets.DATABASE_URL_OWNER }}
+      - run: npm run cf:build
+      - name: Deploy
+        run: npx opennextjs-cloudflare deploy --env preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Smoke test /api/health through Hyperdrive
+        run: |
+          body=$(curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors \
+            https://kmen-preview.bohdan-herman.workers.dev/api/health)
+          echo "$body"
+          echo "$body" | jq -e '.ok == true and .db == "up"'
