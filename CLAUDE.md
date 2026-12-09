@@ -202,6 +202,13 @@ the milestone recorded · threat items of the milestone closed in
   overwritten; the UI hides rows with `useOptimistic` and the action's
   `revalidatePath` brings the truth. The keyboard model lives in
   `features/matching/components/inbox/inbox-model.ts` (pure, unit-tested).
+- Ledger (ADR 0010): a closed period row is final (trigger), snapshots are
+  inserted only while the period is `closing` — tests that need a snapshot
+  set the period to `closing` first. Adjustments bump the period's version.
+  Payout arithmetic: `features/ledger/payout.ts` (TS) = `advisorTotals` (SQL).
+- Client search: `clients.name_search` is generated from
+  `app.fold_czech(display_name)` with a trigram index; compare it with
+  `app.fold_czech(query)`, never translate() at query time.
 - E2E inbox journeys seed the demo book as the owner (`tests/e2e/demo-brokerage.ts`)
   and import the generated statements through the UI; they take minutes.
 - E2E: give each test its own `cf-connecting-ip` (`asDistinctClient`) or the

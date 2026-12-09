@@ -316,12 +316,30 @@ inline, phone cards).
 
 **Goal:** close the month into immutable payouts.
 
-- [ ] M6.1 Periods list and detail (summary, per-advisor preview); close flow
+- [x] M6.1 Periods list and detail (summary, per-advisor preview); close flow
       with write-off option; snapshots; period-lock tests.
-- [ ] M6.2 Adjustments (open period, reference snapshot); effective-dated advisor
+- [x] M6.2 Adjustments (open period, reference snapshot); effective-dated advisor
       splits in settings.
-- [ ] M6.3 Advisor payouts view with drill-down to lines (desktop + phone).
-- [ ] M6.4 Payout CSV export (formula-safe, audited).
+- [x] M6.3 Advisor payouts view with drill-down to lines (desktop + phone).
+- [x] M6.4 Payout CSV export (formula-safe, audited).
+
+Code done 2026-12-09 on `feat/m6-ledger`; tests written, not yet run (M9).
+Decisions and deviations:
+- Payout = round((commission + clawbacks) × split) + adjustments: adjustments
+  are payout corrections and are not split again; the house book has split 0.
+  Only matched lines count, by the advisor recorded at match time.
+- Close order: only the oldest open period closes, and not while statements
+  are still being matched. A period row is created with the first import of
+  its month (`createImport`).
+- Adding an adjustment bumps the period's version under its row lock, so a
+  close prepared on older totals is a version conflict.
+- Splits settings (`/settings/splits`) has no screen spec; built as the
+  simplest table + form. Splits never start inside a closed period.
+- The demo seed got a 15th stage, `close`, which closes the history months
+  (writing off leftovers) once their matching jobs are done (retries until
+  then).
+- Payouts view: server-rendered two-pane (months / lines by insurer), up to
+  3,000 lines per month without virtualisation; no offline cache.
 
 **Acceptance:** US-40…42; editing a closed period's line fails at the database.
 **Tests:** property test: recomputing payouts from lines + adjustments equals the

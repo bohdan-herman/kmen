@@ -88,6 +88,14 @@ external step), **open** (later milestone).
 | T-OUT-02 | The claim list CSV quotes every field, doubles quotes and prefixes cells starting with `= + - @ \t \r` with `'`; amounts are written by `minorToCsv` and refused unless they are plain decimals; served as an attachment with `nosniff` and `private, no-store` | `src/shared/csv-safe.ts`, `src/features/matching/server/claims.ts`, `src/app/api/exports/claims/route.ts` | `tests/unit/shared/csv-safe.test.ts`, `inbox.test.ts` › claim list, e2e `inbox.spec.ts` › CSV headers | written (payout exports: M6) |
 | T-R-01 | Every inbox decision and the claim export write an `audit_events` row (action, actor, request id, counts and codes only — no names or amounts) in the same transaction | `decisions.ts`, `claims.ts` (`recordAudit`) | `inbox.test.ts` › audit rows | written (period close: M6) |
 
+## Closed or advanced in M6 (written; tests run in the verification phase, M9)
+
+| ID | Mitigation | Code | Verified by | Status |
+|---|---|---|---|---|
+| T-DB-07 | A closed period row rejects every update (no reopening); payout snapshots are accepted only while their period is `closing`, i.e. inside the close transaction (AFTER trigger, so RLS answers first); lines, exceptions and adjustments of a closed period stay frozen; corrections are adjustments in an open period referencing the snapshot; splits cannot start inside a closed period | migrations `20261209160000_ledger_close`, `20261209170000_snapshot_check_after_rls`; `src/features/ledger/server/close.ts`, `adjustments.ts`, `splits.ts` | `tests/integration/integrity.test.ts` (closed periods), `tests/integration/ledger.test.ts` (close, write-off, concurrent adjustment → version conflict, close order, splits), `tests/isolation/payout_snapshots.test.ts` | written |
+| T-R-01 | `period.close`, `adjustment.create`, `split.add` and `payouts.export` write audit events (ids and counts only) in the same transaction | `close.ts`, `adjustments.ts`, `splits.ts`, `export.ts` | `ledger.test.ts` › audit rows | written |
+| T-OUT-02 | The payout CSV is built from snapshots through `csv-safe` (formula prefix, all fields quoted), served as an attachment with `nosniff` and `private, no-store`, managers only | `src/features/ledger/server/export.ts`, `src/app/api/exports/payouts/[periodId]/route.ts` | `ledger.test.ts` › payout export (advisor named `=HYPERLINK(…)`), e2e `periods.spec.ts` | written |
+
 ## Observations from M3 (for the architecture owner)
 
 | Ref | Observation | Proposal |

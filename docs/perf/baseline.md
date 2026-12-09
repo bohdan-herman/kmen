@@ -119,3 +119,16 @@ To measure in M9 (budgets from roadmap M4):
   group is selected from loaded rows only ("Zobrazit všech N" loads 200 per
   page), rendering 1,000 rows without virtualisation is the risk to watch.
 - Inbox route JS ≤ 190 KB: `npm run check:client-bundle` after `cf:build`.
+
+## M6 — 2026-12-09 (not measured)
+
+To measure in M9 (budgets from roadmap M6):
+
+- Close period for 6,000 lines ≤ 2 s: `period.close` on the demo's waiting
+  month; `EXPLAIN (ANALYZE, BUFFERS)` of `advisorTotals` (expected on
+  `statement_lines (org_id, period, id)` and the new
+  `adjustments (org_id, advisor_id, period_id)`).
+- Payouts view DB ≤ 30 ms: `getPayouts` for the largest book (~1,500 lines a
+  month) — snapshot list, open-period estimates and the month's lines.
+- Periods list: `periodFacts` runs lateral aggregates per period (36 max);
+  check it stays within the page budget with 13 periods × 5,700 lines.
