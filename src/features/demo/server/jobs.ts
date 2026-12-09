@@ -1,0 +1,151 @@
+import "server-only";
+
+import { clawbackCapMonths } from "@/features/legal/server/rules";
+import type { MemberContext, UserContext } from "@/server/auth/context";
+import type { Db } from "@/server/db/client";
+import { JOB_TX_LIMITS, type Tx, withUserTx } from "@/server/db/tx";
+import { type JobRun, PermanentJobError } from "@/server/jobs/consumer";
+import type { JobMessage } from "@/server/jobs/messages";
+import { sendJob } from "@/server/jobs/producer";
+import { enqueueJob } from "@/server/jobs/runs";
+
+import { SEED_STAGES, type SeedSandboxPayload, seedJobKey, seedSandboxPayloadSchema } from "../schemas";
+import { DEMO_SEED } from "../seed/brokerage";
+import { buildDemo, type Demo, statementLinesFor } from "../seed/demo";
+import { INSURERS } from "../seed/insurers";
+import { renderStatement } from "../seed/statements";
+import { insertBook } from "./book";
+import { type DemoInsurer, importDemoStatement, markSample, storeDemoStatement } from "./statements";
+
+/**
+ * `seed_sandbox` (roadmap M3.7): generates the demo brokerage in the job's
+ * organisation through the real services — the book, then twelve months of
+ * statements imported and matched like a broker's uploads, then the
+ * waiting month's eleven files stored in R2 as samples. One stage per
+ * delivery; each stage queues the next in its transaction and sends it after
+ * the commit (the stale-job sweep re-sends a lost one).
+ */
+
+/** Records the first stage; the caller sends the returned message after its commit. */
+export async function queueDemoSeed(tx: Tx, ctx: UserContext & { orgId: string }, anchor: string): Promise<{ jobId: string; message: JobMessage | null }> {
+  return queueStage(tx, ctx, { stage: "book", anchor });
+}
+
+async function queueStage(tx: Tx, ctx: UserContext & { orgId: string }, payload: SeedSandboxPayload): Promise<{ jobId: string; message: JobMessage | null }> {
+  const job = await enqueueJob(tx, ctx, { type: "seed_sandbox", idempotencyKey: seedJobKey(ctx.orgId, payload), payload, subjectId: ctx.orgId });
+  return { jobId: job.jobId, message: job.message };
+}
+
+/** The job's actor as a member: the ingestion services authorise managers only. */
+async function actorMember(db: Db, ctx: UserContext & { orgId: string }, requestId: string): Promise<MemberContext> {
+  const membership = await withUserTx(db, ctx, (tx) =>
+    tx.membership.findFirst({
+      where: { orgId: ctx.orgId, userId: ctx.userId },
+      select: { id: true, role: true, advisorId: true, org: { select: { name: true, kind: true } } },
+    }),
+  );
+  if (membership === null || membership.role === "advisor") {
+    throw new PermanentJobError("seed_actor_not_manager");
+  }
+  return {
+    userId: ctx.userId,
+    requestId,
+    orgId: ctx.orgId,
+    orgName: membership.org.name,
+    orgKind: membership.org.kind,
+    role: membership.role,
+    advisorId: membership.advisorId,
+    membershipId: membership.id,
+  };
+}
+
+async function demoFor(db: Db, ctx: UserContext & { orgId: string }, anchor: string): Promise<Demo> {
+  const cap = await withUserTx(db, ctx, (tx) => clawbackCapMonths(tx, `${anchor}-01`));
+  if (cap === null) {
+    throw new PermanentJobError("seed_no_clawback_rule");
+  }
+  return buildDemo({ seed: DEMO_SEED, anchor, zdpzCapMonths: cap });
+}
+
+async function demoInsurers(db: Db, ctx: UserContext & { orgId: string }): Promise<Map<string, DemoInsurer>> {
+  const rows = await withUserTx(db, ctx, (tx) =>
+    tx.insurer.findMany({
+      where: { orgId: ctx.orgId, shortCode: { in: INSURERS.map((insurer) => insurer.code) } },
+      select: { id: true, shortCode: true, mappingTemplates: { where: { isDefault: true }, select: { id: true, spec: true }, take: 1 } },
+    }),
+  );
+  const insurers = new Map<string, DemoInsurer>();
+  for (const row of rows) {
+    const template = row.mappingTemplates[0];
+    if (template !== undefined) {
+      insurers.set(row.shortCode, { insurerId: row.id, templateId: template.id, spec: template.spec });
+    }
+  }
+  if (insurers.size !== INSURERS.length) {
+    throw new PermanentJobError("seed_book_missing");
+  }
+  return insurers;
+}
+
+function nextStage(demo: Demo, payload: SeedSandboxPayload): SeedSandboxPayload | null {
+  const { anchor } = demo.book.options;
+  const { history } = demo.book;
+  if (payload.stage === "book") {
+    return { stage: "month", anchor, month: history[0] ?? anchor };
+  }
+  if (payload.stage === "month") {
+    const next = history[history.indexOf(payload.month) + 1];
+    return next === undefined ? { stage: "waiting", anchor } : { stage: "month", anchor, month: next };
+  }
+  return null;
+}
+
+function stageNumber(demo: Demo, payload: SeedSandboxPayload): number {
+  if (payload.stage === "book") {
+    return 1;
+  }
+  return payload.stage === "month" ? demo.book.history.indexOf(payload.month) + 2 : SEED_STAGES;
+}
+
+export async function runSeedSandboxJob(run: JobRun): Promise<{ step: number; of: number }> {
+  const parsed = seedSandboxPayloadSchema.safeParse(run.payload);
+  if (!parsed.success) {
+    throw new PermanentJobError("invalid_payload");
+  }
+  const payload = parsed.data;
+  const member = await actorMember(run.db, run.ctx, run.jobId);
+  const demo = await demoFor(run.db, run.ctx, payload.anchor);
+  if (payload.stage === "month" && !demo.book.history.includes(payload.month)) {
+    throw new PermanentJobError("invalid_payload");
+  }
+  const step = stageNumber(demo, payload);
+  await run.progress({ step, of: SEED_STAGES });
+
+  if (payload.stage === "book") {
+    await withUserTx(run.db, member, (tx) => insertBook(tx, member, demo.book), JOB_TX_LIMITS);
+  } else {
+    const insurers = await demoInsurers(run.db, run.ctx);
+    const month = payload.stage === "month" ? payload.month : payload.anchor;
+    for (const [index, { code }] of INSURERS.entries()) {
+      const insurer = insurers.get(code);
+      if (insurer === undefined) {
+        throw new PermanentJobError("seed_book_missing");
+      }
+      const fixture = renderStatement(code, month, statementLinesFor(demo, code, month));
+      if (payload.stage === "month") {
+        await sendJob(run.env.JOBS, await importDemoStatement(run.db, run.env.STATEMENTS, member, insurer, month, fixture));
+      } else {
+        const { fileId } = await storeDemoStatement(run.db, run.env.STATEMENTS, member, insurer, month, fixture);
+        await markSample(run.db, member, fileId);
+      }
+      await run.progress({ step, of: SEED_STAGES, done: index + 1, total: INSURERS.length });
+    }
+  }
+
+  const next = nextStage(demo, payload);
+  if (next !== null) {
+    const queued = await withUserTx(run.db, run.ctx, (tx) => queueStage(tx, run.ctx, next));
+    await sendJob(run.env.JOBS, queued.message);
+  }
+  return { step, of: SEED_STAGES };
+}

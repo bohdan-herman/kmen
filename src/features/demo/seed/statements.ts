@@ -170,7 +170,8 @@ function fixture(code: InsurerCode, fileName: string, fileKind: "xlsx" | "csv", 
 const KIND_CODES_HOR = { acquisition: "Z", renewal: "N", clawback: "S" } as const;
 const KIND_NAMES_SED = { acquisition: "Získatelská", renewal: "Následná", clawback: "Storno" } as const;
 
-function render(code: InsurerCode, month: string, lines: SeedLine[]): StatementFixture {
+/** Prints `lines` in `code`'s layout for `month` (the demo job passes the book's lines). */
+export function renderStatement(code: InsurerCode, month: string, lines: SeedLine[]): StatementFixture {
   switch (code) {
     case "LIP": {
       const rows: Cell[][] = [
@@ -400,5 +401,5 @@ export function statementFor(code: InsurerCode, options: StatementOptions): Stat
     count,
     ...(options.lipovaPrefix === undefined ? {} : { lipovaPrefix: options.lipovaPrefix }),
   });
-  return render(code, options.month, lines);
+  return renderStatement(code, options.month, lines);
 }
