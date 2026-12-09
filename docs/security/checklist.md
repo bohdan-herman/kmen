@@ -70,6 +70,15 @@ external step), **open** (later milestone).
 | T-FILE-03 | Upload content type allowlisted (XLSX, CSV); downloads `Content-Disposition: attachment` with RFC 6266 `filename*`, `nosniff`, `private, no-store` | `src/features/statements/server/routes.ts` | `import-pipeline.test.ts` › headers; e2e `import.spec.ts` › download headers | written |
 | T-PRIV-02 | Seed and fixtures use 11 fictional insurers, fictional people and `example.com`; no birth numbers or addresses; row errors keep the offending cell in the browser only | `scripts/seed/*`, `src/features/imports/parser/types.ts` (`RowError.value`) | `fixtures.test.ts`; review | written |
 
+## Closed or advanced in M5 (written; tests run in the verification phase, M9)
+
+| ID | Mitigation | Code | Verified by | Status |
+|---|---|---|---|---|
+| T-IN-05 (policies, clients, insurers) | Explicit zod input per action (no spread of client input into Prisma); `version`, `status` and `advisor_id` only through the schemas; advisors may name only their own advisor id (data layer) and RLS WITH CHECK repeats it; inline edit of the advisor and bulk assign are manager-only; optimistic concurrency on `version` (VERSION_CONFLICT with the current row, a stale form rolls back a new client) | `src/features/book/schemas/index.ts`, `src/features/book/server/policies.ts`, `src/features/clients/server/clients.ts`, `src/features/insurers/server/insurers.ts` | `tests/integration/book.test.ts` (advisor_own, FORBIDDEN on advisor change and bulk, version conflicts, rollback); `tests/isolation/policies.test.ts` | written |
+| T-DOS-01 | Keyset pagination only (100 rows), HMAC-signed cursors bound to org and filter (key derived from `BETTER_AUTH_SECRET`, ≤ 600 chars); allowlisted sort and filter fields; search ≥ 2 chars, ≤ 100 chars, ≤ 500 client ids; bulk ≤ 1,000 ids | `src/server/security/cursor.ts`, `src/features/book/server/query.ts`, `src/features/clients/server/clients.ts`, `src/server/search/clients.ts` | `tests/unit/security/cursor.test.ts`; `book.test.ts` › foreign/forged cursors | written |
+| T-DB-05 (book UI path) | Colleague's or another org's policy/client → 404, never 403; advisors get only themselves as advisor options; detail audit trail visible to managers only (RLS) | `src/features/book/server/detail.ts`, `src/app/app/[orgId]/book/[policyId]/page.tsx`, `src/app/app/[orgId]/clients/[clientId]/page.tsx` | `book.test.ts` › NOT_FOUND cases; e2e `book.spec.ts` › advisor 404 | written |
+| T-OUT-01 (book) | Duplicate number → `CONFLICT` with the existing policy's id (same org, visible to the caller); database errors mapped by `expectedDbError` | `policies.ts` | `book.test.ts` › duplicate | written |
+
 ## Observations from M2 (for the architecture owner)
 
 | Ref | Observation | Proposal |

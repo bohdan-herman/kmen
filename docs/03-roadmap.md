@@ -259,15 +259,16 @@ axe; visual snapshot.
 
 **Goal:** a fast, editable 7,000-row table with validated forms.
 
-- [ ] M5.1 Grid on TanStack Table v9 + Virtual: server sort/filter, keyset with
+- [x] M5.1 Grid on TanStack Table v9 + Virtual: server sort/filter, keyset with
       HMAC cursor, total count, column chooser, saved views (private/shared).
-- [ ] M5.2 Policy form (cross-field rules, Czech number input), create/edit,
+- [x] M5.2 Policy form (cross-field rules, Czech number input), create/edit,
       inline edit (premium, advisor) with version conflict UI; notice deadline
       and send-by recomputed.
-- [ ] M5.3 Clients list/detail, trigram search, IČO checksum validator.
-- [ ] M5.4 Bulk "assign advisor" (managers).
+- [x] M5.3 Clients list/detail, trigram search, IČO checksum validator.
+- [x] M5.4 Bulk "assign advisor" (managers).
 - [ ] M5.5 *(first to cut if late)* Book CSV import through the parser with a row error report.
-- [ ] M5.6 Advisor experience: own book only; phone layout as cards.
+      **Cut (2026-12-09)** — the user's decision; US-33 stays out of the MVP.
+- [x] M5.6 Advisor experience: own book only; phone layout as cards.
 
 **Acceptance:** US-30…32 (US-33 if M5.5 lands); an advisor cannot reassign a
 policy (UI and RLS).
@@ -277,6 +278,8 @@ inline, phone cards).
 **Closes:** T-IN-05 (policies), T-DOS-01, T-DB-05 (book UI path).
 **Perf checks:** book page DB ≤ 25 ms; filter response p95 ≤ 300 ms (demo);
 ≤ 60 DOM rows; no long task > 50 ms while scrolling 7,000 rows; book JS ≤ 200 KB.
+**Status (code phase):** written with tests (unit, component, integration, e2e);
+typecheck and lint green; tests and perf checks run in M9.
 
 ## M6 — Ledger: periods, payouts, adjustments
 
