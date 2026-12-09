@@ -5,6 +5,7 @@ import { createTranslator } from "next-intl";
 import { type IntlSource, perCount, placeholders } from "@/i18n/intl";
 import { PASSWORD_MIN_LENGTH } from "@/shared/auth/password-policy";
 
+import type { ResetPasswordCopy } from "../components/reset-password-form";
 import type { SignInCopy } from "../components/sign-in-form";
 import type { SignUpCopy } from "../components/sign-up-form";
 
@@ -58,6 +59,31 @@ export function signUpCopy({ locale, messages }: IntlSource): SignUpCopy {
     duplicateEmail: t("duplicateEmail"),
     turnstileFailed: t("turnstileFailed"),
     unavailable: t("unavailable"),
+    offlineReason: tc("offlineReason"),
+  };
+}
+
+export function resetPasswordCopy({ locale, messages }: IntlSource): ResetPasswordCopy {
+  const t = createTranslator({ locale, messages, namespace: "Reset" });
+  const ta = createTranslator({ locale, messages, namespace: "Auth" });
+  const tc = createTranslator({ locale, messages, namespace: "Common" });
+  return {
+    checking: t("checking"),
+    invalid: t("invalid"),
+    account: t("account", placeholders("email")),
+    password: t("password"),
+    showPassword: ta("showPassword"),
+    hidePassword: ta("hidePassword"),
+    passwordLength: ta("passwordLength"),
+    passwordCounter: perCount(PASSWORD_MIN_LENGTH, (count) => ta("passwordCounter", { count })),
+    passwordTooShort: ta("passwordTooShort", placeholders("count")),
+    passwordBreached: ta("passwordBreached"),
+    submit: t("submit"),
+    submitting: t("submitting"),
+    rateLimited: ta("rateLimited", placeholders("seconds")),
+    unavailable: tc("unavailable"),
+    done: t("done"),
+    signIn: t("signIn"),
     offlineReason: tc("offlineReason"),
   };
 }

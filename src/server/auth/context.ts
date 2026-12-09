@@ -36,7 +36,7 @@ export interface MemberContext extends UserContext {
 export const getAuth = cache((): Auth => createAuth(getDb(), getServerEnv()));
 
 /** Cloudflare's ray id ties our log lines to the edge request; a UUID locally. */
-async function requestId(): Promise<string> {
+export async function requestId(): Promise<string> {
   return (await headers()).get("cf-ray") ?? crypto.randomUUID();
 }
 

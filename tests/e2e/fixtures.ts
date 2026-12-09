@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import AxeBuilder from "@axe-core/playwright";
-import { test as base, type BrowserContext, expect, type Page } from "@playwright/test";
+import { type Browser, test as base, type BrowserContext, expect, type Page } from "@playwright/test";
 import { parse } from "dotenv";
 
 /** WCAG 2.2 AA, as required by US-90. */
@@ -153,4 +153,30 @@ export async function signUp(page: Page, input: { name: string; org: string; ema
   await page.getByRole("button", { name: "Vytvořit účet" }).click();
   await page.waitForURL(/\/app\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   return new URL(page.url()).pathname.split("/")[2] ?? "";
+}
+
+/** A second, independent visitor (own cookies, own client IP), with the same device profile. */
+export async function otherVisitor(browser: Browser, page: Page, baseURL: string | undefined): Promise<Page> {
+  const viewport = page.viewportSize();
+  const context = await browser.newContext({ baseURL, viewport, isMobile: viewport !== null && viewport.width < 768, hasTouch: viewport !== null && viewport.width < 768 });
+  await stubTurnstile(context);
+  const visitor = await context.newPage();
+  await asDistinctClient(visitor, baseURL);
+  return visitor;
+}
+
+/** Owner creates an advisor invitation for a new advisor identity and returns the link. */
+export async function inviteAdvisor(page: Page, orgId: string, advisorName: string): Promise<string> {
+  await page.goto(`/app/${orgId}/settings/members`);
+  await page.getByRole("button", { name: "Pozvat" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nová pozvánka" });
+  // Advisor is the default role (04 §11.1).
+  await dialog.getByLabel("Jméno poradce").fill(advisorName);
+  await dialog.getByRole("button", { name: "Vytvořit odkaz" }).click();
+  const ready = page.getByRole("dialog", { name: "Odkaz je připravený" });
+  const link = ready.getByTestId("invite-link");
+  await expect(link).toHaveText(/\/invite\/[A-Za-z0-9_-]{43}$/);
+  await expect(ready.getByRole("button", { name: "Kopírovat odkaz" })).toBeFocused();
+  await expect(ready.getByText("Odkaz platí 7 dní a jde použít jednou.", { exact: false })).toBeVisible();
+  return (await link.textContent()) ?? "";
 }

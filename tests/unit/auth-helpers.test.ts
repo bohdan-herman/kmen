@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { allowAuthAttempt } from "@/server/security/rate-limit";
+import { allowAttempt, allowAuthAttempt, clientIp } from "@/server/security/rate-limit";
 import { randomToken, sha256Hex } from "@/server/security/tokens";
 import { safeNextPath } from "@/shared/auth/next-path";
 import { isBreachedPassword, missingPasswordCharacters, PASSWORD_MIN_LENGTH } from "@/shared/auth/password-policy";
@@ -58,6 +58,23 @@ describe("allowAuthAttempt", () => {
     });
     expect(await allowAuthAttempt({ limit }, request)).toBe(false);
     expect(limit).toHaveBeenCalledWith({ key: "auth:203.0.113.7" });
+  });
+
+  it("limits other keys the same way, and groups clients without an IP header", async () => {
+    const limit = vi.fn<RateLimit["limit"]>().mockResolvedValue({ success: true });
+    expect(await allowAttempt({ limit }, "reset-issue:user-1")).toBe(true);
+    expect(limit).toHaveBeenCalledWith({ key: "reset-issue:user-1" });
+    expect(clientIp(new Headers())).toBe("unknown");
+  });
+});
+
+describe("oneTimeTokenSchema", () => {
+  it("accepts exactly 43 base64url characters", async () => {
+    const { oneTimeTokenSchema } = await import("@/shared/auth/one-time-token");
+    expect(oneTimeTokenSchema.safeParse("A".repeat(43)).success).toBe(true);
+    expect(oneTimeTokenSchema.safeParse("A".repeat(42)).success).toBe(false);
+    expect(oneTimeTokenSchema.safeParse(`${"A".repeat(42)}/`).success).toBe(false);
+    expect(oneTimeTokenSchema.safeParse("x' OR 1=1 --").success).toBe(false);
   });
 });
 

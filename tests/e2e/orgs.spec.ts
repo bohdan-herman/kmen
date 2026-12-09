@@ -1,6 +1,4 @@
-import type { Browser, Page } from "@playwright/test";
-
-import { asDistinctClient, expect, expectAccessible, PASSWORD, signUp, stubTurnstile, test, uniqueEmail } from "./fixtures";
+import { asDistinctClient, expect, expectAccessible, inviteAdvisor, otherVisitor, PASSWORD, signUp, test, uniqueEmail } from "./fixtures";
 
 test.beforeEach(async ({ page, baseURL }) => {
   await asDistinctClient(page, baseURL);
@@ -8,32 +6,6 @@ test.beforeEach(async ({ page, baseURL }) => {
 
 // Two visitors, each through sign-up and Better Auth: longer than the default 30 s.
 test.describe.configure({ timeout: 60_000 });
-
-/** A second, independent visitor (own cookies, own client IP), with the same device profile. */
-async function otherVisitor(browser: Browser, page: Page, baseURL: string | undefined): Promise<Page> {
-  const viewport = page.viewportSize();
-  const context = await browser.newContext({ baseURL, viewport, isMobile: viewport !== null && viewport.width < 768, hasTouch: viewport !== null && viewport.width < 768 });
-  await stubTurnstile(context);
-  const visitor = await context.newPage();
-  await asDistinctClient(visitor, baseURL);
-  return visitor;
-}
-
-/** Owner creates an advisor invitation for a new advisor identity and returns the link. */
-async function inviteAdvisor(page: Page, orgId: string, advisorName: string): Promise<string> {
-  await page.goto(`/app/${orgId}/settings/members`);
-  await page.getByRole("button", { name: "Pozvat" }).click();
-  const dialog = page.getByRole("dialog", { name: "Nová pozvánka" });
-  // Advisor is the default role (04 §11.1).
-  await dialog.getByLabel("Jméno poradce").fill(advisorName);
-  await dialog.getByRole("button", { name: "Vytvořit odkaz" }).click();
-  const ready = page.getByRole("dialog", { name: "Odkaz je připravený" });
-  const link = ready.getByTestId("invite-link");
-  await expect(link).toHaveText(/\/invite\/[A-Za-z0-9_-]{43}$/);
-  await expect(ready.getByRole("button", { name: "Kopírovat odkaz" })).toBeFocused();
-  await expect(ready.getByText("Odkaz platí 7 dní a jde použít jednou.", { exact: false })).toBeVisible();
-  return (await link.textContent()) ?? "";
-}
 
 test.describe("invitations (US-02)", () => {
   test("owner invites an advisor; the advisor signs up from the link, joins, and sees only what advisors may", async ({ page, browser, baseURL, problems }) => {

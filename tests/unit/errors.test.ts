@@ -29,6 +29,11 @@ describe("expectedDbError", () => {
     ["53400", "sandbox capacity reached", "SANDBOX_CAP"],
     ["53000", "project size limit exceeded", "UNAVAILABLE"],
     ["23505", "duplicate key value", "CONFLICT"],
+    ["22023", "password reset link invalid", "RESET_LINK_INVALID"],
+    ["22023", "password reset: target not found", "NOT_FOUND"],
+    ["42501", "password reset: target belongs to another organisation", "RESET_NOT_ALLOWED"],
+    ["42501", "password reset: demo", "DEMO_LOCKED"],
+    ["42501", "password reset: issuer is not an owner", "FORBIDDEN"],
   ] as const)("maps SQLSTATE %s (%s) to %s", (state, message, code) => {
     expect(expectedDbError(driverError(state, message))).toBe(code);
   });

@@ -4,11 +4,16 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { LOCALE_COOKIE, LOCALES } from "@/i18n/locale";
-import { getAuth, getRequestContext } from "@/server/auth/context";
+import { getAuth, getRequestContext, requestId } from "@/server/auth/context";
 import { getDb } from "@/server/db/client";
 import { withUserTx } from "@/server/db/tx";
+import { getServerEnv } from "@/server/env";
+import { fail, ok, type Result } from "@/server/errors";
+import { allowAttempt, clientIp } from "@/server/security/rate-limit";
 import { safeNextPath } from "@/shared/auth/next-path";
 import { z } from "zod";
+
+import { type PasswordResetPreviewDto, previewPasswordReset, resetPassword } from "./password-reset";
 
 const localeInput = z.object({ locale: z.enum(LOCALES) });
 
@@ -48,4 +53,28 @@ export async function setLocaleAction(form: FormData): Promise<void> {
       tx.profile.update({ where: { id: user.userId }, data: { locale } }),
     );
   }
+}
+
+/** Reset links share the per-IP budget of sign-in and sign-up (T-AUTH-01). */
+async function allowResetAttempt(): Promise<boolean> {
+  return allowAttempt(getServerEnv().RL_AUTH, `auth:${clientIp(await headers())}`);
+}
+
+/**
+ * The reset page reads its token from the URL fragment and asks here, in a
+ * POST body, which account it is for (ADR 0017) — never in a URL a server or
+ * log could see.
+ */
+export async function previewPasswordResetAction(token: unknown): Promise<Result<PasswordResetPreviewDto>> {
+  if (!(await allowResetAttempt())) {
+    return fail("RATE_LIMITED");
+  }
+  return ok(await previewPasswordReset(getDb(), typeof token === "string" ? token : ""));
+}
+
+export async function resetPasswordAction(input: unknown): Promise<Result<null>> {
+  if (!(await allowResetAttempt())) {
+    return fail("RATE_LIMITED");
+  }
+  return resetPassword(getDb(), input, await requestId());
 }

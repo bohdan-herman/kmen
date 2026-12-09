@@ -7,9 +7,11 @@ import { getMembership, getRequestContext } from "@/server/auth/context";
 import { getDb } from "@/server/db/client";
 import { getServerEnv } from "@/server/env";
 import { fail, type Result } from "@/server/errors";
+import { allowAttempt } from "@/server/security/rate-limit";
 
 import { acceptInvitation, type CreatedInvitationDto, createInvitation, revokeInvitation } from "./invitations";
 import { removeMember, updateMemberRole } from "./members";
+import { type IssuedResetLinkDto, issuePasswordResetLink } from "./password-reset-links";
 import { createOrganization, deleteOrganization } from "./organizations";
 
 /*
@@ -73,6 +75,19 @@ export async function revokeInvitationAction(orgId: unknown, input: unknown): Pr
   const result = await revokeInvitation(getDb(), ctx, input);
   revalidatePath(`/app/${ctx.orgId}/settings/members`);
   return result;
+}
+
+/** A password reset link for another member (ADR 0017); limited per owner like the auth endpoints. */
+export async function issuePasswordResetLinkAction(orgId: unknown, input: unknown): Promise<Result<IssuedResetLinkDto>> {
+  const ctx = await member(orgId);
+  if (ctx === null) {
+    return fail("NOT_FOUND");
+  }
+  const env = getServerEnv();
+  if (!(await allowAttempt(env.RL_AUTH, `reset-issue:${ctx.userId}`))) {
+    return fail("RATE_LIMITED");
+  }
+  return issuePasswordResetLink(getDb(), ctx, input, env.APP_URL);
 }
 
 export async function updateMemberRoleAction(orgId: unknown, input: unknown): Promise<Result<null>> {

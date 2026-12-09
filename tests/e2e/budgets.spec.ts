@@ -7,7 +7,7 @@ import { expect, test } from "./fixtures";
  * longer prints per-route sizes, so it is measured on what the browser
  * actually loads.
  *
- * The landing and sign-in share a hard ceiling of 160 KiB: the framework floor
+ * The landing and the entry pages share a hard ceiling of 160 KiB: the framework floor
  * of Next.js 16.5 + React 19.3 (≈ 133 KiB, docs/perf/baseline.md) plus at most
  * 27 KiB of our own code.
  */
@@ -15,6 +15,7 @@ const CEILINGS_KIB: Record<string, number> = {
   "/": 160,
   "/sign-in": 160,
   "/sign-up": 160,
+  "/reset-password": 160,
 };
 
 for (const [route, ceiling] of Object.entries(CEILINGS_KIB)) {

@@ -13,6 +13,8 @@ export const ERROR_CODES = [
   "RATE_LIMITED",
   "LAST_OWNER",
   "INVITATION_INVALID",
+  "RESET_NOT_ALLOWED",
+  "RESET_LINK_INVALID",
   "DEMO_LOCKED",
   "SANDBOX_CAP",
   "UNAVAILABLE",
@@ -43,11 +45,19 @@ export const HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   RATE_LIMITED: 429,
   LAST_OWNER: 409,
   INVITATION_INVALID: 410,
+  RESET_NOT_ALLOWED: 403,
+  RESET_LINK_INVALID: 410,
   DEMO_LOCKED: 403,
   SANDBOX_CAP: 503,
   UNAVAILABLE: 503,
   INTERNAL: 500,
 };
+
+const PASSWORD_RESET_REFUSALS: readonly (readonly [string, ErrorCode])[] = [
+  ["password reset: target belongs to another organisation", "RESET_NOT_ALLOWED"],
+  ["password reset: demo", "DEMO_LOCKED"],
+  ["password reset: issuer is not an owner", "FORBIDDEN"],
+];
 
 /**
  * The expected database failures and what they mean for the user. Anything
@@ -63,8 +73,19 @@ export function expectedDbError(error: unknown): ErrorCode | undefined {
       // Raised by the trigger that keeps every organisation an owner.
       return info.message.includes("at least one owner") ? "LAST_OWNER" : undefined;
     case "22023":
-      // Raised by app.accept_invitation() for unknown, used and expired links.
-      return info.message.includes("invitation") ? "INVITATION_INVALID" : undefined;
+      // Raised by app.accept_invitation() for unknown, used and expired links,
+      // and by the password-reset functions (ADR 0017).
+      if (info.message.includes("invitation")) {
+        return "INVITATION_INVALID";
+      }
+      if (info.message.includes("password reset: target not found")) {
+        return "NOT_FOUND";
+      }
+      return info.message.includes("password reset") ? "RESET_LINK_INVALID" : undefined;
+    case "42501":
+      // Refusals of app.issue_password_reset(); any other 42501 (an RLS or
+      // privilege violation) stays unexpected.
+      return PASSWORD_RESET_REFUSALS.find(([text]) => info.message.includes(text))?.[1];
     case "53400":
       return "SANDBOX_CAP";
     case "53000":

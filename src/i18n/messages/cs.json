@@ -176,7 +176,18 @@
     "inviteAdvisorNameMissing": "Zadejte jméno poradce, jak ho chcete vidět ve výplatách.",
     "copyFailed": "Zkopírujte odkaz ručně (⌘C / Ctrl+C).",
     "inviteLabel": "Pro koho",
-    "inviteLabelDescription": "Uvidíte jen vy v čekajících pozvánkách, např. Lenka Marková."
+    "inviteLabelDescription": "Uvidíte jen vy v čekajících pozvánkách, např. Lenka Marková.",
+    "resetLink": "Odkaz pro obnovení hesla",
+    "resetLinkFor": "Odkaz pro obnovení hesla pro {name}",
+    "resetTitle": "Vytvořit odkaz pro obnovení hesla?",
+    "resetBody": "Odkaz platí 24 hodin a jde použít jednou. Dosavadní heslo přestane platit, až ho člen použije.",
+    "resetCreate": "Vytvořit odkaz",
+    "resetLinkLabel": "Odkaz pro obnovení hesla",
+    "resetLinkNote": "Platí 24 hodin a jde použít jednou; starší odkaz pro tohoto člena přestal platit. Předejte ho sami — Kmen e-maily neposílá.",
+    "resetNotAllowed": "Tento člen je i v organizaci, kterou nevlastníte. Odkaz pro obnovení mu může vytvořit jen vlastník všech jeho organizací.",
+    "resetFailed": "Odkaz se nepodařilo vytvořit. Zkuste to znovu.",
+    "rateLimited": "Příliš mnoho pokusů. Zkuste to za minutu.",
+    "colActions": "Akce"
   },
   "Invite": {
     "title": "Pozvánka",
@@ -226,5 +237,16 @@
     "deleteMismatch": "Název nesouhlasí. Napište ho přesně: {org}",
     "deleteFailed": "Organizaci se nepodařilo smazat. Zkuste to znovu.",
     "demoLocked": "Ukázkovou organizaci nelze smazat."
+  },
+  "Reset": {
+    "title": "Nové heslo",
+    "checking": "Ověřuji odkaz…",
+    "invalid": "Tento odkaz pro obnovení hesla neplatí. Mohl vypršet, už byl použit, nebo ho nahradil novější. Požádejte vlastníka organizace o nový.",
+    "account": "Nastavujete heslo pro účet {email}.",
+    "password": "Nové heslo",
+    "submit": "Nastavit heslo",
+    "submitting": "Ukládám heslo…",
+    "done": "Heslo je nastavené. Na všech zařízeních jsme vás odhlásili; přihlaste se novým heslem.",
+    "signIn": "Přihlásit se"
   }
 }

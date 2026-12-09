@@ -2,9 +2,11 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { InviteDialog } from "@/features/orgs/components/invite-dialog";
 import { RemoveMember, RevokeInvitation, RoleMenu } from "@/features/orgs/components/member-actions";
+import { ResetLinkDialog } from "@/features/orgs/components/reset-link-dialog";
 import { SectionStatus } from "@/features/orgs/components/section-status";
 import {
   createInvitationAction,
+  issuePasswordResetLinkAction,
   removeMemberAction,
   revokeInvitationAction,
   updateMemberRoleAction,
@@ -59,9 +61,19 @@ export default async function MembersPage({ params }: PageProps<"/app/[orgId]/se
         updateRole={updateMemberRoleAction}
       />
     );
-  const removeControl = (row: MemberDto) =>
+  // Every other member: a password reset link (no e-mails in the MVP) and removal.
+  const rowActions = (row: MemberDto) =>
     row.isYou ? null : (
-      <RemoveMember orgId={orgId} membershipId={row.membershipId} name={row.displayName} isDisabled={locked} remove={removeMemberAction} />
+      <span className="flex flex-wrap items-center gap-1 md:justify-end">
+        <ResetLinkDialog
+          orgId={orgId}
+          membershipId={row.membershipId}
+          name={row.displayName}
+          isDisabled={locked}
+          issue={issuePasswordResetLinkAction}
+        />
+        <RemoveMember orgId={orgId} membershipId={row.membershipId} name={row.displayName} isDisabled={locked} remove={removeMemberAction} />
+      </span>
     );
   const nameCell = (row: MemberDto) => (
     <span className="flex min-w-0 items-center gap-2">
@@ -106,8 +118,8 @@ export default async function MembersPage({ params }: PageProps<"/app/[orgId]/se
                   <th scope="col" className="py-2 pr-4 font-medium">
                     {t("colAdvisor")}
                   </th>
-                  <th scope="col" className="w-28 py-2 font-medium">
-                    <span className="sr-only">{t("remove")}</span>
+                  <th scope="col" className="py-2 font-medium">
+                    <span className="sr-only">{t("colActions")}</span>
                   </th>
                 </tr>
               </thead>
@@ -117,7 +129,7 @@ export default async function MembersPage({ params }: PageProps<"/app/[orgId]/se
                     <td className="py-2 pr-4">{nameCell(row)}</td>
                     <td className="py-2 pr-4">{roleControl(row)}</td>
                     <td className="py-2 pr-4 text-fg-muted">{advisorOf(row) ?? t("noAdvisor")}</td>
-                    <td className="py-2 text-right">{removeControl(row)}</td>
+                    <td className="py-2 text-right">{rowActions(row)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -130,9 +142,9 @@ export default async function MembersPage({ params }: PageProps<"/app/[orgId]/se
                 {advisorOf(row) === null ? null : (
                   <span className="text-sm text-fg-muted">{t("advisorLine", { name: advisorOf(row) ?? "" })}</span>
                 )}
-                <div className="flex items-start gap-2">
-                  <div className="flex-1">{roleControl(row)}</div>
-                  {removeControl(row)}
+                <div className="flex flex-col items-start gap-2">
+                  {roleControl(row)}
+                  {rowActions(row)}
                 </div>
               </li>
             ))}

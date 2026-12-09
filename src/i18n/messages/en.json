@@ -176,7 +176,18 @@
     "inviteAdvisorNameMissing": "Enter the advisor's name as you want to see it in payouts.",
     "copyFailed": "Copy the link by hand (⌘C / Ctrl+C).",
     "inviteLabel": "For whom",
-    "inviteLabelDescription": "Only you see it, in pending invitations, e.g. Lenka Marková."
+    "inviteLabelDescription": "Only you see it, in pending invitations, e.g. Lenka Marková.",
+    "resetLink": "Password reset link",
+    "resetLinkFor": "Password reset link for {name}",
+    "resetTitle": "Create a password reset link?",
+    "resetBody": "The link works for 24 hours and once. The current password stops working when the member uses it.",
+    "resetCreate": "Create link",
+    "resetLinkLabel": "Password reset link",
+    "resetLinkNote": "Works for 24 hours and once; any earlier link for this member no longer works. Hand it over yourself — Kmen sends no e-mail.",
+    "resetNotAllowed": "This member also belongs to an organisation you do not own. Only an owner of all their organisations can create a reset link.",
+    "resetFailed": "The link could not be created. Try again.",
+    "rateLimited": "Too many attempts. Try again in a minute.",
+    "colActions": "Actions"
   },
   "Invite": {
     "title": "Invitation",
@@ -226,5 +237,16 @@
     "deleteMismatch": "The name doesn't match. Type it exactly: {org}",
     "deleteFailed": "The organisation couldn't be deleted. Try again.",
     "demoLocked": "The demo organisation can't be deleted."
+  },
+  "Reset": {
+    "title": "New password",
+    "checking": "Checking the link…",
+    "invalid": "This password reset link is not valid. It may have expired, been used or been replaced by a newer one. Ask the organisation's owner for a new one.",
+    "account": "You are setting the password for {email}.",
+    "password": "New password",
+    "submit": "Set password",
+    "submitting": "Saving the password…",
+    "done": "Your password is set. You were signed out on every device; sign in with the new password.",
+    "signIn": "Sign in"
   }
 }

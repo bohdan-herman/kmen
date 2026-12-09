@@ -1,13 +1,21 @@
 /**
- * Per-IP limit on the auth endpoints with the Workers Rate Limiting binding
- * (T-AUTH-01). Cloudflare sets `cf-connecting-ip` on every request; it cannot
- * be supplied by the client in production. Counts are approximate and per
- * location — the database-backed Better Auth limiter is the second layer.
+ * Per-client limits with the Workers Rate Limiting binding (T-AUTH-01).
+ * Cloudflare sets `cf-connecting-ip` on every request; it cannot be supplied
+ * by the client in production. Counts are approximate and per location — the
+ * database-backed Better Auth limiter is the second layer on its endpoints.
  */
-export async function allowAuthAttempt(binding: RateLimit, request: Request): Promise<boolean> {
-  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-  const { success } = await binding.limit({ key: `auth:${ip}` });
+export function clientIp(headers: Headers): string {
+  return headers.get("cf-connecting-ip") ?? "unknown";
+}
+
+/** One attempt under `key` (e.g. `auth:<ip>`, `reset-issue:<user id>`). */
+export async function allowAttempt(binding: RateLimit, key: string): Promise<boolean> {
+  const { success } = await binding.limit({ key });
   return success;
+}
+
+export async function allowAuthAttempt(binding: RateLimit, request: Request): Promise<boolean> {
+  return allowAttempt(binding, `auth:${clientIp(request.headers)}`);
 }
 
 /** Seconds a client should wait after a 429; the binding's window (wrangler.jsonc). */
