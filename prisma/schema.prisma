@@ -1147,6 +1147,9 @@ model JobRun {
   status         JobStatus    @default(queued)
   actorUserId    String       @map("actor_user_id") @db.Uuid
   payload        Json
+  /// What the job works on (the import for match_import, the insurer for
+  /// rematch_insurer); the import status endpoint finds its job by it.
+  subjectId      String?      @map("subject_id") @db.Uuid
   /// e.g. {"step": "missing_payments", "done": 5, "total": 8}.
   progress       Json?
   attempts       Int          @default(0)
@@ -1161,6 +1164,7 @@ model JobRun {
 
   @@index([status, heartbeatAt], where: raw("status = ANY (ARRAY['queued'::job_status, 'running'::job_status])"), map: "job_runs_active_idx")
   @@index([orgId, createdAt])
+  @@index([orgId, subjectId, createdAt(sort: Desc)])
   @@map("job_runs")
   @@schema("public")
 }
