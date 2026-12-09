@@ -175,7 +175,7 @@ export async function inviteAdvisor(page: Page, orgId: string, advisorName: stri
   await dialog.getByRole("button", { name: "Vytvořit odkaz" }).click();
   const ready = page.getByRole("dialog", { name: "Odkaz je připravený" });
   const link = ready.getByTestId("invite-link");
-  await expect(link).toHaveText(/\/invite\/[A-Za-z0-9_-]{43}$/);
+  await expect(link).toHaveText(/\/invite#[A-Za-z0-9_-]{43}$/);
   await expect(ready.getByRole("button", { name: "Kopírovat odkaz" })).toBeFocused();
   await expect(ready.getByText("Odkaz platí 7 dní a jde použít jednou.", { exact: false })).toBeVisible();
   return (await link.textContent()) ?? "";

@@ -114,11 +114,11 @@ describe("SignUpForm", () => {
 
   it("joins through an invitation without creating an organisation", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({}, { status: 200 })));
-    const createOrganization = renderForm("/invite/abc");
+    const createOrganization = renderForm("/invite");
     expect(screen.queryByLabelText("Název organizace")).not.toBeInTheDocument();
     const user = await fill({ name: "Tomáš Krejčí", email: "tomas@javor.cz", password: "kůň skáče přes 3 ploty" });
     await user.click(screen.getByRole("button", { name: "Vytvořit účet" }));
-    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/invite/abc"));
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/invite"));
     expect(createOrganization).not.toHaveBeenCalled();
   });
 

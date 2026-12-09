@@ -170,16 +170,17 @@ the milestone recorded · threat items of the milestone closed in
   Kysely twice); its rate limits and Turnstile plugin run only on HTTP calls to
   `/api/auth/*`, not on `auth.api.*`; its logger is reduced to error fields
   because messages contain e-mails.
-- Entry pages (`/sign-in`, `/sign-up`, `/invite/*`, `/app/new`,
+- Entry pages (`/sign-in`, `/sign-up`, `/invite`, `/app/new`,
   `/reset-password`) have a 160 KiB JS ceiling: no React Aria, zod, next/link,
   lucide-react or client next-intl there — client components get a typed
   `copy` prop built in `src/features/*/server/copy.ts` (ADR 0016). Neither the
   root nor the `(auth)` layout renders `NextIntlClientProvider`; the root
   `error.tsx` uses `ERROR_COPY` + `useAppLocale()`. Credential forms are
   `method="post"`, uncontrolled (read `FormData`) and disabled until hydrated.
-- Password reset links carry the token in the URL **fragment**
-  (`/reset-password#<token>`) so it never reaches a server log; never move it
-  into the path or query (ADR 0017). The issuing rule lives in
+- Password reset and invitation links carry the token in the URL **fragment**
+  (`/reset-password#<token>`, `/invite#<token>`) so it never reaches a server
+  log; never move it into the path or query (ADR 0017). The invitation token
+  crosses sign-in/sign-up in `sessionStorage`; `next` is the bare `/invite`. The issuing rule lives in
   `app.password_reset_allowed()` — change it only with a migration and the
   tests in `tests/integration/password-reset.test.ts`.
 - CSP and React Aria: `<meta property="csp-nonce">` in the root layout feeds the

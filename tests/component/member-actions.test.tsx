@@ -100,7 +100,7 @@ describe("RevokeInvitation", () => {
 });
 
 describe("InviteDialog", () => {
-  async function openAndCreate(create = vi.fn().mockResolvedValue({ ok: true, value: { url: "https://kmen.example.dev/invite/token" } })) {
+  async function openAndCreate(create = vi.fn().mockResolvedValue({ ok: true, value: { url: "https://kmen.example.dev/invite#token" } })) {
     wrap(<InviteDialog orgId="o" advisors={[]} isDisabled={false} create={create} />);
     await userEvent.click(screen.getByRole("button", { name: "Pozvat" }));
     return create;
@@ -138,11 +138,11 @@ describe("InviteDialog", () => {
     await userEvent.type(screen.getByLabelText(cs.Members.inviteNewAdvisorName), "Tomáš Krejčí");
     await userEvent.click(screen.getByRole("button", { name: "Vytvořit odkaz" }));
     const dialog = await screen.findByRole("dialog", { name: "Odkaz je připravený" });
-    expect(within(dialog).getByTestId("invite-link")).toHaveTextContent("https://kmen.example.dev/invite/token");
+    expect(within(dialog).getByTestId("invite-link")).toHaveTextContent("https://kmen.example.dev/invite#token");
     const copy = within(dialog).getByRole("button", { name: "Kopírovat odkaz" });
     expect(copy).toHaveFocus();
     await userEvent.click(copy);
-    expect(writeText).toHaveBeenCalledWith("https://kmen.example.dev/invite/token");
+    expect(writeText).toHaveBeenCalledWith("https://kmen.example.dev/invite#token");
     expect(await within(dialog).findByRole("button", { name: "Zkopírováno" })).toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe("InviteDialog", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Kopírovat odkaz" }));
     expect(await screen.findByText(cs.Members.copyFailed)).toBeInTheDocument();
     await act(() => Promise.resolve());
-    expect(window.getSelection()?.toString()).toBe("https://kmen.example.dev/invite/token");
+    expect(window.getSelection()?.toString()).toBe("https://kmen.example.dev/invite#token");
   });
 
   it("explains a refused invitation", async () => {

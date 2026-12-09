@@ -23,7 +23,7 @@ HTTP endpoints, not on `auth.api.*` calls from server code
 
 ## Decision
 
-On `/sign-in`, `/sign-up` and `/invite/[token]`:
+On `/sign-in`, `/sign-up` and `/invite`:
 
 - **Native form controls** styled with the design tokens (the same class
   builders as the React Aria controls, `src/shared/ui/styles.ts`); every

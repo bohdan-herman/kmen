@@ -46,8 +46,8 @@ describe("signOutAction", () => {
 describe("switchAccountAction", () => {
   it("signs out and returns to the same-site page after signing in again, never off-site", async () => {
     const next = new FormData();
-    next.set("next", "/invite/abc");
-    await expect(switchAccountAction(next)).rejects.toThrow("NEXT_REDIRECT /sign-in?next=%2Finvite%2Fabc");
+    next.set("next", "/invite");
+    await expect(switchAccountAction(next)).rejects.toThrow("NEXT_REDIRECT /sign-in?next=%2Finvite");
     expect(mocks.signOut).toHaveBeenCalledOnce();
     const evil = new FormData();
     evil.set("next", "https://evil.example");

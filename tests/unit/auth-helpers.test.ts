@@ -22,7 +22,7 @@ describe("password policy", () => {
 describe("safeNextPath", () => {
   it.each([
     ["/app/0191f6c2-0000-7000-8000-000000000000/inbox?group=lip", "/app/0191f6c2-0000-7000-8000-000000000000/inbox?group=lip"],
-    ["/invite/abc", "/invite/abc"],
+    ["/invite", "/invite"],
   ])("keeps the same-site path %s", (next, expected) => {
     expect(safeNextPath(next)).toBe(expected);
   });

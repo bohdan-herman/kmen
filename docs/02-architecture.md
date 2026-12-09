@@ -124,7 +124,7 @@ src/
   proxy.ts                     # CSP nonce + cookie-presence redirect only (never authorisation)
   app/
     (marketing)/               # landing, legal (rendered per request for the CSP nonce, ADR 0015)
-    (auth)/sign-in, sign-up, invite/[token]
+    (auth)/sign-in, sign-up, invite (token in the fragment, ADR 0017)
     app/[orgId]/               # every tenant page; orgId validated as UUID
       overview/ statements/ statements/import/ inbox/ book/ book/[policyId]/
       clients/ deadlines/ periods/ periods/[periodId]/ settings/(members|insurers|agreements|rules|templates)/

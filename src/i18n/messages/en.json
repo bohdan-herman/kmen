@@ -191,6 +191,7 @@
   },
   "Invite": {
     "title": "Invitation",
+    "checking": "Checking the invitation…",
     "invitation": "{inviter} invites you to the organisation <orgName>{org}</orgName> as {role}.",
     "invitationAdvisor": "{inviter} invites you to the organisation <orgName>{org}</orgName> as the advisor <advisorName>{advisor}</advisorName>.",
     "invitationNoInviter": "You're invited to the organisation <orgName>{org}</orgName> as {role}.",
@@ -201,6 +202,7 @@
     "expired": "The invitation expired on {date}. Ask for a new one.",
     "used": "The invitation has already been used.",
     "invalid": "This invitation link isn't valid. Check that you copied all of it, or ask for a new one.",
+    "unavailable": "The invitation can't be checked right now. Try again in a moment.",
     "goToApp": "Go to the app",
     "roles": {
       "owner": "owner",

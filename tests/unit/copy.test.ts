@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { counted, fill } from "@/shared/i18n/copy";
+import { counted, fill, taggedSegments } from "@/shared/i18n/copy";
 
 describe("fill", () => {
   it("fills placeholders and leaves unknown ones visible", () => {
@@ -19,5 +19,22 @@ describe("counted", () => {
 
   it("renders nothing for a count the server did not render", () => {
     expect(counted(forms, 7)).toBe("");
+  });
+});
+
+describe("taggedSegments", () => {
+  it("splits rich tags into segments and keeps plain text around them", () => {
+    expect(taggedSegments("Petra vás zve do organizace <orgName>Javor s.r.o.</orgName> jako poradce <advisorName>Tomáš</advisorName>.")).toEqual([
+      { tag: null, text: "Petra vás zve do organizace " },
+      { tag: "orgName", text: "Javor s.r.o." },
+      { tag: null, text: " jako poradce " },
+      { tag: "advisorName", text: "Tomáš" },
+      { tag: null, text: "." },
+    ]);
+  });
+
+  it("leaves unclosed or mismatched tags as text", () => {
+    expect(taggedSegments("a <orgName>b</advisorName> c")).toEqual([{ tag: null, text: "a <orgName>b</advisorName> c" }]);
+    expect(taggedSegments("")).toEqual([]);
   });
 });

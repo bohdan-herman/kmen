@@ -191,6 +191,7 @@
   },
   "Invite": {
     "title": "Pozvánka",
+    "checking": "Ověřuji pozvánku…",
     "invitation": "{inviter} vás zve do organizace <orgName>{org}</orgName> jako {role}.",
     "invitationAdvisor": "{inviter} vás zve do organizace <orgName>{org}</orgName> jako poradce <advisorName>{advisor}</advisorName>.",
     "invitationNoInviter": "Jste zváni do organizace <orgName>{org}</orgName> jako {role}.",
@@ -201,6 +202,7 @@
     "expired": "Pozvánka vypršela {date}. Požádejte o novou.",
     "used": "Pozvánka už byla použita.",
     "invalid": "Tento odkaz s pozvánkou neplatí. Zkontrolujte, že jste ho zkopírovali celý, nebo požádejte o nový.",
+    "unavailable": "Pozvánku teď nejde ověřit. Zkuste to za chvíli znovu.",
     "goToApp": "Přejít do aplikace",
     "roles": {
       "owner": "vlastník",

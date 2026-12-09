@@ -15,7 +15,10 @@ export const INVITATION_TTL_DAYS = 7;
 
 export interface CreatedInvitationDto {
   invitationId: string;
-  /** Shown once to the owner; only its SHA-256 is stored. */
+  /**
+   * Shown once to the owner; only its SHA-256 is stored. The token is in the
+   * fragment (`/invite#<token>`), so it never reaches a server log.
+   */
   url: string;
   expiresAt: Date;
 }
@@ -101,7 +104,7 @@ export async function createInvitation(
   if (created === null) {
     return fail("VALIDATION", { advisorId: ["invalid"] });
   }
-  return ok({ invitationId: created.id, url: new URL(`/invite/${token}`, appUrl).toString(), expiresAt });
+  return ok({ invitationId: created.id, url: new URL(`/invite#${token}`, appUrl).toString(), expiresAt });
 }
 
 /** Invitations not yet accepted and not expired (owner only). */

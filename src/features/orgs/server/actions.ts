@@ -1,15 +1,23 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { getMembership, getRequestContext } from "@/server/auth/context";
 import { getDb } from "@/server/db/client";
 import { getServerEnv } from "@/server/env";
-import { fail, type Result } from "@/server/errors";
-import { allowAttempt } from "@/server/security/rate-limit";
+import { fail, ok, type Result } from "@/server/errors";
+import { allowAttempt, clientIp } from "@/server/security/rate-limit";
 
-import { acceptInvitation, type CreatedInvitationDto, createInvitation, revokeInvitation } from "./invitations";
+import {
+  acceptInvitation,
+  type CreatedInvitationDto,
+  createInvitation,
+  type InvitationPreviewDto,
+  previewInvitation,
+  revokeInvitation,
+} from "./invitations";
 import { removeMember, updateMemberRole } from "./members";
 import { type IssuedResetLinkDto, issuePasswordResetLink } from "./password-reset-links";
 import { createOrganization, deleteOrganization } from "./organizations";
@@ -111,6 +119,18 @@ export async function removeMemberAction(orgId: unknown, input: unknown): Promis
 }
 
 /** Accepts an invitation and opens the organisation. */
+/**
+ * The invitation page reads its token from the URL fragment and asks here,
+ * in a POST body, what the link says — never in a URL a server or log could
+ * see. Shares the per-IP budget of sign-in and sign-up (T-AUTH-01).
+ */
+export async function previewInvitationAction(token: unknown): Promise<Result<InvitationPreviewDto>> {
+  if (!(await allowAttempt(getServerEnv().RL_AUTH, `auth:${clientIp(await headers())}`))) {
+    return fail("RATE_LIMITED");
+  }
+  return ok(await previewInvitation(getDb(), typeof token === "string" ? token : ""));
+}
+
 export async function acceptInvitationAction(token: unknown): Promise<Result<null>> {
   const user = await getRequestContext();
   if (user === null) {

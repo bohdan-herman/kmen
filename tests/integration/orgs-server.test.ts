@@ -134,7 +134,11 @@ describe("invitations", () => {
     if (!created.ok) {
       throw new Error(created.code);
     }
-    const token = new URL(created.value.url).pathname.replace("/invite/", "");
+    const url = new URL(created.value.url);
+    // The token travels in the fragment, which browsers never send to a server (T-AUTH-05).
+    expect(url.pathname).toBe("/invite");
+    expect(url.search).toBe("");
+    const token = url.hash.slice(1);
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const stored = await h.owner().invitation.findUniqueOrThrow({ where: { id: created.value.invitationId } });
     expect(stored.tokenHash).toBe(await sha256Hex(token));
@@ -168,7 +172,7 @@ describe("invitations", () => {
     const byId = new Map(pending.ok ? pending.value.map((i) => [i.id, i.label]) : []);
     expect(byId.get(labelled.value.invitationId)).toBe("Lenka Marková");
     expect(byId.get(blank.value.invitationId)).toBeNull();
-    const token = new URL(labelled.value.url).pathname.replace("/invite/", "");
+    const token = new URL(labelled.value.url).hash.slice(1);
     expect(JSON.stringify(await previewInvitation(db(), token))).not.toContain("Lenka");
     expect(await createInvitation(db(), owner, { role: "manager", label: "x".repeat(81) }, APP_URL)).toEqual({
       ok: false,
@@ -198,7 +202,7 @@ describe("invitations", () => {
   it("previews, accepts once, and then reports the link as used", async () => {
     const { ownerX, outsider, orgX } = h.world();
     const created = await createInvitation(db(), memberCtx(ownerX, orgX, "owner"), { role: "manager" }, APP_URL);
-    const token = created.ok ? new URL(created.value.url).pathname.replace("/invite/", "") : "";
+    const token = created.ok ? new URL(created.value.url).hash.slice(1) : "";
     expect(await previewInvitation(db(), token)).toMatchObject({ status: "valid", orgName: "Org X", inviterName: "Test owner-x", role: "manager" });
     try {
       expect(await acceptInvitation(db(), userCtx(outsider), token)).toEqual({ ok: true, value: { orgId: orgX } });

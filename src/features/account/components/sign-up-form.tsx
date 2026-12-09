@@ -4,6 +4,7 @@ import { type FormEvent, useCallback, useRef, useState } from "react";
 
 import type { Result } from "@/server/errors";
 import { toAsciiEmail } from "@/shared/auth/email";
+import { INVITATION_PATH } from "@/shared/auth/next-path";
 import { isBreachedPassword, missingPasswordCharacters, PASSWORD_MAX_LENGTH } from "@/shared/auth/password-policy";
 import { counted, type CountedCopy, fill } from "@/shared/i18n/copy";
 import { buttonClasses } from "@/shared/ui/styles";
@@ -71,7 +72,7 @@ export function SignUpForm({ copy, locale, siteKey, next, createOrganization }: 
   const online = useOnline();
   const hydrated = useHydrated();
   const countdown = useCountdown();
-  const joining = next?.startsWith("/invite/") === true;
+  const joining = next === INVITATION_PATH;
   const [values, setValues] = useState({ name: "", orgName: "", email: "", password: "" });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);

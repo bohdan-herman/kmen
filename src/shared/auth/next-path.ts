@@ -9,3 +9,9 @@ export function safeNextPath(next: string | null | undefined, fallback = "/app")
   }
   return next;
 }
+
+/**
+ * The invitation page. Its token lives in the URL fragment and the tab's
+ * session storage, so `next` never carries it (ADR 0017 pattern).
+ */
+export const INVITATION_PATH = "/invite";

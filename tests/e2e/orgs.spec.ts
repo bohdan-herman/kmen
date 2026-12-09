@@ -17,8 +17,16 @@ test.describe("invitations (US-02)", () => {
     await expect(page.getByText("Tomáš Krejčí", { exact: true })).toBeVisible();
 
     const advisor = await otherVisitor(browser, page, baseURL);
+    const requested: string[] = [];
+    // What reaches a server: the URL without its fragment (Playwright keeps the fragment in `url()`).
+    advisor.on("request", (request) => {
+      const sent = new URL(request.url());
+      sent.hash = "";
+      requested.push(sent.toString());
+    });
     await advisor.goto(url);
     await expect(advisor.getByText("Petra Dvořáková vás zve do organizace Javor & Partneři s.r.o. jako poradce Tomáš Krejčí.")).toBeVisible();
+    await expect(advisor).toHaveURL(/\/invite$/);
     await expectAccessible(advisor);
     await advisor.getByRole("link", { name: "Vytvořit účet" }).click();
     await expect(advisor.getByLabel("Název organizace")).toHaveCount(0);
@@ -37,6 +45,10 @@ test.describe("invitations (US-02)", () => {
     await expect(advisor.getByText("Tuto část vidí jen vlastník organizace.", { exact: false })).toBeVisible();
     await advisor.goto(`/app/${orgId}/settings/organization`);
     await expect(advisor.getByText("Tuto část vidí jen vlastník organizace.", { exact: false })).toBeVisible();
+
+    // The token never reached a server in a URL: not on the page, nor through sign-up and back.
+    const token = new URL(url).hash.slice(1);
+    expect(requested.filter((requestedUrl) => requestedUrl.includes(token))).toEqual([]);
 
     // The link worked once.
     await advisor.goto(url);
@@ -67,8 +79,10 @@ test.describe("invitations (US-02)", () => {
   });
 
   test("explains invalid links", async ({ page }) => {
-    await page.goto("/invite/not-a-real-token");
+    await page.goto("/invite#not-a-real-token");
     await expect(page.getByText("Tento odkaz s pozvánkou neplatí.", { exact: false })).toBeVisible();
+    // The fragment is removed from the address bar at once.
+    await expect(page).toHaveURL(/\/invite$/);
     await expectAccessible(page);
   });
 });

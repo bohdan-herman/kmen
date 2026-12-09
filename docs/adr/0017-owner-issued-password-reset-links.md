@@ -1,6 +1,6 @@
 # ADR 0017 — Owner-issued password reset links
 
-- Status: accepted (2026-12-09, M1) — amends [ADR 0004](0004-authorisation-rls-enforced-prisma.md)
+- Status: accepted (2026-12-09, M1; invitation links added in M2) — amends [ADR 0004](0004-authorisation-rls-enforced-prisma.md)
   (writing definer functions) and [ADR 0006](0006-authentication-better-auth.md) (password reset)
 - Date: 2026-12-09
 
@@ -68,3 +68,22 @@ with different owners, has no self-service way back until e-mail exists —
 they need a co-owner who owns all their organisations. The reset page needs
 JavaScript (the token is read from the fragment), like the other credential
 forms (ADR 0016).
+
+## Invitation links (added 2026-12-09, M2)
+
+Invitation links used to carry their token in the path (`/invite/<token>`),
+so a pending invitation could appear in Workers invocation logs (security
+checklist M1-4). They now follow the same pattern as reset links:
+
+- The URL is `/invite#<token>`. The page renders the same for everyone; a
+  client component reads the fragment once, removes it from the address bar
+  and history (`history.replaceState`) and asks a server action
+  (`previewInvitationAction`, per-IP `auth:<ip>` budget) what the link says.
+- Signing in or signing up on the way must not put the token in a URL:
+  `next` is the bare `/invite`, and the token waits in the tab's
+  `sessionStorage` (`kmen.invitation`), cleared when the link turns out dead
+  or is accepted. Without storage the visitor opens the link again after
+  signing in.
+- Accepting posts the token in the server-action body, as before.
+- Nothing was deployed with the old path, so `/invite/<token>` is not
+  redirected; it is simply a 404.
