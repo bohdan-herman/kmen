@@ -88,3 +88,19 @@ The bundled hash is `node:crypto` `scrypt` (N 16384, r 16), chosen by Better
 Auth's `workerd` export condition — native, not the pure-JS fallback that
 issue #8860 describes. CPU time on the deployed preview (M1.8 budget
 ≤ 300 ms) is still to be measured.
+
+## M3 — 2026-12-09 (not measured)
+
+The code phase runs only typecheck and lint. To measure in M9:
+
+- Matching DB time per 10k lines (budget ≤ 5 s): `EXPLAIN (ANALYZE, BUFFERS)`
+  of each step of `matchImport` on the demo's waiting month (5,712 lines) and
+  on the 50k bench file; the hot joins are `statement_lines (import_id)`,
+  `policies (org_id, insurer_id, policy_key)` and the trigram GIN index on
+  `clients.display_name`.
+- Enqueue → ready (budget ≤ 8 s for 10k lines on preview): `job_runs`
+  `created_at` → `finished_at`.
+- Sandbox seed (budget ≤ 60 s, M7): sum of the 14 `seed_sandbox` stages plus
+  the 132 `match_import` jobs they queue.
+- Worker bundle after the seed job joined it (SheetJS writer + parser):
+  `npm run check:worker-size` (checklist M3-1).

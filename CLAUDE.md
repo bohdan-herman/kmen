@@ -44,7 +44,7 @@ Node 24 (`.nvmrc`), npm. Local Postgres runs in Docker on port **57432**.
 | SheetJS source check (CDN tarball, never registry `xlsx`) | `npm run check:sheetjs` |
 | Design contrast check | `npm run design:contrast` |
 | Parse benchmark | _M2_ |
-| Seed demo data | _M3/M7_ |
+| Seed demo data | job `seed_sandbox` (`queueDemoSeed()` in `src/features/demo/server/jobs.ts`; generator in `src/features/demo/seed`, manifest via `buildDemo()`); sandbox creation UI _M7_ |
 | Deploy preview | CI workflow `deploy-preview.yml` on push to `main` (enabled by repo variable `DEPLOY_PREVIEW=true`) |
 
 Local files (gitignored, copy from the examples): `.env.db` (tooling DB URLs —
@@ -66,7 +66,7 @@ real Turnstile widget) and for siteverify; the other journeys stub the widget.
   0004 RLS-enforced Prisma · 0005 migrations · 0006 Better Auth · 0007 R2 · 0008 browser parsing ·
   0009 matching · 0010 money/ledger · 0011 jobs · 0012 AI · 0013 legal rules · 0014 grid/UI ·
   0015 CSP nonces (every page dynamic) · 0016 auth pages: native controls, fetch to Better Auth,
-  copy as props · 0017 owner-issued password reset links
+  copy as props · 0017 owner-issued password reset links · 0018 matching details and staged demo seed
 - `docs/security/threat-model.md` — threats T-xx mapped to roadmap tasks
 - `docs/infra/cloudflare.md` + `wrangler.jsonc` — resources, bootstrap, limits
 - `prisma/schema.prisma` (every table), `prisma/migrations/` (DDL + roles, RLS, triggers,
@@ -191,6 +191,12 @@ the milestone recorded · threat items of the milestone closed in
   Never server-render a `style` attribute.
 - `INSERT … RETURNING` needs the SELECT policy too: write rows the writer may
   not read back (audit events by advisors) with `createMany`.
+- `worker.ts` is the jobs' composition root: `src/server/jobs` knows no feature,
+  so each feature's handler is registered there. Wrangler aliases
+  `server-only` to `src/server/server-only-shim.ts` for that bundle.
+- The demo generator is pure and deterministic; its amounts use the twins in
+  `src/shared/commission.ts`. Change the matching SQL ⇒ change the twin and the
+  generator together, or the demo month stops matching its manifest.
 - E2E: give each test its own `cf-connecting-ip` (`asDistinctClient`) or the
   per-IP auth limits (3 sign-ins per 10 s) trip; server actions that redirect
   navigate client-side (no `load` event) — assert with `toHaveURL`.

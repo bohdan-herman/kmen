@@ -70,6 +70,23 @@ external step), **open** (later milestone).
 | T-FILE-03 | Upload content type allowlisted (XLSX, CSV); downloads `Content-Disposition: attachment` with RFC 6266 `filename*`, `nosniff`, `private, no-store` | `src/features/statements/server/routes.ts` | `import-pipeline.test.ts` › headers; e2e `import.spec.ts` › download headers | written |
 | T-PRIV-02 | Seed and fixtures use 11 fictional insurers, fictional people and `example.com`; no birth numbers or addresses; row errors keep the offending cell in the browser only | `scripts/seed/*`, `src/features/imports/parser/types.ts` (`RowError.value`) | `fixtures.test.ts`; review | written |
 
+## Closed or advanced in M3 (written; tests run in the verification phase, M9)
+
+| ID | Mitigation | Code | Verified by | Status |
+|---|---|---|---|---|
+| T-IN-04 | Normalisation rules are the closed DSL (seven ops, literal args ≤ 16 characters, no regex); the settings page only reorders and switches rules; every change bumps `rules_version`, is audited and re-matches the insurer | `src/shared/policy-key.ts`, `src/features/matching/server/rules.ts`, migration `20261209083026_matching_engine` (position ≥ 1) | `tests/unit/imports/policy-key.test.ts`, `tests/integration/rules-settings.test.ts` (advisor, other tenant, forged context, malformed input) | written |
+| T-JOB-01 | Messages carry `{jobId, type, orgId, actorUserId}` only; the consumer claims the run and executes the handler through `withUserTx` as the actor; the seed job additionally requires the actor to be a manager | `src/server/jobs/consumer.ts`, `runs.ts`, `src/features/demo/server/jobs.ts` | `tests/unit/job-consumer.test.ts`, `tests/integration/matching.test.ts` (job as actor), `tests/integration/demo-seed.test.ts` | written |
+| T-JOB-02 | `job_runs.idempotency_key` (`match:{importId}:{rulesVersion}`, `rematch:{insurerId}:{version}`, `seed:{orgId}:{anchor}:{stage}`), claim by conditional update with a 120 s heartbeat lease; matching resets automatic results and keys exceptions by `dedupe_key` | `src/server/jobs/runs.ts`, `src/features/matching/server/match-import.ts` | `matching.test.ts` › re-run and redelivery; `demo-seed.test.ts` › re-match, redelivered book stage | written |
+| T-JOB-03 | Six deliveries with exponential backoff, then the DLQ consumer marks the run dead (`retries_exhausted`); `PermanentJobError` marks it dead at once; `last_error` holds a short code only; the daily sweep re-sends stale queued runs | `src/server/jobs/consumer.ts`, `cron.ts`, `wrangler.jsonc` (DLQ consumers) | `job-consumer.test.ts`, `tests/unit/worker-handlers.test.ts` | written (alerting on the DLQ: M7.2) |
+| T-DB-09 | The matching SQL is static, tagged templates with bound parameters only; arrays are passed as `unnest(${…}::uuid[])` | `src/features/matching/server/match-import.ts`, `jobs.ts` | `npm run lint` (`no-restricted-syntax`); `matching.test.ts` | done |
+
+## Observations from M3 (for the architecture owner)
+
+| Ref | Observation | Proposal |
+|---|---|---|
+| M3-1 | The seed job bundles SheetJS (writer and parser) into the Worker; after M1 the 4 MiB gzip budget had 123 KiB headroom. Not measured in the code phase. | Measure in M9 (`npm run check:worker-size`). If over: a separate jobs Worker, or pre-generated history files — a decision for the owner (ADR 0018). |
+| M3-2 | Windows-1250 statements (Rosnička, Ledňáček) are decoded with `TextDecoder("windows-1250")` when the seed parses them in workerd; workerd's support for legacy encodings is not verified. | Check in M9 with the seed job on the preview; fall back to the table decoder in `cp1250.ts` if needed. |
+
 ## Observations from M2 (for the architecture owner)
 
 | Ref | Observation | Proposal |

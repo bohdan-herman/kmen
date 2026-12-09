@@ -200,19 +200,39 @@ worker chunk ≤ 300 KB gzip; import route JS ≤ 210 KB; chunk ingest p95 ≤ 1
 **Goal:** imports are matched automatically and explainably; jobs are
 idempotent; the demo organisation can be generated.
 
-- [ ] M3.1 Queue consumer router; `job_runs` claim/heartbeat/finish; DLQ;
+- [x] M3.1 Queue consumer router; `job_runs` claim/heartbeat/finish; DLQ;
       producer helper; stale-job sweep (Cron stub).
-- [ ] M3.2 Canonical key + normalisation DSL (shared); rules settings page
+- [x] M3.2 Canonical key + normalisation DSL (shared); rules settings page
       (list, reorder, disable); `insurers.rules_version`.
-- [ ] M3.3 Matching run (ADR 0009 steps 1–8) with `match_reason`/`detail`;
+- [x] M3.3 Matching run (ADR 0009 steps 1–8) with `match_reason`/`detail`;
       expected amounts from agreements; clawback methods incl. `zdpz_50_pro_rata`;
       SQL twins of rounding/proration tested against TypeScript.
-- [ ] M3.4 Rule suggester for `unknown_policy` groups.
-- [ ] M3.5 `GET /api/imports/{id}` with `ETag`; import summary UI with polling.
-- [ ] M3.6 `features/legal`: rules access by code/date, notice deadline and
+- [x] M3.4 Rule suggester for `unknown_policy` groups.
+- [x] M3.5 `GET /api/imports/{id}` with `ETag`; import summary UI with polling.
+- [x] M3.6 `features/legal`: rules access by code/date, notice deadline and
       send-by (Czech holidays incl. Easter), used by policies and deadlines.
-- [ ] M3.7 Demo generation job: book + 12 months history through the ingestion
+- [x] M3.7 Demo generation job: book + 12 months history through the ingestion
       service and matching; waiting month as real files in R2; manifest.
+
+Code done 2026-12-09 on `feat/m3-matching`; tests written, not yet run (M9).
+Migration `20261209083026_matching_engine` (commission SQL functions,
+`job_runs.subject_id`, rule position ≥ 1). Decisions and deviations
+([ADR 0018](adr/0018-matching-details-and-demo-seed.md)):
+- Rule suggestions run before name suggestions; duplicates before amount
+  checks; amount and clawback checks cover automatic matches only; missing
+  payments skip policies with a pending suggestion.
+- The import summary pages lines (100, keyset) instead of a virtualised grid;
+  it is for managers only until the period views. Its success state has no
+  "Otevřít výjimky" link until the inbox (M4).
+- The rules page lists, reorders and switches rules; new rules come from the
+  inbox ("make it a rule", M4).
+- The demo job (`seed_sandbox`) runs in stages; `queueDemoSeed()` starts it
+  (sandbox creation and its progress UI are M7.3). History periods stay open
+  until period close exists (M6). The book has ≈ 7,100 policies with a
+  monthly-heavier frequency mix than docs/04 lists, so ≈ 7,000 policies give
+  the manifest's 5,712 lines.
+- Send-by uses a fixed 5 working days (`DEFAULT_SEND_BY_WORKING_DAYS`); a
+  per-organisation setting is not built.
 
 **Acceptance:** US-20; re-running matching on the same import yields identical
 results and no duplicate exceptions; the seed manifest for the waiting month
