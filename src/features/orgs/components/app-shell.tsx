@@ -1,4 +1,4 @@
-import { FileSpreadsheet, House, Inbox, Info, Settings2 } from "lucide-react";
+import { FileSpreadsheet, House, Inbox, Info, Settings2, Wallet } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
@@ -39,6 +39,9 @@ export async function AppShell({ member, shell, signOut, setLocale, children }: 
     { href: base, label: t("overview"), icon: House, exact: true },
     { href: `${base}/exceptions`, label: t("exceptions"), icon: Inbox, exact: false },
     ...(member.role === "advisor" ? [] : [{ href: `${base}/statements`, label: t("statements"), icon: FileSpreadsheet, exact: false }]),
+    member.role === "advisor"
+      ? { href: `${base}/payouts`, label: t("payouts"), icon: Wallet, exact: false }
+      : { href: `${base}/periods`, label: t("periods"), icon: Wallet, exact: false },
     { href: `${base}/settings`, label: t("settings"), icon: Settings2, exact: false },
   ];
   const userMenu = (compact: boolean) => (

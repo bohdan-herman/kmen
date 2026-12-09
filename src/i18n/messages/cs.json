@@ -85,7 +85,9 @@
     },
     "demoBanner": "Sdílená ukázka — data se každou noc obnoví.",
     "statements": "Výpisy",
-    "exceptions": "Výjimky"
+    "exceptions": "Výjimky",
+    "periods": "Období a výplaty",
+    "payouts": "Výplaty"
   },
   "Overview": {
     "title": "Přehled",
@@ -120,7 +122,8 @@
     "profile": "Profil",
     "organization": "Organizace",
     "ownerOnly": "Tuto část vidí jen vlastník organizace. Požádejte ho o změnu role.",
-    "rules": "Pravidla"
+    "rules": "Pravidla",
+    "splits": "Podíly poradců"
   },
   "Members": {
     "title": "Členové",
@@ -761,5 +764,165 @@
     "managersOnly": "Tuto část vidí jen manažeři.",
     "errorTitle": "Výjimky se nepodařilo načíst.",
     "errorBody": "Zkuste to znovu za chvíli."
+  },
+  "Ledger": {
+    "toasts": "Oznámení",
+    "status": {
+      "open": "otevřené",
+      "closing": "uzavírá se…",
+      "closed": "uzavřené"
+    },
+    "kinds": {
+      "acquisition": "získatelská",
+      "renewal": "následná",
+      "clawback": "storno",
+      "adjustment": "úprava",
+      "bonus": "bonus",
+      "unknown": "jiná"
+    },
+    "columns": {
+      "advisor": "Poradce",
+      "split": "Podíl",
+      "commission": "Provize",
+      "clawbacks": "Storna",
+      "adjustments": "Úpravy",
+      "payout": "K výplatě",
+      "lines": "Řádky poradce",
+      "total": "Celkem",
+      "policy": "Smlouva",
+      "client": "Klient",
+      "kind": "Druh",
+      "amount": "Částka"
+    },
+    "periods": {
+      "title": "Období a výplaty",
+      "lead": "Každý měsíc se uzavírá do neměnných výplat poradcům. Opravy po uzavření se zapisují jako úpravy v dalším období.",
+      "caption": "Období",
+      "closeOldest": "Uzavřít {month}",
+      "card": "{status} · spárováno {matched} · otevřené výjimky {open}",
+      "cardMoney": "Provize {commission} · výplaty {payouts}",
+      "columns": {
+        "period": "Období",
+        "status": "Stav",
+        "statements": "Výpisy",
+        "matched": "Spárováno",
+        "openExceptions": "Otevřené výjimky",
+        "commission": "Provize celkem",
+        "payouts": "Výplaty poradcům",
+        "closedBy": "Uzavřel(a)",
+        "closedAt": "Datum"
+      },
+      "firstRun": {
+        "title": "Zatím žádná období",
+        "body": "Období vznikne s prvním importovaným výpisem.",
+        "action": "Importovat výpisy"
+      }
+    },
+    "detail": {
+      "back": "Období a výplaty",
+      "title": "{month} · {status}",
+      "export": "Exportovat výplaty (CSV)",
+      "closedBanner": "Uzavřeno {date} v {time} · {name} · výplaty jsou neměnné.",
+      "earlierOpen": "Nejdřív je potřeba uzavřít {month}.",
+      "matching": "Výpisy {insurers} se ještě párují. Uzavřít půjde, až párování doběhne.",
+      "missing": "Chybí výpis {insurers}. Uzavřít lze i tak; chybějící provize se objeví v dalším období.",
+      "figures": "Řádky a výjimky",
+      "money": "Částky",
+      "lines": "Řádky {lines} · spárováno {matched} · otevřené výjimky {open} · úpravy {adjustments}",
+      "totals": "Provize celkem {commission} · storna {clawbacks} · úpravy {adjustments}",
+      "snapshots": "Výplaty poradcům (uložené při uzavření)",
+      "preview": "Výplaty poradcům (náhled)",
+      "noAdvisors": "V tomto období zatím nikdo nemá spárovanou provizi.",
+      "house": "{name} (vlastní)",
+      "linesOf": "Řádky za poradce {name}"
+    },
+    "close": {
+      "open": "Uzavřít období",
+      "title": "Uzavřít {month}?",
+      "cancel": "Zrušit",
+      "restate": "{count, plural, one {Uložíte výplatu # poradce} other {Uložíte výplaty # poradců}} v celkové výši {total}.",
+      "final": "Uzavřené období už nejde změnit. Opravy se zapisují jako úpravy v dalším otevřeném období.",
+      "remaining": "{count, plural, one {Zbývá # otevřená výjimka} few {Zbývá # otevřené výjimky} other {Zbývá # otevřených výjimek}} ({amount}).",
+      "resolveFirst": "Nejdřív je vyřešit",
+      "openInbox": "Otevřít výjimky období",
+      "writeOff": "Odepsat je a uzavřít",
+      "closing": "Uzavírám… {count, plural, one {ukládám výplatu # poradce} other {ukládám výplaty # poradců}}",
+      "confirm": "Uzavřít {month}",
+      "done": "{month} uzavřen. Výplaty uloženy.",
+      "failures": {
+        "conflict": "Období mezitím změnil někdo jiný (nová úprava). Zkontrolujte součty a uzavřete znovu.",
+        "matching": "Výpisy se ještě párují. Uzavřít půjde, až párování doběhne. Nic se nezměnilo.",
+        "earlierOpen": "Nejdřív je potřeba uzavřít starší období. Nic se nezměnilo.",
+        "openExceptions": "Mezitím přibyly otevřené výjimky. Vyřešte je, nebo zvolte odepsání. Nic se nezměnilo.",
+        "closed": "Období už je uzavřené.",
+        "failed": "Uzavření se nepovedlo a nic se nezměnilo. Zkuste to znovu."
+      }
+    },
+    "adjustments": {
+      "heading": "Úpravy",
+      "empty": "Žádné úpravy.",
+      "create": "Vytvořit úpravu",
+      "title": "Nová úprava",
+      "advisor": "Poradce",
+      "amount": "Částka (Kč)",
+      "amountHint": "Kladná částka poradci přidá, záporná ubere, např. 1 500,00 nebo −250.",
+      "reason": "Důvod",
+      "reasonPlaceholder": "Oprava výplaty za říjen 2026 — chybějící provize Vltavín.",
+      "reference": "Opravuje výplatu",
+      "noReference": "Žádnou konkrétní",
+      "referenceOption": "Výplata za {month}",
+      "submit": "Uložit úpravu",
+      "saved": "Úprava uložena.",
+      "withReference": "{reason} (opravuje výplatu za {month})",
+      "errors": {
+        "amount": "Zadejte nenulovou částku, např. 1 500,00 nebo −250.",
+        "reason": "Napište důvod, aspoň 3 znaky.",
+        "advisor": "Vyberte poradce.",
+        "reference": "Vybraná výplata k tomuto poradci nepatří.",
+        "closed": "Období je mezitím uzavřené; úpravu zapište do dalšího období.",
+        "failed": "Úpravu se nepodařilo uložit. Zkuste to znovu."
+      }
+    },
+    "payouts": {
+      "title": "Výplaty",
+      "titleOf": "Výplaty — {name}",
+      "advisor": "Poradce",
+      "empty": "Zatím žádná uzavřená období.",
+      "months": "Měsíce",
+      "paid": "{amount} · vyplaceno",
+      "estimate": "{amount} · odhad",
+      "back": "Zpět na měsíce",
+      "closedNote": "Období je uzavřené, výplata je neměnná.",
+      "estimateNote": "Odhad — období je otevřené a částka se ještě může změnit.",
+      "breakdown": "Provize {commission} · storna {clawbacks} · podíl {split} · úpravy {adjustments}",
+      "lineCount": "Řádků za měsíc: {count}",
+      "linesOf": "Řádky od pojišťovny {insurer}",
+      "truncated": "Zobrazeno prvních 3 000 řádků; součty platí pro všechny."
+    },
+    "splits": {
+      "title": "Podíly poradců",
+      "lead": "Podíl poradce z provize. Změna platí od prvního dne zvoleného měsíce a uzavřená období nemění.",
+      "managersOnly": "Podíly poradců vidí manažeři a vlastník.",
+      "noAdvisors": "Zatím žádní poradci.",
+      "caption": "Podíly poradců",
+      "current": "Podíl teď",
+      "history": "Historie",
+      "none": "Podíl zatím není nastavený.",
+      "entry": "{split} od {month}",
+      "formTitle": "Nový podíl",
+      "percent": "Podíl (%)",
+      "from": "Platí od",
+      "fromHint": "Od prvního dne zvoleného měsíce.",
+      "fromHintClosed": "Nejdřív od {month} — starší období jsou uzavřená.",
+      "submit": "Uložit podíl",
+      "saved": "Podíl uložen.",
+      "errors": {
+        "split": "Zadejte podíl 0–100 %, nejvýš na dvě desetinná místa.",
+        "month": "Vyberte měsíc.",
+        "closedPeriod": "Ten měsíc je už uzavřený — zvolte pozdější.",
+        "duplicate": "Pro tento měsíc už podíl nastavený je.",
+        "failed": "Podíl se nepodařilo uložit. Zkuste to znovu."
+      }
+    }
   }
 }

@@ -85,7 +85,9 @@
     },
     "demoBanner": "Shared demo — data resets every night.",
     "statements": "Statements",
-    "exceptions": "Exceptions"
+    "exceptions": "Exceptions",
+    "periods": "Periods and payouts",
+    "payouts": "Payouts"
   },
   "Overview": {
     "title": "Overview",
@@ -120,7 +122,8 @@
     "profile": "Profile",
     "organization": "Organisation",
     "ownerOnly": "Only the organisation's owner can see this part. Ask them to change your role.",
-    "rules": "Rules"
+    "rules": "Rules",
+    "splits": "Advisor splits"
   },
   "Members": {
     "title": "Members",
@@ -761,5 +764,165 @@
     "managersOnly": "Only managers see this part.",
     "errorTitle": "The exceptions could not be loaded.",
     "errorBody": "Try again in a moment."
+  },
+  "Ledger": {
+    "toasts": "Notifications",
+    "status": {
+      "open": "open",
+      "closing": "closing…",
+      "closed": "closed"
+    },
+    "kinds": {
+      "acquisition": "acquisition",
+      "renewal": "renewal",
+      "clawback": "clawback",
+      "adjustment": "adjustment",
+      "bonus": "bonus",
+      "unknown": "other"
+    },
+    "columns": {
+      "advisor": "Advisor",
+      "split": "Split",
+      "commission": "Commission",
+      "clawbacks": "Clawbacks",
+      "adjustments": "Adjustments",
+      "payout": "Payout",
+      "lines": "Advisor's lines",
+      "total": "Total",
+      "policy": "Policy",
+      "client": "Client",
+      "kind": "Kind",
+      "amount": "Amount"
+    },
+    "periods": {
+      "title": "Periods and payouts",
+      "lead": "Each month closes into advisor payouts that never change. Corrections after the close are adjustments in the next period.",
+      "caption": "Periods",
+      "closeOldest": "Close {month}",
+      "card": "{status} · matched {matched} · open exceptions {open}",
+      "cardMoney": "Commission {commission} · payouts {payouts}",
+      "columns": {
+        "period": "Period",
+        "status": "Status",
+        "statements": "Statements",
+        "matched": "Matched",
+        "openExceptions": "Open exceptions",
+        "commission": "Total commission",
+        "payouts": "Advisor payouts",
+        "closedBy": "Closed by",
+        "closedAt": "Date"
+      },
+      "firstRun": {
+        "title": "No periods yet",
+        "body": "A period starts with its first imported statement.",
+        "action": "Import statements"
+      }
+    },
+    "detail": {
+      "back": "Periods and payouts",
+      "title": "{month} · {status}",
+      "export": "Export payouts (CSV)",
+      "closedBanner": "Closed on {date} at {time} · {name} · payouts are final.",
+      "earlierOpen": "{month} has to be closed first.",
+      "matching": "Statements of {insurers} are still being matched. You can close once matching finishes.",
+      "missing": "Statement missing from {insurers}. You can close anyway; the missing commission will show in the next period.",
+      "figures": "Lines and exceptions",
+      "money": "Amounts",
+      "lines": "Lines {lines} · matched {matched} · open exceptions {open} · adjustments {adjustments}",
+      "totals": "Total commission {commission} · clawbacks {clawbacks} · adjustments {adjustments}",
+      "snapshots": "Advisor payouts (saved at close)",
+      "preview": "Advisor payouts (preview)",
+      "noAdvisors": "Nobody has matched commission in this period yet.",
+      "house": "{name} (house)",
+      "linesOf": "Lines of {name}"
+    },
+    "close": {
+      "open": "Close period",
+      "title": "Close {month}?",
+      "cancel": "Cancel",
+      "restate": "{count, plural, one {You will save the payout of # advisor} other {You will save the payouts of # advisors}} totalling {total}.",
+      "final": "A closed period cannot be changed. Corrections are recorded as adjustments in the next open period.",
+      "remaining": "{count, plural, one {# open exception remains} other {# open exceptions remain}} ({amount}).",
+      "resolveFirst": "Resolve them first",
+      "openInbox": "Open the period's exceptions",
+      "writeOff": "Write them off and close",
+      "closing": "Closing… {count, plural, one {saving the payout of # advisor} other {saving the payouts of # advisors}}",
+      "confirm": "Close {month}",
+      "done": "{month} closed. Payouts saved.",
+      "failures": {
+        "conflict": "Someone changed the period meanwhile (a new adjustment). Check the totals and close again.",
+        "matching": "Statements are still being matched. You can close once matching finishes. Nothing changed.",
+        "earlierOpen": "An earlier period has to be closed first. Nothing changed.",
+        "openExceptions": "New open exceptions appeared meanwhile. Resolve them or choose to write them off. Nothing changed.",
+        "closed": "The period is already closed.",
+        "failed": "Closing failed and nothing changed. Try again."
+      }
+    },
+    "adjustments": {
+      "heading": "Adjustments",
+      "empty": "No adjustments.",
+      "create": "Create adjustment",
+      "title": "New adjustment",
+      "advisor": "Advisor",
+      "amount": "Amount (CZK)",
+      "amountHint": "A positive amount adds to the advisor's payout, a negative one takes away, e.g. 1500.00 or −250.",
+      "reason": "Reason",
+      "reasonPlaceholder": "Correction of the October 2026 payout — missing commission from Vltavín.",
+      "reference": "Corrects the payout",
+      "noReference": "None in particular",
+      "referenceOption": "Payout for {month}",
+      "submit": "Save adjustment",
+      "saved": "Adjustment saved.",
+      "withReference": "{reason} (corrects the payout for {month})",
+      "errors": {
+        "amount": "Enter a non-zero amount, e.g. 1500.00 or −250.",
+        "reason": "Write a reason of at least 3 characters.",
+        "advisor": "Choose an advisor.",
+        "reference": "The chosen payout does not belong to this advisor.",
+        "closed": "The period has been closed meanwhile; record the adjustment in the next period.",
+        "failed": "The adjustment could not be saved. Try again."
+      }
+    },
+    "payouts": {
+      "title": "Payouts",
+      "titleOf": "Payouts — {name}",
+      "advisor": "Advisor",
+      "empty": "No closed periods yet.",
+      "months": "Months",
+      "paid": "{amount} · paid",
+      "estimate": "{amount} · estimate",
+      "back": "Back to months",
+      "closedNote": "The period is closed; the payout is final.",
+      "estimateNote": "Estimate — the period is open and the amount may still change.",
+      "breakdown": "Commission {commission} · clawbacks {clawbacks} · split {split} · adjustments {adjustments}",
+      "lineCount": "Lines this month: {count}",
+      "linesOf": "Lines from {insurer}",
+      "truncated": "Showing the first 3,000 lines; the totals cover all of them."
+    },
+    "splits": {
+      "title": "Advisor splits",
+      "lead": "The advisor's share of the commission. A change applies from the first day of the chosen month and never changes closed periods.",
+      "managersOnly": "Advisor splits are visible to managers and the owner.",
+      "noAdvisors": "No advisors yet.",
+      "caption": "Advisor splits",
+      "current": "Split now",
+      "history": "History",
+      "none": "No split set yet.",
+      "entry": "{split} from {month}",
+      "formTitle": "New split",
+      "percent": "Split (%)",
+      "from": "Applies from",
+      "fromHint": "From the first day of the chosen month.",
+      "fromHintClosed": "From {month} at the earliest — earlier periods are closed.",
+      "submit": "Save split",
+      "saved": "Split saved.",
+      "errors": {
+        "split": "Enter a split of 0–100 %, at most two decimals.",
+        "month": "Choose a month.",
+        "closedPeriod": "That month is already closed — choose a later one.",
+        "duplicate": "A split from this month already exists.",
+        "failed": "The split could not be saved. Try again."
+      }
+    }
   }
 }

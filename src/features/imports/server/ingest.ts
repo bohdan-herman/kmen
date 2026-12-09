@@ -100,6 +100,8 @@ export async function createImport(db: Db, member: MemberContext, raw: unknown):
       if (await periodClosed(tx, member.orgId, file.period)) {
         return fail("PERIOD_CLOSED");
       }
+      // A period exists from its first statement (04-screens §9.2 first run).
+      await tx.period.createMany({ data: [{ orgId: member.orgId, month: file.period }], skipDuplicates: true });
       const created = await tx.statementImport.create({
         data: {
           orgId: member.orgId,
