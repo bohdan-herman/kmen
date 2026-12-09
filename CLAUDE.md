@@ -114,6 +114,13 @@ real Turnstile widget) and for siteverify; the other journeys stub the widget.
 - Code, comments, commits and docs in English; UI in Czech and English.
 - Conventional Commits; commit dates are always real.
 
+## Working mode (from M2)
+
+Code phase M2–M8: per milestone only typecheck + lint; tests are written with
+the code but run in the verification phase (M9): full suite green, one design
+review across all screens with one fix pass, security pass, then
+PR/CI/merge, migrations to Neon, preview deploy, load test, README.
+
 ## Definition of done (per milestone)
 
 Acceptance criteria met · typecheck, lint, unit, component, integration,
