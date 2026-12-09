@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, CircleAlert, Copy, UserPlus } from "lucide-react";
+import { CircleAlert, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useEffect, useRef, useState, useTransition } from "react";
+import { type FormEvent, useState, useTransition } from "react";
 
 import type { Result } from "@/server/errors";
 import { AppDialog } from "@/shared/ui/dialog";
@@ -12,28 +12,17 @@ import { useOnline } from "@/shared/ui/use-online";
 
 import { INVITATION_LABEL_MAX } from "../schemas";
 import type { AdvisorOptionDto } from "../server/members";
+import { LinkReady } from "./link-ready";
 
 const NEW_ADVISOR = "__new";
-/** How long the copy button says "Copied" (04 §11.1). */
-const COPIED_MS = 2_000;
 
 type Role = "manager" | "advisor";
-type CopyState = "idle" | "copied" | "manual";
 
 interface InviteDialogProps {
   orgId: string;
   advisors: AdvisorOptionDto[];
   isDisabled: boolean;
   create: (orgId: string, input: unknown) => Promise<Result<{ url: string }>>;
-}
-
-/** Selects the text of an element, so a refused clipboard leaves the link ready for ⌘C / Ctrl+C. */
-function selectText(element: HTMLElement): void {
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  const selection = window.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
 }
 
 /**
@@ -51,26 +40,9 @@ export function InviteDialog({ orgId, advisors, isDisabled, create }: InviteDial
   const [newName, setNewName] = useState("");
   const [label, setLabel] = useState("");
   const [url, setUrl] = useState<string | null>(null);
-  const [copy, setCopy] = useState<CopyState>("idle");
   const [failed, setFailed] = useState(false);
   const [nameMissing, setNameMissing] = useState(false);
   const [pending, startTransition] = useTransition();
-  const copyButton = useRef<HTMLButtonElement>(null);
-  const linkBlock = useRef<HTMLParagraphElement>(null);
-
-  useEffect(() => {
-    if (url !== null) {
-      copyButton.current?.focus();
-    }
-  }, [url]);
-
-  useEffect(() => {
-    if (copy !== "copied") {
-      return undefined;
-    }
-    const timer = window.setTimeout(() => setCopy("idle"), COPIED_MS);
-    return () => window.clearTimeout(timer);
-  }, [copy]);
 
   function reset(nextOpen: boolean) {
     setOpen(nextOpen);
@@ -80,7 +52,6 @@ export function InviteDialog({ orgId, advisors, isDisabled, create }: InviteDial
       setNewName("");
       setLabel("");
       setUrl(null);
-      setCopy("idle");
       setFailed(false);
       setNameMissing(false);
     }
@@ -105,18 +76,6 @@ export function InviteDialog({ orgId, advisors, isDisabled, create }: InviteDial
         setUrl(result.value.url);
       }
     });
-  }
-
-  function copyLink(link: string) {
-    navigator.clipboard.writeText(link).then(
-      () => setCopy("copied"),
-      () => {
-        setCopy("manual");
-        if (linkBlock.current !== null) {
-          selectText(linkBlock.current);
-        }
-      },
-    );
   }
 
   return (
@@ -208,36 +167,7 @@ export function InviteDialog({ orgId, advisors, isDisabled, create }: InviteDial
             </p>
           </form>
         ) : (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <p className={LABEL_CLASSES}>{t("inviteLinkLabel")}</p>
-              <p
-                ref={linkBlock}
-                data-testid="invite-link"
-                className="rounded-md border border-line bg-sunken px-3 py-2 font-mono text-sm break-all text-fg select-all"
-              >
-                {url}
-              </p>
-              {copy === "manual" ? (
-                <p role="alert" className="text-sm text-fg">
-                  {t("copyFailed")}
-                </p>
-              ) : null}
-              <p className={DESCRIPTION_CLASSES}>{t("inviteLinkNote")}</p>
-            </div>
-            <div className="flex flex-col gap-2 md:flex-row-reverse md:justify-start">
-              <button ref={copyButton} type="button" className={`${buttonClasses("primary", "md")} w-full md:w-auto`} onClick={() => copyLink(url)}>
-                {copy === "copied" ? <Check size={16} {...ICON} className="shrink-0" /> : <Copy size={16} {...ICON} className="shrink-0" />}
-                {copy === "copied" ? t("copied") : t("copyLink")}
-              </button>
-              <button type="button" className={`${buttonClasses("secondary", "md")} w-full md:w-auto`} onClick={() => reset(false)}>
-                {t("done")}
-              </button>
-            </div>
-            <p role="status" className="sr-only">
-              {copy === "copied" ? t("copied") : ""}
-            </p>
-          </div>
+          <LinkReady url={url} label={t("inviteLinkLabel")} note={t("inviteLinkNote")} testId="invite-link" onDone={() => reset(false)} />
         )}
       </AppDialog>
     </>
