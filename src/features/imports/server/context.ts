@@ -14,6 +14,8 @@ export interface ImportContextDto {
   monthClosed: boolean;
   insurers: InsurerHint[];
   templates: TemplateCandidate[];
+  /** Stored originals of the month that were never imported (04-screens §4 step 1, "from the library"). */
+  waiting: { fileId: string; name: string }[];
 }
 
 /**
@@ -25,7 +27,7 @@ export async function getImportContext(db: Db, member: MemberContext, month: Iso
   if (member.role === "advisor") {
     return fail("NOT_FOUND");
   }
-  const [insurers, templates, period] = await withUserTx(db, member, (tx) =>
+  const [insurers, templates, period, waiting] = await withUserTx(db, member, (tx) =>
     Promise.all([
       tx.insurer.findMany({ where: { orgId: member.orgId, active: true }, select: { id: true, name: true, shortCode: true }, orderBy: { shortCode: "asc" } }),
       tx.mappingTemplate.findMany({
@@ -34,12 +36,18 @@ export async function getImportContext(db: Db, member: MemberContext, month: Iso
         orderBy: [{ insurerId: "asc" }, { name: "asc" }, { version: "desc" }],
       }),
       tx.period.findFirst({ where: { orgId: member.orgId, month: monthStart(month) }, select: { status: true } }),
+      tx.statementFile.findMany({
+        where: { orgId: member.orgId, period: monthStart(month), status: "stored", imports: { none: { status: { not: "discarded" } } } },
+        select: { id: true, originalName: true },
+        orderBy: { createdAt: "asc" },
+      }),
     ]),
   );
   return ok({
     month,
     monthClosed: period?.status === "closed",
     insurers,
+    waiting: waiting.map((file) => ({ fileId: file.id, name: file.originalName })),
     templates: templates.flatMap((template) => {
       const spec = mappingSpecSchema.safeParse(template.spec);
       return spec.success ? [{ templateId: template.id, insurerId: template.insurerId, name: template.name, version: template.version, spec: spec.data }] : [];

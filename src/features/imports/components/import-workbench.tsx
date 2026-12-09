@@ -1,0 +1,398 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import Link from "next/link";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { Button } from "react-aria-components";
+
+import type { ChosenMapping, InsurerHint, TemplateCandidate } from "@/features/imports/parser";
+import type { Encoding, MappingSpec } from "@/features/imports/schemas";
+import { formatMoneyMinor } from "@/shared/format";
+import { buttonClasses } from "@/shared/ui/styles";
+import { useHydrated } from "@/shared/ui/use-hydrated";
+
+import { StatementDropZone } from "./dropzone";
+import { FileRow } from "./file-row";
+import { type FileEntry, importReducer, importTotals, initialImportState, isBusy, isImportable, newEntry } from "./import-state";
+import { MapperDialog } from "./mapper-dialog";
+import { createParserClient, type ParserClient } from "./parser-client";
+import { PreviewTable } from "./preview-table";
+import { uploadStatement } from "./upload";
+
+type SaveTemplate = (
+  orgId: string,
+  input: { insurerId: string; name: string; spec: MappingSpec },
+) => Promise<{ ok: true; value: { templateId: string } } | { ok: false; code: string }>;
+
+interface ImportWorkbenchProps {
+  orgId: string;
+  month: string;
+  monthLabel: string;
+  libraryHref: string;
+  insurers: InsurerHint[];
+  templates: TemplateCandidate[];
+  /** Stored originals to load from the library instead of dropping them (`?waiting=1`). */
+  waiting: { fileId: string; name: string }[];
+  saveTemplate: SaveTemplate;
+}
+
+function waitForOnline(): Promise<void> {
+  return new Promise((resolve) => window.addEventListener("online", () => resolve(), { once: true }));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** The mapping a parsed file was read with, so an encoding change keeps it. */
+function currentMapping(entry: FileEntry): ChosenMapping | null {
+  const statement = entry.parsed?.statement;
+  if (statement?.status !== "ready" || statement.spec === null || statement.insurerId === null) {
+    return null;
+  }
+  return { templateId: statement.templateId, insurerId: statement.insurerId, spec: statement.spec };
+}
+
+/**
+ * The import page (04-screens §4, US-11): files are read in the parser
+ * worker as soon as they are dropped, each one progresses on its own, and
+ * nothing is uploaded until the manager has seen the preview and pressed
+ * Import. Uploads resume after a dropped connection (ADR 0008).
+ */
+export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, insurers, templates: initialTemplates, waiting, saveTemplate }: ImportWorkbenchProps) {
+  const t = useTranslations("Import");
+  const locale = useLocale();
+  const [state, dispatch] = useReducer(importReducer, initialImportState);
+  const [templates, setTemplates] = useState(initialTemplates);
+  // Module workers exist in every current browser; the check only runs after hydration (no `Worker` on the server).
+  const supported = !useHydrated() || typeof Worker !== "undefined";
+  const [mapping, setMapping] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
+  const parser = useRef<ParserClient | null>(null);
+
+  useEffect(() => {
+    if (typeof Worker === "undefined") {
+      return;
+    }
+    const client = createParserClient();
+    parser.current = client;
+    return () => client.dispose();
+  }, []);
+
+  const readFiles = useCallback(
+    (files: File[]) => {
+      const client = parser.current;
+      const entries = files.map((file) => newEntry(file, crypto.randomUUID(), crypto.randomUUID()));
+      dispatch({ type: "add", entries });
+      if (client === null) {
+        return;
+      }
+      void (async () => {
+        // One file at a time: the worker is single-threaded and the first preview shows sooner.
+        for (const entry of entries.filter((item) => item.phase.kind === "queued")) {
+          dispatch({ type: "reading", id: entry.id });
+          const started = performance.now();
+          const reply = await client.parse(entry.id, entry.file, { templates, insurers });
+          if (reply.ok) {
+            dispatch({ type: "parsed", id: entry.id, parsed: reply.value, ms: performance.now() - started });
+            setAnnouncement(`${entry.name}: ${t("steps.parsed")}`);
+          } else {
+            dispatch({ type: "unreadable", id: entry.id, code: reply.code });
+          }
+        }
+      })();
+    },
+    [templates, insurers, t],
+  );
+
+  // The library's waiting files: fetched through the authorised download route and read like dropped ones.
+  const loadedWaiting = useRef(false);
+  useEffect(() => {
+    if (loadedWaiting.current || waiting.length === 0 || parser.current === null) {
+      return;
+    }
+    loadedWaiting.current = true;
+    void Promise.all(
+      waiting.map(async ({ fileId, name }) => {
+        const response = await fetch(`/api/files/${fileId}?orgId=${encodeURIComponent(orgId)}`, { credentials: "same-origin" });
+        return response.ok ? new File([await response.blob()], name) : null;
+      }),
+    ).then((files) => readFiles(files.filter((file): file is File => file !== null)));
+  }, [waiting, orgId, readFiles]);
+
+  const remap = useCallback(async (id: string, chosen: ChosenMapping | null, encoding: Encoding | null) => {
+    const client = parser.current;
+    if (client === null) {
+      return;
+    }
+    dispatch({ type: "reading", id });
+    const reply = await client.remap(id, chosen, encoding);
+    if (reply.ok) {
+      dispatch({ type: "parsed", id, parsed: reply.value, ms: null });
+    } else {
+      dispatch({ type: "unreadable", id, code: reply.code });
+    }
+  }, []);
+
+  const upload = useCallback(
+    async (entry: FileEntry) => {
+      const client = parser.current;
+      const statement = entry.parsed?.statement;
+      if (client === null || entry.parsed === null || statement === undefined || statement.insurerId === null) {
+        return;
+      }
+      const result = await uploadStatement(
+        {
+          orgId,
+          insurerId: statement.insurerId,
+          month,
+          fileName: entry.name,
+          fileKind: statement.fileKind,
+          file: entry.file,
+          sizeBytes: entry.sizeBytes,
+          sha256: entry.parsed.fileSha256,
+          mappingTemplateId: statement.templateId,
+          encoding: statement.encoding,
+          rowCount: statement.rowCount,
+          chunkCount: statement.chunkCount,
+          amountTotalMinor: statement.amountTotalMinor,
+          skippedRowCount: statement.errorCount,
+          idempotencyKey: entry.idempotencyKey,
+        },
+        {
+          fetch: (input, init) => fetch(input, init),
+          chunk: async (index) => {
+            const reply = await client.chunk(entry.id, index);
+            return reply.ok ? reply.value : null;
+          },
+          isOnline: () => navigator.onLine,
+          waitForOnline,
+          sleep,
+          onEvent: (event) => dispatch({ type: "upload", id: entry.id, event }),
+        },
+      );
+      if (result.ok) {
+        dispatch({ type: "done", id: entry.id, rowCount: result.rowCount });
+        setAnnouncement(`${entry.name}: ${t("steps.uploaded")}`);
+      } else {
+        dispatch({ type: "failed", id: entry.id, failure: result.failure });
+      }
+    },
+    [orgId, month, t],
+  );
+
+  const importAll = useCallback(async () => {
+    setRunning(true);
+    for (const entry of state.files.filter(isImportable)) {
+      await upload(entry);
+    }
+    setRunning(false);
+  }, [state.files, upload]);
+
+  const totals = importTotals(state.files);
+  const focused = state.files.find((entry) => entry.id === state.focusedId) ?? null;
+  const mappingEntry = state.files.find((entry) => entry.id === mapping) ?? null;
+  const doneFiles = state.files.filter((entry) => entry.phase.kind === "done");
+  const busy = running || state.files.some(isBusy);
+
+  // ⌘↵ / Ctrl+↵ imports; `m` maps the focused file (04-screens §4 keyboard).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName));
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && totals.files > 0 && !busy) {
+        event.preventDefault();
+        void importAll();
+      } else if (!typing && event.key === "m" && focused?.parsed?.statement.status === "needs_mapping") {
+        setMapping(focused.id);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [totals.files, busy, importAll, focused]);
+
+  // ↑/↓ move between files (04-screens §4 keyboard).
+  const onListKey = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+      return;
+    }
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-file-button]")];
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const next = buttons[index + (event.key === "ArrowDown" ? 1 : -1)];
+    if (next !== undefined) {
+      event.preventDefault();
+      next.focus();
+      next.click();
+    }
+  };
+
+  const saveMapping = async (entry: FileEntry, insurerId: string, name: string, spec: MappingSpec): Promise<boolean> => {
+    const saved = await saveTemplate(orgId, { insurerId, name, spec });
+    if (!saved.ok) {
+      return false;
+    }
+    setTemplates((previous) => [...previous, { templateId: saved.value.templateId, insurerId, name, version: 1, spec }]);
+    await remap(entry.id, { templateId: saved.value.templateId, insurerId, spec }, null);
+    return true;
+  };
+
+  if (!supported) {
+    return <p className="max-w-prose text-md text-fg-muted">{t("unsupportedBrowser")}</p>;
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <h1 className="text-xl font-semibold">{t("title", { month: monthLabel })}</h1>
+        <div className="flex gap-2">
+          <Link href={libraryHref} className={buttonClasses("secondary")}>
+            {t("cancel")}
+          </Link>
+          <Button className={buttonClasses("primary")} isDisabled={totals.files === 0 || busy} onPress={() => void importAll()} aria-busy={running}>
+            {t("importCount", { count: totals.files })}
+          </Button>
+        </div>
+      </div>
+
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+
+      {doneFiles.length > 0 && !busy ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-success-line bg-success-subtle p-4 text-success-text md:flex-row md:items-center md:justify-between">
+          <p>{t("summary", { rows: t("rows", { count: doneFiles.reduce((total, entry) => total + (entry.phase.kind === "done" ? entry.phase.rowCount : 0), 0) }), files: doneFiles.length })}</p>
+          <Link href={libraryHref} className={buttonClasses("secondary", "sm")}>
+            {t("openLibrary")}
+          </Link>
+        </div>
+      ) : null}
+
+      {state.files.length === 0 ? (
+        <StatementDropZone onFiles={readFiles} compact={false} />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
+          <section aria-labelledby="files-title" className="flex flex-col gap-3 xl:col-span-2">
+            <h2 id="files-title" className="text-md font-semibold">
+              {t("files", { count: state.files.length })}
+            </h2>
+            <ul className="flex flex-col rounded-lg border border-line" onKeyDown={onListKey}>
+              {state.files.map((entry) => (
+                <FileRow
+                  key={entry.id}
+                  entry={entry}
+                  insurers={insurers}
+                  focused={entry.id === state.focusedId}
+                  onFocus={() => dispatch({ type: "focus", id: entry.id })}
+                  onRemove={() => {
+                    parser.current?.release(entry.id);
+                    dispatch({ type: "remove", id: entry.id });
+                  }}
+                  onChooseInsurer={(insurerId) => {
+                    const spec = entry.parsed?.statement.spec;
+                    if (spec !== null && spec !== undefined) {
+                      void remap(entry.id, { templateId: entry.parsed?.statement.templateId ?? null, insurerId, spec }, null);
+                    }
+                  }}
+                  onChangeEncoding={(encoding) => void remap(entry.id, currentMapping(entry), encoding)}
+                  onMap={() => setMapping(entry.id)}
+                  onRetry={() => {
+                    // A failed import is closed on the server; the retry is a new import with a new key.
+                    const idempotencyKey = crypto.randomUUID();
+                    dispatch({ type: "retry", id: entry.id, idempotencyKey });
+                    void upload({ ...entry, idempotencyKey });
+                  }}
+                />
+              ))}
+            </ul>
+            <p className="text-sm text-fg-muted tabular-nums">
+              {t("totals", { rows: t("rows", { count: totals.rows }), amount: formatMoneyMinor(totals.amountMinor, locale) })}
+            </p>
+            <StatementDropZone onFiles={readFiles} compact isDisabled={busy} />
+          </section>
+
+          <section aria-labelledby="preview-title" className="flex min-w-0 flex-col gap-3 xl:col-span-3">
+            {focused === null ? (
+              <p className="text-sm text-fg-muted">{t("previewEmpty")}</p>
+            ) : (
+              <>
+                <h2 id="preview-title" className="truncate text-md font-semibold">
+                  {t("previewTitle", { name: focused.name })}
+                </h2>
+                <FocusedFacts entry={focused} templates={templates} />
+                {focused.parsed?.statement.status === "ready" ? (
+                  <PreviewTable statement={focused.parsed.statement} />
+                ) : (
+                  <p className="text-sm text-fg-muted">{t("previewNeedsMapping")}</p>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
+      {mappingEntry?.parsed == null ? null : (
+        <MapperDialog
+          fileName={mappingEntry.name}
+          statement={mappingEntry.parsed.statement}
+          insurers={insurers}
+          isOpen
+          onOpenChange={(open) => !open && setMapping(null)}
+          preview={async (chosen) => {
+            const client = parser.current;
+            return client === null ? { ok: false, code: "internal" } : client.remap(mappingEntry.id, chosen, null);
+          }}
+          save={(insurerId, name, spec) => saveMapping(mappingEntry, insurerId, name, spec)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Sheet, header rows, template, parse time and counts of the focused file (04-screens §4 right pane). */
+function FocusedFacts({ entry, templates }: { entry: FileEntry; templates: TemplateCandidate[] }) {
+  const t = useTranslations("Import");
+  const locale = useLocale();
+  const statement = entry.parsed?.statement;
+  if (statement === undefined) {
+    return null;
+  }
+  const template = templates.find((item) => item.templateId === statement.templateId);
+  const header =
+    statement.header === null
+      ? "—"
+      : statement.header.rows === 1
+        ? t("headerOne", { row: statement.header.row })
+        : t("headerTwo", { first: statement.header.row, last: statement.header.row + 1 });
+  const steps = [
+    { label: t("steps.parsed"), done: true },
+    { label: t("steps.uploaded"), done: entry.phase.kind === "done" },
+    { label: `${t("steps.matching")} · ${t("stepMatchingLater")}`, done: false },
+  ];
+  return (
+    <div className="flex flex-col gap-2 text-sm text-fg-muted">
+      <p>
+        {t("previewFacts", {
+          sheet: statement.sheetNames.join(", "),
+          header,
+          source: template === undefined ? t("noTemplate") : t("templateSource", { name: template.name, version: template.version }),
+        })}
+        {entry.parseMs === null ? null : ` · ${t("parsedIn", { seconds: (entry.parseMs / 1000).toLocaleString(locale === "cs" ? "cs-CZ" : "en-GB", { maximumFractionDigits: 1, minimumFractionDigits: 1 }) })}`}
+      </p>
+      {statement.status === "ready" ? (
+        <>
+          <ol className="flex flex-wrap gap-x-4 gap-y-1">
+            {steps.map((step) => (
+              <li key={step.label} className={step.done ? "text-success-text" : ""}>
+                {step.done ? "✓ " : ""}
+                {step.label}
+              </li>
+            ))}
+          </ol>
+          <p className="tabular-nums">
+            {t("counts", { rows: t("rows", { count: statement.rowCount }), skipped: statement.errorCount, amount: formatMoneyMinor(statement.amountTotalMinor, locale) })}
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}
