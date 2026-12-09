@@ -53,6 +53,16 @@ apply because the browser goes through Better Auth's router.
 
 Bad: two styling paths for text fields (native on auth pages, React Aria in
 the app) that must stay visually identical — both use the same class
-builders. The headroom on sign-in is small (1.2 KiB); the next lever is
-dropping next-intl's client runtime from these pages (12.5 KiB) by passing
-translated strings as props.
+builders. The headroom on sign-in was small (1.2 KiB), so the lever below
+was applied.
+
+## Update: copy as props
+
+next-intl's client runtime is gone from the entry pages. Server pages render
+each client component's copy into a typed `copy` prop
+(`src/features/*/server/copy.ts`, built with `createTranslator`); runtime
+values stay as `{name}` placeholders filled by `fill()`, and plural copy is
+rendered once per possible count (`src/shared/i18n/copy.ts`). Neither the
+root nor the `(auth)` layout renders `NextIntlClientProvider`; the root error
+page takes its copy from `ERROR_COPY` and the locale from a small context
+(`src/i18n/locale-context.tsx`). The app area keeps its own provider.

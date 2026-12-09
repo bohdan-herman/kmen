@@ -1,9 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SignInForm } from "@/features/account/components/sign-in-form";
+import { signInCopy } from "@/features/account/server/copy";
 import cs from "@/i18n/messages/cs.json";
 
 const assign = vi.fn();
@@ -19,11 +19,7 @@ afterEach(() => {
 });
 
 function renderForm() {
-  render(
-    <NextIntlClientProvider locale="cs" messages={cs}>
-      <SignInForm next="/app/abc" />
-    </NextIntlClientProvider>,
-  );
+  render(<SignInForm next="/app/abc" copy={signInCopy({ locale: "cs", messages: cs })} />);
 }
 
 function answer(status: number, body: unknown = {}, headers: Record<string, string> = {}) {

@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { SignInForm } from "@/features/account/components/sign-in-form";
+import { signInCopy } from "@/features/account/server/copy";
+import { requestIntl } from "@/i18n/intl";
 import { getRequestContext } from "@/server/auth/context";
 import { safeNextPath } from "@/shared/auth/next-path";
 import { buttonClasses } from "@/shared/ui/styles";
@@ -17,7 +19,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   if ((await getRequestContext()) !== null) {
     redirect(target);
   }
-  const t = await getTranslations("Auth");
+  const [t, intl] = await Promise.all([getTranslations("Auth"), requestIntl()]);
   const signUpHref = target === "/app" ? "/sign-up" : `/sign-up?next=${encodeURIComponent(target)}`;
   return (
     <>
@@ -26,7 +28,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
         <h2 id="sign-in-title" className="text-lg font-semibold">
           {t("signInTitle")}
         </h2>
-        <SignInForm next={target} />
+        <SignInForm next={target} copy={signInCopy(intl)} />
       </section>
       <p className="text-base text-fg-muted">
         {t("noAccount")}{" "}

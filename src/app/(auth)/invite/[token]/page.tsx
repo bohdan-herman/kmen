@@ -1,14 +1,16 @@
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import { SignInForm } from "@/features/account/components/sign-in-form";
 import { switchAccountAction } from "@/features/account/server/actions";
+import { signInCopy } from "@/features/account/server/copy";
 import { AcceptInvitation } from "@/features/orgs/components/accept-invitation";
 import { acceptInvitationAction } from "@/features/orgs/server/actions";
+import { acceptInvitationCopy } from "@/features/orgs/server/copy";
 import { previewInvitation } from "@/features/orgs/server/invitations";
 import { getRequestContext } from "@/server/auth/context";
+import { requestIntl } from "@/i18n/intl";
 import { getDb } from "@/server/db/client";
-import { resolveLocale } from "@/i18n/locale";
 import { formatDate } from "@/shared/format";
 import { buttonClasses } from "@/shared/ui/styles";
 
@@ -27,19 +29,19 @@ function nameTag(text: string) {
 /** Invitation accept (04-screens §1): who invites you, where, as what — then sign in or sign up and accept. */
 export default async function InvitePage({ params }: PageProps<"/invite/[token]">) {
   const { token } = await params;
-  const [preview, user, t, ta, locale] = await Promise.all([
+  const [preview, user, t, ta, intl] = await Promise.all([
     previewInvitation(getDb(), token),
     getRequestContext(),
     getTranslations("Invite"),
     getTranslations("Auth"),
-    getLocale(),
+    requestIntl(),
   ]);
   const here = `/invite/${token}`;
 
   if (preview.status !== "valid") {
     const message =
       preview.status === "expired"
-        ? t("expired", { date: formatDate(preview.expiresAt, resolveLocale(locale)) })
+        ? t("expired", { date: formatDate(preview.expiresAt, intl.locale) })
         : preview.status === "used"
           ? t("used")
           : t("invalid");
@@ -74,7 +76,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
           <h2 id="invite-sign-in" className="text-md text-fg-muted">
             {t("signInFirst")}
           </h2>
-          <SignInForm next={here} />
+          <SignInForm next={here} copy={signInCopy(intl)} />
           <p className="text-base text-fg-muted">
             {ta("noAccount")}{" "}
             <a href={`/sign-up?next=${encodeURIComponent(here)}`} className={buttonClasses("link")}>
@@ -92,7 +94,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
               {t("switchAccount")}
             </button>
           </form>
-          <AcceptInvitation token={token} accept={acceptInvitationAction} />
+          <AcceptInvitation copy={acceptInvitationCopy(intl)} token={token} accept={acceptInvitationAction} />
         </section>
       )}
     </>

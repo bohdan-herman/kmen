@@ -1,11 +1,11 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useCallback, useRef, useState } from "react";
 
 import type { Result } from "@/server/errors";
 import { toAsciiEmail } from "@/shared/auth/email";
 import { isBreachedPassword, missingPasswordCharacters, PASSWORD_MAX_LENGTH } from "@/shared/auth/password-policy";
+import { counted, type CountedCopy, fill } from "@/shared/i18n/copy";
 import { buttonClasses } from "@/shared/ui/styles";
 import { useHydrated } from "@/shared/ui/use-hydrated";
 import { useOnline } from "@/shared/ui/use-online";
@@ -17,7 +17,41 @@ import { useCountdown } from "./use-countdown";
 
 type Problem = "duplicate" | "turnstile" | "unavailable" | "email";
 
+/** Field keys double as the inputs' ids and as their labels in the copy. */
+type FieldKey = "name" | "orgName" | "email" | "password";
+
+/** Rendered on the server (src/features/account/server/copy.ts); `{…}` placeholders are filled here. */
+export interface SignUpCopy extends Record<FieldKey, string> {
+  orgNameDescription: string;
+  showPassword: string;
+  hidePassword: string;
+  signUp: string;
+  signingUp: string;
+  verifying: string;
+  nameInvalid: string;
+  orgNameInvalid: string;
+  emailInvalid: string;
+  required: string;
+  passwordLength: string;
+  passwordBreached: string;
+  /** `{count}` */
+  passwordTooShort: string;
+  /** Per count of missing characters. */
+  passwordCounter: CountedCopy;
+  /** Per count of invalid fields. */
+  errorSummary: CountedCopy;
+  /** `{seconds}` */
+  rateLimited: string;
+  duplicateEmail: string;
+  turnstileFailed: string;
+  unavailable: string;
+  offlineReason: string;
+}
+
 interface SignUpFormProps {
+  copy: SignUpCopy;
+  /** Language of the Turnstile widget. */
+  locale: string;
   siteKey: string;
   /** After sign-up: an invitation to accept, or the new organisation. */
   next: string | null;
@@ -26,8 +60,6 @@ interface SignUpFormProps {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
-/** Field keys double as the inputs' ids and as their label keys in the Auth messages. */
-type FieldKey = "name" | "orgName" | "email" | "password";
 /** How long a submit waits for Turnstile before saying the check failed. */
 const TOKEN_WAIT_MS = 15_000;
 
@@ -35,10 +67,7 @@ const TOKEN_WAIT_MS = 15_000;
  * Sign-up (US-01): account, then the caller's organisation. With an
  * invitation in `next` no organisation is created — the user joins one.
  */
-export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProps) {
-  const t = useTranslations("Auth");
-  const tc = useTranslations("Common");
-  const locale = useLocale();
+export function SignUpForm({ copy, locale, siteKey, next, createOrganization }: SignUpFormProps) {
   const online = useOnline();
   const hydrated = useHydrated();
   const countdown = useCountdown();
@@ -86,29 +115,29 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
 
   const show = (field: string) => submitted || touched[field] === true;
   const errors = {
-    name: show("name") && values.name.trim() === "" ? t("nameInvalid") : undefined,
-    orgName: !joining && show("orgName") && (values.orgName.trim().length < 2 || values.orgName.trim().length > 120) ? t("orgNameInvalid") : undefined,
+    name: show("name") && values.name.trim() === "" ? copy.nameInvalid : undefined,
+    orgName: !joining && show("orgName") && (values.orgName.trim().length < 2 || values.orgName.trim().length > 120) ? copy.orgNameInvalid : undefined,
     email:
       problem === "email"
-        ? t("emailInvalid")
+        ? copy.emailInvalid
         : show("email") && !EMAIL.test(values.email.trim())
           ? values.email === ""
-            ? t("required")
-            : t("emailInvalid")
+            ? copy.required
+            : copy.emailInvalid
           : undefined,
     password: breached
-      ? t("passwordBreached")
+      ? copy.passwordBreached
       : show("password") && missingPasswordCharacters(values.password) > 0
-        ? t("passwordTooShort", { count: missingPasswordCharacters(values.password) })
+        ? fill(copy.passwordTooShort, { count: missingPasswordCharacters(values.password) })
         : undefined,
   };
   const passwordDescription =
     errors.password !== undefined
       ? undefined
       : values.password === ""
-        ? t("passwordLength")
+        ? copy.passwordLength
         : missingPasswordCharacters(values.password) > 0
-          ? t("passwordCounter", { count: missingPasswordCharacters(values.password) })
+          ? counted(copy.passwordCounter, missingPasswordCharacters(values.password))
           : undefined;
   const blocked = !online || countdown.seconds > 0;
 
@@ -209,25 +238,25 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
     <form method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
       {summary.length > 0 ? (
         <div role="alert" className="flex flex-col gap-1 rounded-md bg-danger-subtle px-3 py-2 text-sm text-fg">
-          <p>{t("errorSummary", { count: summary.length })}</p>
+          <p>{counted(copy.errorSummary, summary.length)}</p>
           <ul className="flex list-inside list-disc flex-col">
             {summary.map((id) => (
               <li key={id}>
                 <a href={`#${id}`} className={buttonClasses("link")}>
-                  {t(id)}
+                  {copy[id]}
                 </a>
               </li>
             ))}
           </ul>
         </div>
       ) : null}
-      {countdown.seconds > 0 ? <FormMessage>{t("rateLimited", { seconds: countdown.seconds })}</FormMessage> : null}
-      {problem === "duplicate" ? <FormMessage>{t("duplicateEmail")}</FormMessage> : null}
-      {problem === "turnstile" ? <FormMessage>{t("turnstileFailed")}</FormMessage> : null}
-      {problem === "unavailable" ? <FormMessage>{t("unavailable")}</FormMessage> : null}
+      {countdown.seconds > 0 ? <FormMessage>{fill(copy.rateLimited, { seconds: countdown.seconds })}</FormMessage> : null}
+      {problem === "duplicate" ? <FormMessage>{copy.duplicateEmail}</FormMessage> : null}
+      {problem === "turnstile" ? <FormMessage>{copy.turnstileFailed}</FormMessage> : null}
+      {problem === "unavailable" ? <FormMessage>{copy.unavailable}</FormMessage> : null}
       <TextField
         id="name"
-        label={t("name")}
+        label={copy.name}
         name="name"
         autoComplete="name"
         autoFocus
@@ -239,11 +268,11 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
       {joining ? null : (
         <TextField
           id="orgName"
-          label={t("orgName")}
+          label={copy.orgName}
           name="organization"
           autoComplete="organization"
           maxLength={120}
-          description={t("orgNameDescription")}
+          description={copy.orgNameDescription}
           onChange={(event) => update("orgName", event.target.value)}
           onBlur={() => setTouched((state) => ({ ...state, orgName: values.orgName !== "" }))}
           error={errors.orgName}
@@ -251,7 +280,7 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
       )}
       <TextField
         id="email"
-        label={t("email")}
+        label={copy.email}
         type="email"
         name="email"
         autoComplete="email"
@@ -263,7 +292,7 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
       />
       <PasswordField
         id="password"
-        label={t("password")}
+        label={copy.password}
         name="new-password"
         autoComplete="new-password"
         maxLength={PASSWORD_MAX_LENGTH}
@@ -274,8 +303,8 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
           setBreached(isBreachedPassword(values.password));
         }}
         error={errors.password}
-        showLabel={t("showPassword")}
-        hideLabel={t("hidePassword")}
+        showLabel={copy.showPassword}
+        hideLabel={copy.hidePassword}
       />
       <Turnstile siteKey={siteKey} language={locale} onToken={onToken} onError={onTurnstileError} resetKey={resetKey} />
       <button
@@ -285,15 +314,15 @@ export function SignUpForm({ siteKey, next, createOrganization }: SignUpFormProp
         disabled={blocked || !hydrated}
         aria-describedby={online ? undefined : "offline-reason"}
       >
-        {t("signUp")}
+        {copy.signUp}
       </button>
       {online ? null : (
         <p id="offline-reason" className="text-sm text-fg-muted">
-          {tc("offlineReason")}
+          {copy.offlineReason}
         </p>
       )}
       <p role="status" className={verifying ? "text-sm text-fg-muted" : "sr-only"}>
-        {verifying ? t("verifying") : pending ? t("signingUp") : ""}
+        {verifying ? copy.verifying : pending ? copy.signingUp : ""}
       </p>
     </form>
   );

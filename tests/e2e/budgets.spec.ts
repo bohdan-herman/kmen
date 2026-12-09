@@ -14,6 +14,7 @@ import { expect, test } from "./fixtures";
 const CEILINGS_KIB: Record<string, number> = {
   "/": 160,
   "/sign-in": 160,
+  "/sign-up": 160,
 };
 
 for (const [route, ceiling] of Object.entries(CEILINGS_KIB)) {

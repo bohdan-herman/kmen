@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SignUpForm } from "@/features/account/components/sign-up-form";
+import { signUpCopy } from "@/features/account/server/copy";
 import cs from "@/i18n/messages/cs.json";
 
 // Turnstile itself is Cloudflare's script; here it answers with the test token at once.
@@ -28,9 +28,13 @@ afterEach(() => {
 function renderForm(next: string | null = null) {
   const createOrganization = vi.fn().mockResolvedValue({ ok: true, value: { orgId: "org-1" } });
   render(
-    <NextIntlClientProvider locale="cs" messages={cs}>
-      <SignUpForm siteKey="1x00000000000000000000BB" next={next} createOrganization={createOrganization} />
-    </NextIntlClientProvider>,
+    <SignUpForm
+      copy={signUpCopy({ locale: "cs", messages: cs })}
+      locale="cs"
+      siteKey="1x00000000000000000000BB"
+      next={next}
+      createOrganization={createOrganization}
+    />,
   );
   return createOrganization;
 }

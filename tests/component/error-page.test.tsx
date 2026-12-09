@@ -1,18 +1,18 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 
 import ErrorPage from "@/app/error";
 import cs from "@/i18n/messages/cs.json";
 import en from "@/i18n/messages/en.json";
+import { LocaleProvider } from "@/i18n/locale-context";
 
 function renderError(error: unknown, locale: "cs" | "en" = "cs") {
   const retry = vi.fn();
   render(
-    <NextIntlClientProvider locale={locale} messages={locale === "cs" ? cs : en}>
+    <LocaleProvider locale={locale}>
       <ErrorPage error={error} retry={retry} />
-    </NextIntlClientProvider>,
+    </LocaleProvider>,
   );
   return retry;
 }

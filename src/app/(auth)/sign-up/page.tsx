@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { SignUpForm } from "@/features/account/components/sign-up-form";
+import { signUpCopy } from "@/features/account/server/copy";
 import { createFirstOrganizationAction } from "@/features/orgs/server/actions";
 import { getRequestContext } from "@/server/auth/context";
+import { requestIntl } from "@/i18n/intl";
 import { getServerEnv } from "@/server/env";
 import { safeNextPath } from "@/shared/auth/next-path";
 import { buttonClasses } from "@/shared/ui/styles";
@@ -19,7 +21,7 @@ export default async function SignUpPage({ searchParams }: PageProps<"/sign-up">
   if ((await getRequestContext()) !== null) {
     redirect(target ?? "/app");
   }
-  const t = await getTranslations("Auth");
+  const [t, intl] = await Promise.all([getTranslations("Auth"), requestIntl()]);
   return (
     <>
       <h1 className="text-3xl font-semibold">{t("headline")}</h1>
@@ -27,7 +29,13 @@ export default async function SignUpPage({ searchParams }: PageProps<"/sign-up">
         <h2 id="sign-up-title" className="text-lg font-semibold">
           {t("signUpTitle")}
         </h2>
-        <SignUpForm siteKey={getServerEnv().TURNSTILE_SITE_KEY} next={target} createOrganization={createFirstOrganizationAction} />
+        <SignUpForm
+          copy={signUpCopy(intl)}
+          locale={intl.locale}
+          siteKey={getServerEnv().TURNSTILE_SITE_KEY}
+          next={target}
+          createOrganization={createFirstOrganizationAction}
+        />
       </section>
       <p className="text-base text-fg-muted">
         {t("haveAccount")}{" "}

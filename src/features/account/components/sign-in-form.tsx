@@ -1,9 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import { type FormEvent, useRef, useState } from "react";
 
 import { toAsciiEmail } from "@/shared/auth/email";
+import { fill } from "@/shared/i18n/copy";
 import { buttonClasses } from "@/shared/ui/styles";
 import { useHydrated } from "@/shared/ui/use-hydrated";
 import { useOnline } from "@/shared/ui/use-online";
@@ -14,6 +14,25 @@ import { useCountdown } from "./use-countdown";
 
 type Problem = { kind: "wrong" } | { kind: "email" } | { kind: "unavailable"; status: number | null };
 
+/** Rendered on the server (src/features/account/server/copy.ts); `{…}` placeholders are filled here. */
+export interface SignInCopy {
+  email: string;
+  password: string;
+  showPassword: string;
+  hidePassword: string;
+  signIn: string;
+  signingIn: string;
+  emailInvalid: string;
+  required: string;
+  wrongCredentials: string;
+  /** `{seconds}` */
+  rateLimited: string;
+  unavailable: string;
+  /** `{code}` */
+  statusCode: string;
+  offlineReason: string;
+}
+
 function emailError(value: string, invalid: string, required: string): string | undefined {
   if (value.trim() === "") {
     return required;
@@ -22,9 +41,7 @@ function emailError(value: string, invalid: string, required: string): string | 
 }
 
 /** Sign-in (04-screens §1) with every state: validation, pending, wrong credentials, rate limit, offline, outage. */
-export function SignInForm({ next }: { next: string }) {
-  const t = useTranslations("Auth");
-  const tc = useTranslations("Common");
+export function SignInForm({ next, copy }: { next: string; copy: SignInCopy }) {
   const online = useOnline();
   const hydrated = useHydrated();
   const countdown = useCountdown();
@@ -37,8 +54,8 @@ export function SignInForm({ next }: { next: string }) {
   const [problem, setProblem] = useState<Problem | null>(null);
 
   const emailMessage =
-    problem?.kind === "email" ? t("emailInvalid") : emailTouched || submitted ? emailError(email, t("emailInvalid"), t("required")) : undefined;
-  const passwordMessage = submitted && password === "" ? t("required") : undefined;
+    problem?.kind === "email" ? copy.emailInvalid : emailTouched || submitted ? emailError(email, copy.emailInvalid, copy.required) : undefined;
+  const passwordMessage = submitted && password === "" ? copy.required : undefined;
   const blocked = !online || countdown.seconds > 0;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -81,14 +98,14 @@ export function SignInForm({ next }: { next: string }) {
 
   return (
     <form method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4" aria-describedby="sign-in-status">
-      {countdown.seconds > 0 ? <FormMessage>{t("rateLimited", { seconds: countdown.seconds })}</FormMessage> : null}
-      {problem?.kind === "wrong" ? <FormMessage>{t("wrongCredentials")}</FormMessage> : null}
+      {countdown.seconds > 0 ? <FormMessage>{fill(copy.rateLimited, { seconds: countdown.seconds })}</FormMessage> : null}
+      {problem?.kind === "wrong" ? <FormMessage>{copy.wrongCredentials}</FormMessage> : null}
       {problem?.kind === "unavailable" ? (
-        <FormMessage detail={problem.status === null ? undefined : tc("statusCode", { code: problem.status })}>{t("unavailable")}</FormMessage>
+        <FormMessage detail={problem.status === null ? undefined : fill(copy.statusCode, { code: problem.status })}>{copy.unavailable}</FormMessage>
       ) : null}
       <TextField
         id="email"
-        label={t("email")}
+        label={copy.email}
         type="email"
         name="email"
         autoComplete="username"
@@ -108,14 +125,14 @@ export function SignInForm({ next }: { next: string }) {
       <PasswordField
         ref={passwordRef}
         id="password"
-        label={t("password")}
+        label={copy.password}
         name="password"
         autoComplete="current-password"
         required
         onChange={(event) => setPassword(event.target.value)}
         error={passwordMessage}
-        showLabel={t("showPassword")}
-        hideLabel={t("hidePassword")}
+        showLabel={copy.showPassword}
+        hideLabel={copy.hidePassword}
       />
       <button
         type="submit"
@@ -124,15 +141,15 @@ export function SignInForm({ next }: { next: string }) {
         disabled={blocked || !hydrated}
         aria-describedby={online ? undefined : "offline-reason"}
       >
-        {t("signIn")}
+        {copy.signIn}
       </button>
       {online ? null : (
         <p id="offline-reason" className="text-sm text-fg-muted">
-          {tc("offlineReason")}
+          {copy.offlineReason}
         </p>
       )}
       <p id="sign-in-status" role="status" className="sr-only">
-        {pending ? t("signingIn") : ""}
+        {pending ? copy.signingIn : ""}
       </p>
     </form>
   );

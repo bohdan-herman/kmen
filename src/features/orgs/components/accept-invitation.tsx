@@ -1,6 +1,5 @@
 "use client";
 
-import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 
 import type { Result } from "@/server/errors";
@@ -8,15 +7,22 @@ import { buttonClasses } from "@/shared/ui/styles";
 import { useHydrated } from "@/shared/ui/use-hydrated";
 import { useOnline } from "@/shared/ui/use-online";
 
+/** Rendered on the server (src/features/orgs/server/copy.ts). */
+export interface AcceptInvitationCopy {
+  accept: string;
+  accepting: string;
+  used: string;
+  offlineReason: string;
+}
+
 interface AcceptInvitationProps {
+  copy: AcceptInvitationCopy;
   token: string;
   /** Server action; redirects into the organisation on success. */
   accept: (token: string) => Promise<Result<null>>;
 }
 
-export function AcceptInvitation({ token, accept }: AcceptInvitationProps) {
-  const t = useTranslations("Invite");
-  const tc = useTranslations("Common");
+export function AcceptInvitation({ copy, token, accept }: AcceptInvitationProps) {
   const online = useOnline();
   const hydrated = useHydrated();
   const [pending, startTransition] = useTransition();
@@ -39,15 +45,15 @@ export function AcceptInvitation({ token, accept }: AcceptInvitationProps) {
           });
         }}
       >
-        {t("accept")}
+        {copy.accept}
       </button>
-      {online ? null : <p className="text-sm text-fg-muted">{tc("offlineReason")}</p>}
+      {online ? null : <p className="text-sm text-fg-muted">{copy.offlineReason}</p>}
       <p role="status" className="sr-only">
-        {pending ? t("accepting") : ""}
+        {pending ? copy.accepting : ""}
       </p>
       {failed ? (
         <p role="alert" className="text-sm text-danger-text">
-          {t("used")}
+          {copy.used}
         </p>
       ) : null}
     </div>
