@@ -910,5 +910,83 @@
       "invalid": "Zkontrolujte tuto hodnotu."
     },
     "managersOnly": "Pojišťovny spravují manažeři a vlastník."
+  },
+  "Deadlines": {
+    "title": "Termíny",
+    "scope": "Zobrazit",
+    "scopes": {
+      "all": "Vše",
+      "mine": "Moje"
+    },
+    "kind": "Druh",
+    "anyKind": "Všechny druhy",
+    "advisor": "Poradce",
+    "anyAdvisor": "Všichni poradci",
+    "kinds": {
+      "renewal_notice": "Výpovědi",
+      "statement_overdue": "Výpisy",
+      "clawback_expected": "Storna",
+      "payout_due": "Výplaty"
+    },
+    "sections": {
+      "overdue": "Po termínu",
+      "thisWeek": "Tento týden · {from} – {to}",
+      "nextWeek": "Příští týden",
+      "later": "Později",
+      "snoozed": "Odložené",
+      "done": "Hotové tento měsíc"
+    },
+    "relative": {
+      "today": "dnes",
+      "tomorrow": "zítra",
+      "inDays": "za {count, plural, one {# den} few {# dny} other {# dní}}",
+      "overdue": "po termínu {count, plural, one {# den} few {# dny} other {# dní}}"
+    },
+    "sentences": {
+      "renewal": "Odeslat výpověď: {client}",
+      "statementDue": "Výpis {insurer} za {month} má přijít do {date}",
+      "statementLate": "Výpis {insurer} za {month} měl přijít do {date}",
+      "clawback": "Čekáme storno: {client}",
+      "payout": "Výplata poradcům za {month}"
+    },
+    "mustArrive": "výpověď musí dorazit do {date}",
+    "clawbackHint": "smlouva skončila, storno ve výpisu zatím není",
+    "assignedTo": "přiřazeno: {name}",
+    "snoozedUntil": "odloženo do {date}",
+    "done": "Hotovo",
+    "reopen": "Vrátit mezi otevřené",
+    "snooze": "Odložit",
+    "snoozeTomorrow": "Zítra",
+    "snoozeWeek": "Za týden",
+    "snoozeCustom": "Vlastní datum…",
+    "snoozeUntil": "Odložit do",
+    "more": "Další akce: {what}",
+    "moreLabel": "Další akce",
+    "assign": "Přiřadit…",
+    "assignee": "Kdo to vyřídí",
+    "nobody": "Nikdo",
+    "note": "Poznámka…",
+    "openPolicy": "Otevřít smlouvu",
+    "save": "Uložit",
+    "dialogs": {
+      "snooze": "Odložit termín",
+      "assign": "Přiřadit termín",
+      "note": "Poznámka k termínu"
+    },
+    "doneToast": "Označeno jako hotové.",
+    "reopened": "Termín je znovu otevřený.",
+    "snoozedToast": "Odloženo do {date}.",
+    "assignedToast": "Přiřazení uloženo.",
+    "noteSaved": "Poznámka uložena.",
+    "undo": "Zpět",
+    "conflict": "Termín mezitím změnil někdo jiný. Načetl jsem aktuální stav.",
+    "failed": "Změnu se nepodařilo uložit. Zkuste to znovu.",
+    "offline": "Jste offline: termíny jen čtete, Hotovo a Odložit počkají na připojení.",
+    "empty": "Termíny se počítají ze smluv v kmeni a z dnů, kdy pojišťovny posílají výpisy. Zatím tu nic není.",
+    "addPolicy": "Přidat smlouvu",
+    "noResults": "Žádný termín neodpovídá filtrům.",
+    "nothingThisWeek": "Tento týden nic.",
+    "nothingThisWeekNearest": "Tento týden nic. Nejbližší: {date} — {what}.",
+    "loadFailed": "Termíny se nepodařilo načíst."
   }
 }

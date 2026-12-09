@@ -910,5 +910,83 @@
       "invalid": "Check this value."
     },
     "managersOnly": "Insurers are managed by managers and the owner."
+  },
+  "Deadlines": {
+    "title": "Deadlines",
+    "scope": "Show",
+    "scopes": {
+      "all": "All",
+      "mine": "Mine"
+    },
+    "kind": "Kind",
+    "anyKind": "All kinds",
+    "advisor": "Advisor",
+    "anyAdvisor": "All advisors",
+    "kinds": {
+      "renewal_notice": "Notices",
+      "statement_overdue": "Statements",
+      "clawback_expected": "Clawbacks",
+      "payout_due": "Payouts"
+    },
+    "sections": {
+      "overdue": "Overdue",
+      "thisWeek": "This week · {from} – {to}",
+      "nextWeek": "Next week",
+      "later": "Later",
+      "snoozed": "Snoozed",
+      "done": "Done this month"
+    },
+    "relative": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "inDays": "in {count, plural, one {# day} other {# days}}",
+      "overdue": "overdue by {count, plural, one {# day} other {# days}}"
+    },
+    "sentences": {
+      "renewal": "Send notice: {client}",
+      "statementDue": "{insurer} statement for {month} is due by {date}",
+      "statementLate": "{insurer} statement for {month} was due by {date}",
+      "clawback": "Clawback expected: {client}",
+      "payout": "Advisor payout for {month}"
+    },
+    "mustArrive": "notice must arrive by {date}",
+    "clawbackHint": "the policy ended; no clawback in a statement yet",
+    "assignedTo": "assigned: {name}",
+    "snoozedUntil": "snoozed until {date}",
+    "done": "Done",
+    "reopen": "Reopen",
+    "snooze": "Snooze",
+    "snoozeTomorrow": "Tomorrow",
+    "snoozeWeek": "In a week",
+    "snoozeCustom": "Pick a date…",
+    "snoozeUntil": "Snooze until",
+    "more": "More actions: {what}",
+    "moreLabel": "More actions",
+    "assign": "Assign…",
+    "assignee": "Who handles it",
+    "nobody": "Nobody",
+    "note": "Note…",
+    "openPolicy": "Open policy",
+    "save": "Save",
+    "dialogs": {
+      "snooze": "Snooze deadline",
+      "assign": "Assign deadline",
+      "note": "Note on the deadline"
+    },
+    "doneToast": "Marked as done.",
+    "reopened": "The deadline is open again.",
+    "snoozedToast": "Snoozed until {date}.",
+    "assignedToast": "Assignment saved.",
+    "noteSaved": "Note saved.",
+    "undo": "Undo",
+    "conflict": "Someone else changed this deadline meanwhile. The current state is loaded.",
+    "failed": "The change could not be saved. Try again.",
+    "offline": "You are offline: deadlines are read-only; Done and Snooze wait for the connection.",
+    "empty": "Deadlines come from the policies in the book and the days insurers send statements. Nothing here yet.",
+    "addPolicy": "Add a policy",
+    "noResults": "No deadline matches the filters.",
+    "nothingThisWeek": "Nothing this week.",
+    "nothingThisWeekNearest": "Nothing this week. Next: {date} — {what}.",
+    "loadFailed": "Deadlines could not be loaded."
   }
 }

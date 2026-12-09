@@ -1,4 +1,4 @@
-import { BookOpen, FileSpreadsheet, House, Info, Settings2, Users } from "lucide-react";
+import { BookOpen, CalendarClock, FileSpreadsheet, House, Info, Settings2, Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
@@ -39,6 +39,7 @@ export async function AppShell({ member, shell, signOut, setLocale, children }: 
     { href: base, label: t("overview"), icon: House, exact: true },
     { href: `${base}/book`, label: t("book"), icon: BookOpen, exact: false },
     { href: `${base}/clients`, label: t("clients"), icon: Users, exact: false },
+    { href: `${base}/deadlines`, label: t("deadlines"), icon: CalendarClock, exact: false },
     ...(member.role === "advisor" ? [] : [{ href: `${base}/statements`, label: t("statements"), icon: FileSpreadsheet, exact: false }]),
     { href: `${base}/settings`, label: t("settings"), icon: Settings2, exact: false },
   ];
