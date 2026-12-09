@@ -69,3 +69,20 @@ export function canonicalKey(value: string): string {
 export function policyKey(raw: string, rules: readonly NormalizationRule[]): string {
   return canonicalKey(rules.reduce(applyRule, raw.trim()));
 }
+
+/**
+ * The rules that actually changed `raw`, in order — for explanations such as
+ * "matched after rule *strip prefix LP-*" (US-20).
+ */
+export function rulesThatApply(raw: string, rules: readonly NormalizationRule[]): NormalizationRule[] {
+  const applied: NormalizationRule[] = [];
+  let value = raw.trim();
+  for (const rule of rules) {
+    const next = applyRule(value, rule);
+    if (next !== value) {
+      applied.push(rule);
+    }
+    value = next;
+  }
+  return applied;
+}
