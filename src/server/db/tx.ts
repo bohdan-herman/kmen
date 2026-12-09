@@ -24,6 +24,18 @@ export type UserContext = z.infer<typeof userContextSchema>;
 const TX_OPTIONS = { maxWait: 2_000, timeout: 5_000 } as const;
 
 /**
+ * Longer limits for background jobs only (ADR 0009, ADR 0011): matching one
+ * statement file runs as one transaction with `statement_timeout` ≤ 50 s,
+ * below Hyperdrive's 60 s query cap. Requests always use the defaults.
+ */
+export interface TxLimits {
+  timeoutMs: number;
+  statementTimeoutMs: number;
+}
+
+export const JOB_TX_LIMITS: TxLimits = { timeoutMs: 55_000, statementTimeoutMs: 50_000 };
+
+/**
  * Leaves the login role for the duration of the transaction. `SET LOCAL`
  * reverts at COMMIT or ROLLBACK, so a pooled connection never keeps it.
  */
@@ -38,14 +50,20 @@ export async function enterUserRole(tx: Tx): Promise<void> {
  * The settings are transaction-local (`set_config(…, true)`), so they cannot
  * leak to the next user of the same connection.
  */
-export async function withUserTx<T>(db: Db, ctx: UserContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export async function withUserTx<T>(db: Db, ctx: UserContext, fn: (tx: Tx) => Promise<T>, limits?: TxLimits): Promise<T> {
   const { userId, orgId, requestId } = userContextSchema.parse(ctx);
-  return db.$transaction(async (tx) => {
-    await enterUserRole(tx);
-    await tx.$executeRaw`
-      SELECT set_config('app.user_id', ${userId}, true),
-             set_config('app.org_id', ${orgId ?? ""}, true),
-             set_config('app.request_id', ${requestId}, true)`;
-    return fn(tx);
-  }, TX_OPTIONS);
+  return db.$transaction(
+    async (tx) => {
+      await enterUserRole(tx);
+      await tx.$executeRaw`
+        SELECT set_config('app.user_id', ${userId}, true),
+               set_config('app.org_id', ${orgId ?? ""}, true),
+               set_config('app.request_id', ${requestId}, true)`;
+      if (limits !== undefined) {
+        await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(limits.statementTimeoutMs)}, true)`;
+      }
+      return fn(tx);
+    },
+    limits === undefined ? TX_OPTIONS : { maxWait: TX_OPTIONS.maxWait, timeout: limits.timeoutMs },
+  );
 }

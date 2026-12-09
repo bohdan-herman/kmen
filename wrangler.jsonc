@@ -12,6 +12,11 @@
   // Custom entry: re-exports OpenNext's fetch handler and adds queue() and
   // scheduled() (https://opennext.js.org/cloudflare/howtos/custom-worker).
   "main": "worker.ts",
+  // The queue and cron handlers import the data layer, which starts with
+  // `import "server-only"` (throws outside Next's react-server condition).
+  // Wrangler bundles worker.ts itself, so it gets an empty stand-in; Next.js
+  // builds keep the real guard (src/server/server-only-shim.ts).
+  "alias": { "server-only": "./src/server/server-only-shim.ts" },
   // Pinned at scaffold time (M0); bump deliberately. OpenNext needs ≥ 2024-09-23.
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -56,7 +61,9 @@
         "max_retries": 5,
         "retry_delay": 30,
         "dead_letter_queue": "kmen-jobs-dlq"
-      }
+      },
+      // Dead letters: the same Worker marks their jobs dead and acknowledges them.
+      { "queue": "kmen-jobs-dlq", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3 }
     ]
   },
 
@@ -115,7 +122,8 @@
             "max_retries": 5,
             "retry_delay": 30,
             "dead_letter_queue": "kmen-jobs-preview-dlq"
-          }
+          },
+          { "queue": "kmen-jobs-preview-dlq", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3 }
         ]
       },
       "ratelimits": [

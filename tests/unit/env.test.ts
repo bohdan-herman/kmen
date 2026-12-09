@@ -15,6 +15,7 @@ const valid = {
   RL_AUTH: rateLimit,
   RL_INGEST: rateLimit,
   STATEMENTS: { put: noop, get: noop, head: noop, delete: noop },
+  JOBS: { send: noop, sendBatch: noop },
 };
 
 describe("parseServerEnv", () => {
@@ -56,6 +57,7 @@ describe("parseServerEnv", () => {
     ["a missing rate-limit binding", { ...valid, RL_AUTH: {} }, "RL_AUTH"],
     ["a missing ingest rate-limit binding", { ...valid, RL_INGEST: undefined }, "RL_INGEST"],
     ["a statements binding that is not a bucket", { ...valid, STATEMENTS: { get: noop } }, "STATEMENTS"],
+    ["a jobs binding that is not a queue", { ...valid, JOBS: {} }, "JOBS"],
   ])("rejects %s and names the setting", (_label, raw, name) => {
     expect(() => parseServerEnv(raw)).toThrow(name);
   });

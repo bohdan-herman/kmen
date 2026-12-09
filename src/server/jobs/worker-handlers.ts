@@ -1,27 +1,39 @@
 /**
  * Queue and cron entry points of the Worker (ADR 0011), wired in worker.ts.
  *
- * No `server-only` import: worker.ts is bundled by Wrangler outside Next.js.
+ * worker.ts is bundled by Wrangler outside Next.js; wrangler.jsonc aliases
+ * `server-only` to an empty module for that bundle (it is server code by
+ * definition), so the job modules share the data layer with the routes.
  */
-import { log } from "../log";
+import { createDb } from "../db/create";
+import { errorFields, log } from "../log";
+import { consumeBatch, type JobHandlers, type QueueBatch } from "./consumer";
+import { sweepStaleJobs } from "./cron";
+import { parseJobEnv } from "./env";
 
-/** The parts of a queue batch these handlers use. */
-export interface RetryableBatch {
-  readonly messages: readonly unknown[];
-  retryAll(): void;
+/** The daily maintenance trigger (wrangler.jsonc `triggers.crons`). */
+export const DAILY_MAINTENANCE_CRON = "15 1 * * *";
+
+/** Builds the queue handler with the job handlers of the features (the composition root is worker.ts). */
+export function createQueueHandler(handlers: JobHandlers): (batch: QueueBatch, env: unknown) => Promise<void> {
+  return async (batch, rawEnv) => {
+    const env = parseJobEnv(rawEnv);
+    await consumeBatch(batch, { db: createDb(env.HYPERDRIVE.connectionString), env, handlers });
+  };
 }
 
-/**
- * Job routing arrives with the first job type in M3. Until then nothing sends
- * messages; any that arrive are retried and end in the dead-letter queue
- * instead of being acknowledged unprocessed.
- */
-export function handleQueueBatch(batch: RetryableBatch): void {
-  log.warn("queue.unhandled_batch", { count: batch.messages.length });
-  batch.retryAll();
-}
-
-/** Cron work lands in M3 (stale jobs) and M7 (roll-over, demo reset). */
-export function handleScheduled(controller: { readonly cron: string }): void {
+/** Cron: the stale-job sweep runs daily; the other schedules arrive with M7 (roll-over, demo reset). */
+export async function handleScheduled(controller: { readonly cron: string }, rawEnv: unknown): Promise<void> {
   log.info("cron.tick", { cron: controller.cron });
+  if (controller.cron !== DAILY_MAINTENANCE_CRON) {
+    return;
+  }
+  const env = parseJobEnv(rawEnv);
+  try {
+    const { requeued, failed } = await sweepStaleJobs(createDb(env.HYPERDRIVE.connectionString), env.JOBS);
+    log.info("cron.stale_jobs", { cron: controller.cron, count: requeued, ...(failed > 0 ? { code: `failed_${failed}` } : {}) });
+  } catch (error) {
+    log.error("cron.stale_jobs_failed", { cron: controller.cron, ...errorFields(error) });
+    throw error;
+  }
 }
