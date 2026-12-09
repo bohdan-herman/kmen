@@ -7,8 +7,10 @@ import kmen from "./eslint-rules/index.mjs";
 
 /**
  * Module boundaries (architecture §5): app → features → server | shared.
- * A feature may import another feature's `schemas` only; the isomorphic
- * statement parser never imports server code (it runs in the browser).
+ * A feature may import another feature's `schemas` only — except `legal`,
+ * which every feature may use, and `demo`, which drives the whole pipeline;
+ * the isomorphic statement parser never imports server code (it runs in the
+ * browser).
  * The first matching element wins, so specific patterns come first.
  */
 const elements = [
@@ -35,6 +37,16 @@ const boundaryPolicies = [
   {
     from: { element: { type: "feature" } },
     allow: { to: { element: { type: "feature", captured: { feature: "{{ from.element.captured.feature }}" } } } },
+  },
+  // Legal dates and rules (ADR 0013) are a library every feature computes with.
+  {
+    from: { element: { type: "feature" } },
+    allow: { to: { element: { type: "feature", captured: { feature: "legal" } } } },
+  },
+  // The demo generator drives the real pipeline: parser, ingest, matching (M3.7).
+  {
+    from: { element: { type: "feature", captured: { feature: "demo" } } },
+    allow: { to: { element: { types: ["parser", "feature"] } } },
   },
   allow("feature-schemas", ["feature-schemas", "shared"]),
   allow("parser", ["parser", "feature-schemas", "shared"]),
