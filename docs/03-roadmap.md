@@ -340,7 +340,7 @@ the next to cut after M5.5 if time runs out.
 
 **Goal:** "Suggest mapping" for unseen layouts, safely and within budget.
 
-- [ ] M8.1 Invoke the `claude-api` skill first. Browser-side masking; route with
+- [x] M8.1 Invoke the `claude-api` skill first. Browser-side masking; route with
       zod; `@anthropic-ai/sdk` via AI Gateway (authenticated); structured output
       with the `MappingSpec` schema; refusal handling; `ai_usage`; RL_AI;
       per-org daily and global monthly caps; feature flag.
@@ -348,6 +348,13 @@ the next to cut after M5.5 if time runs out.
       prompt-injection fixture; payload test proving no unmasked text leaves the
       browser; golden-set eval over the 11 layouts + `UNSEEN_LAYOUT.xlsx` (runs
       only when the user asks — costs money).
+
+**Status (code phase):** M8.1 written; M8.2 tests written with a mocked SDK
+and a fake model (success, refusal, max_tokens retry, 429, timeout, injection
+fixture, masked payload). The golden-set eval is not built: it calls Claude and
+costs money, so its inputs, grading and budget wait for the user's go-ahead.
+Locally and in e2e `AI_PROVIDER=fake` answers deterministically; production
+refuses the fake and requires the authenticated AI Gateway.
 
 **Acceptance:** US-13; budget exhaustion disables the button with an explanation.
 **Closes:** T-AI-01…06.

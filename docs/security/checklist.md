@@ -87,6 +87,17 @@ external step), **open** (later milestone).
 | T-IN-05 (deadline actions) | zod discriminated union per action; subject keys must match the kind's pattern; due date, policy, insurer and advisor are re-derived on the server from the subject, never taken from the client; payout, statement and assignment are manager-only; assignee must be a member of the org; optimistic concurrency on `version` | `src/features/deadlines/schemas/index.ts`, `deadlines.ts` › `actOnDeadline` | `tests/unit/deadlines/grouping.test.ts` › subject keys; `deadlines.test.ts` › VERSION_CONFLICT, FORBIDDEN, VALIDATION | written |
 | US-51 (legal citation) | Every notice date on the deadlines screen expands to the rule with its source link, verification date and "not legal advice"; a missing rule shows a warning instead of a date | `src/features/deadlines/components/deadline-row.tsx`, `src/features/legal/components/legal-citation.tsx` | `tests/component/deadlines.test.tsx` | written |
 
+## Closed or advanced in M8 (written; tests run in the verification phase, M9)
+
+| ID | Mitigation | Code | Verified by | Status |
+|---|---|---|---|---|
+| T-AI-01 | Sample cells sent as JSON inside one `<statement_sample>` block with `<` escaped, declared as data in the system prompt; no tools; structured output (`output_config.format`) and zod on the answer; column indexes must exist in the sample, each field once; the user reviews and saves | `src/server/ai/prompt.ts`, `src/features/ai/server/suggest.ts`, `src/features/ai/schemas/index.ts` | `tests/unit/ai/suggest.test.ts` › injection fixture, interpret | written |
+| T-AI-02 | Shape-preserving masking in the browser before the request; the server refuses any non-header cell with letters other than A/a or digits other than 9 (amounts with decimals and dates excepted); payload ≤ 16 KB, ≤ 40 columns, ≤ 12 rows; logs carry model, tokens, cost and stop reason only | `src/features/ai/schemas/mask.ts`, `src/features/imports/components/mapping-suggestion.tsx`, `src/server/log.ts` | `tests/unit/ai/mask.test.ts` (property: masked output always passes); `tests/component/mapping-suggestion.test.tsx` › payload; `tests/integration/ai-suggest.test.ts` › unmasked rows | written |
+| T-AI-03 | The answer is data: it pre-fills the mapper's selects and confidence badges, nothing is saved until *Uložit šablonu* | `src/features/imports/components/mapper-dialog.tsx` | `mapping-suggestion.test.tsx` | written |
+| T-AI-04 | No tools, no function calls, one request per suggestion (one retry after `max_tokens`) | `src/server/ai/anthropic-model.ts` | `tests/unit/ai/anthropic-model.test.ts` › no tools, no fallbacks | written |
+| T-AI-05 | Managers only (404 otherwise); flag `AI_MAPPING_ENABLED`; RL_AI 10/60 s per org; 30 per org per Prague day and the global monthly budget from `ai_usage` before each call; every call recorded with its cost; unpriced models are treated as off | `src/features/ai/server/routes.ts`, `budget.ts`, `src/server/ai/pricing.ts`, `src/features/ai/server/deps.ts` | `ai-suggest.test.ts` › 404s, 429, budget day/month, usage rows | written |
+| T-AI-06 | Key and gateway token are Worker secrets read only by the AI route; the real provider requires the authenticated gateway (`gateway.ai.cloudflare.com`, `cf-aig-authorization`); `server-only` on the adapter; the fake model is refused in production | `src/server/ai/env.ts`, `src/server/ai/anthropic-model.ts` | `tests/unit/ai/env.test.ts` | written |
+
 ## Observations from M2 (for the architecture owner)
 
 | Ref | Observation | Proposal |

@@ -43,6 +43,7 @@ Node 24 (`.nvmrc`), npm. Local Postgres runs in Docker on port **57432**.
 | Bundle checks (after `cf:build`) | `npm run check:client-bundle`, `npm run check:worker-size`, `npm run check:parser-bundle` (worker chunk ≤ 300 KB gzip) |
 | SheetJS source check (CDN tarball, never registry `xlsx`) | `npm run check:sheetjs` |
 | Design contrast check | `npm run design:contrast` |
+| Mapping suggestion locally (fake model, no key) | `AI_MAPPING_ENABLED=true` + `AI_PROVIDER=fake` in `.dev.vars`; the golden-set eval against Claude is not built yet and costs money (ask first) |
 | Parse benchmark | _M2_ |
 | Seed demo data | _M3/M7_ |
 | Deploy preview | CI workflow `deploy-preview.yml` on push to `main` (enabled by repo variable `DEPLOY_PREVIEW=true`) |
