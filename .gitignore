@@ -24,6 +24,7 @@ cloudflare-env.d.ts
 playwright-report/
 test-results/
 blob-report/
+tests/fixtures/generated/
 
 # Tooling
 *.log
