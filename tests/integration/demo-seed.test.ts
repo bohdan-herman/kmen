@@ -153,12 +153,43 @@ describe("demo seed", () => {
 
     await run({ stage: "waiting", anchor: ANCHOR });
     expect(await owner.statementFile.count({ where: { orgId, period: new Date(`${ANCHOR}-01T00:00:00Z`), isSample: true } })).toBe(11);
-    expect(queue.sent).toEqual([]);
+    // The waiting month is followed by closing the history.
+    expect(await owner.jobRun.findFirst({ where: { orgId, idempotencyKey: `seed:${orgId}:${ANCHOR}:close` } })).toMatchObject({ type: "seed_sandbox", status: "queued" });
+    expect(queue.sent).toHaveLength(1);
 
     // A redelivered book stage seeds nothing and queues the first history month.
     await run({ stage: "book", anchor: ANCHOR });
     expect(await owner.policy.count({ where: { orgId } })).toBe(demo.book.policies.length);
     expect(await owner.jobRun.findFirst({ where: { orgId, idempotencyKey: `seed:${orgId}:${ANCHOR}:${demo.book.history[0] ?? ""}` } })).toMatchObject({ type: "seed_sandbox", status: "queued" });
-    expect(queue.sent).toHaveLength(1);
+    expect(queue.sent).toHaveLength(2);
+  }, 300_000);
+
+  it("closes the imported history months into snapshots that recompute from their lines, once", async () => {
+    const queue = new FakeQueue();
+    const env = { JOBS: queue.asBinding(), STATEMENTS: bucket.asBinding() } as unknown as JobEnv;
+    const run = () =>
+      runSeedSandboxJob({ jobId: randomUUID(), type: "seed_sandbox", payload: { stage: "close", anchor: ANCHOR }, ctx: { userId, orgId, requestId: "test" }, db: app, env, progress: () => Promise.resolve() });
+
+    await run();
+    const closed = await owner.period.findMany({ where: { orgId, status: "closed" }, orderBy: { month: "asc" }, select: { id: true, month: true } });
+    expect(closed.map((period) => period.month.toISOString().slice(0, 7))).toEqual([demo.book.history[0], demo.book.history.at(-1)]);
+    expect(await owner.period.findFirst({ where: { orgId, month: new Date(`${ANCHOR}-01T00:00:00Z`) }, select: { status: true } })).toEqual({ status: "open" });
+
+    for (const period of closed) {
+      const snapshots = await owner.payoutSnapshot.findMany({ where: { periodId: period.id }, select: { advisorId: true, grossCommissionMinor: true, clawbacksMinor: true, lineCount: true } });
+      expect(snapshots.length).toBeGreaterThan(0);
+      for (const snapshot of snapshots) {
+        const lines = await owner.statementLine.findMany({ where: { orgId, period: period.month, advisorId: snapshot.advisorId, matchStatus: "matched" }, select: { kind: true, amountMinor: true } });
+        expect(snapshot.lineCount).toBe(lines.length);
+        expect(snapshot.grossCommissionMinor).toBe(lines.filter((line) => line.kind !== "clawback").reduce((sum, line) => sum + line.amountMinor, 0n));
+        expect(snapshot.clawbacksMinor).toBe(lines.filter((line) => line.kind === "clawback").reduce((sum, line) => sum + line.amountMinor, 0n));
+      }
+    }
+
+    // A redelivered close stage changes nothing and is the last stage.
+    const before = await owner.payoutSnapshot.count({ where: { orgId } });
+    await run();
+    expect(await owner.payoutSnapshot.count({ where: { orgId } })).toBe(before);
+    expect(queue.sent).toEqual([]);
   }, 300_000);
 });

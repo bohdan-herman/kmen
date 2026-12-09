@@ -1,5 +1,6 @@
 import "server-only";
 
+import { closePeriod } from "@/features/ledger/server/close";
 import { clawbackCapMonths } from "@/features/legal/server/rules";
 import type { MemberContext, UserContext } from "@/server/auth/context";
 import type { Db } from "@/server/db/client";
@@ -21,7 +22,8 @@ import { type DemoInsurer, importDemoStatement, markSample, storeDemoStatement }
  * `seed_sandbox` (roadmap M3.7): generates the demo brokerage in the job's
  * organisation through the real services — the book, then twelve months of
  * statements imported and matched like a broker's uploads, then the
- * waiting month's eleven files stored in R2 as samples. One stage per
+ * waiting month's eleven files stored in R2 as samples, then the history
+ * months closed into payout snapshots (docs/04 §3). One stage per
  * delivery; each stage queues the next in its transaction and sends it after
  * the commit (the stale-job sweep re-sends a lost one).
  */
@@ -97,14 +99,41 @@ function nextStage(demo: Demo, payload: SeedSandboxPayload): SeedSandboxPayload 
     const next = history[history.indexOf(payload.month) + 1];
     return next === undefined ? { stage: "waiting", anchor } : { stage: "month", anchor, month: next };
   }
-  return null;
+  return payload.stage === "waiting" ? { stage: "close", anchor } : null;
 }
 
 function stageNumber(demo: Demo, payload: SeedSandboxPayload): number {
   if (payload.stage === "book") {
     return 1;
   }
-  return payload.stage === "month" ? demo.book.history.indexOf(payload.month) + 2 : SEED_STAGES;
+  if (payload.stage === "month") {
+    return demo.book.history.indexOf(payload.month) + 2;
+  }
+  return payload.stage === "waiting" ? SEED_STAGES - 1 : SEED_STAGES;
+}
+
+/**
+ * Closes the history months oldest first, writing off what the generator
+ * left open (docs/04 §3: history is reconciled). Months still being matched
+ * throw a retryable error: the queue redelivers with backoff until the
+ * matching jobs the month stages queued are done. Closed months are skipped,
+ * so a redelivery continues where the last one stopped.
+ */
+async function closeHistory(db: Db, member: MemberContext, history: readonly string[]): Promise<void> {
+  for (const month of history) {
+    const period = await withUserTx(db, member, (tx) =>
+      tx.period.findFirst({ where: { orgId: member.orgId, month: new Date(`${month}-01T00:00:00.000Z`) }, select: { id: true, status: true, version: true } }),
+    );
+    // No period: nothing of the month was imported, so there is nothing to close.
+    if (period === null || period.status === "closed") {
+      continue;
+    }
+    const closed = await closePeriod(db, member, { orgId: member.orgId, periodId: period.id, expectedVersion: period.version, writeOffOpen: true }, JOB_TX_LIMITS);
+    if (!closed.ok) {
+      // Matching still running (or a concurrent change): retry the stage later.
+      throw new Error(`seed_close_${closed.code.toLowerCase()}`);
+    }
+  }
 }
 
 export async function runSeedSandboxJob(run: JobRun): Promise<{ step: number; of: number }> {
@@ -123,6 +152,8 @@ export async function runSeedSandboxJob(run: JobRun): Promise<{ step: number; of
 
   if (payload.stage === "book") {
     await withUserTx(run.db, member, (tx) => insertBook(tx, member, demo.book), JOB_TX_LIMITS);
+  } else if (payload.stage === "close") {
+    await closeHistory(run.db, member, demo.book.history);
   } else {
     const insurers = await demoInsurers(run.db, run.ctx);
     const month = payload.stage === "month" ? payload.month : payload.anchor;
