@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { addMonths } from "../../src/features/demo/seed/brokerage.ts";
-import { DEMO_ANCHOR, demo, seedDemoBook, writeDemoStatements } from "./demo-brokerage";
+import { DEMO_ANCHOR, demo, importDemoMonth, seedDemoBook } from "./demo-brokerage";
 import { asDistinctClient, expect, expectAccessible, signUp, test, uniqueEmail } from "./fixtures";
 
 /**
@@ -21,26 +21,13 @@ test.describe.configure({ timeout: 600_000 });
 
 const DATA = demo();
 
-async function pick(page: Page, files: string[]): Promise<void> {
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Vybrat soubory" }).filter({ visible: true }).first().click();
-  await (await chooser).setFiles(files);
-}
-
-async function importMonth(page: Page, orgId: string, month: string): Promise<void> {
-  await page.goto(`/app/${orgId}/statements/import?month=${month}`);
-  await pick(page, writeDemoStatements(DATA, month));
-  await page.getByRole("button", { name: "Importovat 11 výpisů" }).click();
-  await expect(page.getByRole("table", { name: "Výsledek párování po souborech" }).getByRole("row")).toHaveCount(12, { timeout: 240_000 });
-}
-
 async function brokerage(page: Page, withHistory: boolean): Promise<string> {
   const orgId = await signUp(page, { name: "Petra Dvořáková", org: "Javor & Partneři s.r.o.", email: uniqueEmail("inbox") });
   await seedDemoBook(orgId, DATA.book);
   if (withHistory) {
-    await importMonth(page, orgId, addMonths(DEMO_ANCHOR, -1));
+    await importDemoMonth(page, orgId, DATA, addMonths(DEMO_ANCHOR, -1));
   }
-  await importMonth(page, orgId, DEMO_ANCHOR);
+  await importDemoMonth(page, orgId, DATA, DEMO_ANCHOR);
   return orgId;
 }
 

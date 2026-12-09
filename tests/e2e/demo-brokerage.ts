@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { expect, type Page } from "@playwright/test";
 import { config as loadDotenv } from "dotenv";
 import { Client } from "pg";
 
@@ -204,4 +205,18 @@ export function writeDemoStatements(data: Demo, month: string): string[] {
     writeFileSync(file, statement.bytes);
     return file;
   });
+}
+
+async function pick(page: Page, files: string[]): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Vybrat soubory" }).filter({ visible: true }).first().click();
+  await (await chooser).setFiles(files);
+}
+
+/** Imports the 11 statements of `month` through the import screen and waits until every file is matched. */
+export async function importDemoMonth(page: Page, orgId: string, data: Demo, month: string): Promise<void> {
+  await page.goto(`/app/${orgId}/statements/import?month=${month}`);
+  await pick(page, writeDemoStatements(data, month));
+  await page.getByRole("button", { name: "Importovat 11 výpisů" }).click();
+  await expect(page.getByRole("table", { name: "Výsledek párování po souborech" }).getByRole("row")).toHaveCount(12, { timeout: 240_000 });
 }
