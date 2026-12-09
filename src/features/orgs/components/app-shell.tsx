@@ -1,4 +1,4 @@
-import { FileSpreadsheet, House, Info, Settings2 } from "lucide-react";
+import { BookOpen, FileSpreadsheet, House, Info, Settings2, Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
@@ -37,6 +37,8 @@ export async function AppShell({ member, shell, signOut, setLocale, children }: 
   // Statements are the managers' screen (04-screens §3); advisors do not see the destination.
   const items = [
     { href: base, label: t("overview"), icon: House, exact: true },
+    { href: `${base}/book`, label: t("book"), icon: BookOpen, exact: false },
+    { href: `${base}/clients`, label: t("clients"), icon: Users, exact: false },
     ...(member.role === "advisor" ? [] : [{ href: `${base}/statements`, label: t("statements"), icon: FileSpreadsheet, exact: false }]),
     { href: `${base}/settings`, label: t("settings"), icon: Settings2, exact: false },
   ];
