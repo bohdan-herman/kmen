@@ -34,6 +34,8 @@ export interface Seed {
   aiUsage: { x: string; y: string };
   jobRuns: { xOwner: string; xA: string; y: string };
   invitations: { x: string; y: string };
+  /** X: issued by ownerX for advisorBX; Y: issued by ownerY (the owner client skips the issuing rule). */
+  passwordResetLinks: { x: string; y: string };
 }
 
 interface OrgRefs {
@@ -259,6 +261,14 @@ export async function seedDomain(owner: PrismaClient, world: World): Promise<See
     view(world.orgX, world.advisorX, "Poradce", false),
     view(world.orgY, world.ownerY, "Y", true),
   ]);
+  const resetLink = (orgId: string, userId: string, issuedById: string) =>
+    owner.passwordResetLink
+      .create({ data: { orgId, userId, issuedById, tokenHash: sha256Hex(randomUUID()), expiresAt: new Date(Date.now() + 3_600_000) } })
+      .then((row) => row.id);
+  const [resetX, resetY] = await Promise.all([
+    resetLink(world.orgX, world.advisorBX, world.ownerX),
+    resetLink(world.orgY, world.outsider, world.ownerY),
+  ]);
   const advisorJob = await owner.jobRun.create({
     data: {
       orgId: world.orgX,
@@ -293,5 +303,6 @@ export async function seedDomain(owner: PrismaClient, world: World): Promise<See
     aiUsage: { x: wideX.usage.id, y: wideY.usage.id },
     jobRuns: { xOwner: wideX.job.id, xA: advisorJob.id, y: wideY.job.id },
     invitations: { x: wideX.invitation.id, y: wideY.invitation.id },
+    passwordResetLinks: { x: resetX, y: resetY },
   };
 }

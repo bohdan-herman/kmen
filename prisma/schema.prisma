@@ -402,22 +402,23 @@ model RateLimit {
 
 /// One row per auth user, created by trigger on auth.users insert. id = auth.users.id.
 model Profile {
-  id                 String           @id @db.Uuid
-  displayName        String           @map("display_name")
+  id                 String              @id @db.Uuid
+  displayName        String              @map("display_name")
   /// Copy of auth.users.email kept by trigger, so colleagues see it under RLS
   /// (kmen_user cannot read schema auth).
   email              String
-  locale             Locale           @default(cs)
+  locale             Locale              @default(cs)
   /// The shared demo account: cannot change password or delete its organisation.
-  isDemo             Boolean          @default(false) @map("is_demo")
-  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
-  user               User             @relation(fields: [id], references: [id], onDelete: Cascade)
+  isDemo             Boolean             @default(false) @map("is_demo")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user               User                @relation(fields: [id], references: [id], onDelete: Cascade)
   memberships        Membership[]
-  createdOrgs        Organization[]   @relation("OrgCreatedBy")
+  createdOrgs        Organization[]      @relation("OrgCreatedBy")
   assignedExceptions Exception[]
   assignedDeadlines  DeadlineAction[]
   savedViews         SavedView[]
+  passwordResetLinks PasswordResetLink[]
 
   @@map("profiles")
   @@schema("public")
@@ -439,6 +440,7 @@ model Organization {
   createdBy              Profile               @relation("OrgCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   memberships            Membership[]
   invitations            Invitation[]
+  passwordResetLinks     PasswordResetLink[]
   advisors               Advisor[]
   advisorSplits          AdvisorSplit[]
   insurers               Insurer[]
@@ -513,6 +515,28 @@ model Invitation {
   @@index([orgId, expiresAt])
   @@index([advisorId])
   @@map("invitations")
+  @@schema("public")
+}
+
+/// A single-use password reset link an owner issued for a member (ADR 0017).
+/// Written only by app.issue_password_reset() and app.consume_password_reset().
+model PasswordResetLink {
+  id         String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orgId      String       @map("org_id") @db.Uuid
+  /// The member whose password the link resets.
+  userId     String       @map("user_id") @db.Uuid
+  /// SHA-256 hex of the token; the token itself is never stored.
+  tokenHash  String       @unique @map("token_hash") @db.Char(64)
+  issuedById String       @map("issued_by_id") @db.Uuid
+  expiresAt  DateTime     @map("expires_at") @db.Timestamptz(6)
+  usedAt     DateTime?    @map("used_at") @db.Timestamptz(6)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user       Profile      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([orgId])
+  @@index([userId])
+  @@map("password_reset_links")
   @@schema("public")
 }
 
