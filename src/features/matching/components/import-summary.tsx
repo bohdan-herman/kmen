@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 
-import { formatDate, formatMoneyMinor, formatMonth, type UiLocale } from "@/shared/format";
+import { formatDate, formatMoneyMinor, formatMonth } from "@/shared/format";
 import { buttonClasses } from "@/shared/ui/styles";
 
-import { explainLine, rulesOf, ruleSentence, type Sentence } from "../explain";
+import { explainLine, rulesOf, ruleSentence } from "../explain";
 import type { ImportFactsDto, ImportLineDto, LineDetailDto } from "../server/import-view";
+import { formatValues, intlLocale } from "./sentence-values";
 
 /**
  * The import summary (04-screens §5): the facts line, a proportion bar,
@@ -17,27 +18,8 @@ import type { ImportFactsDto, ImportLineDto, LineDetailDto } from "../server/imp
 /** Inbox order (04-screens §6). */
 const EXCEPTION_KINDS = ["missing_payment", "amount_mismatch", "unexpected_clawback", "unknown_policy", "suggested_match", "duplicate_line"] as const;
 
-function intlLocale(locale: UiLocale): string {
-  return locale === "cs" ? "cs-CZ" : "en-GB";
-}
-
-/** Formats a sentence's values: `…Minor` as money, `rate`/`score` as percentages. */
-function formatValues(sentence: Sentence, locale: UiLocale): Record<string, string | number> {
-  const percent = new Intl.NumberFormat(intlLocale(locale), { style: "percent", maximumFractionDigits: 2 });
-  return Object.fromEntries(
-    Object.entries(sentence.values).map(([name, value]) => {
-      if (typeof value === "number" && name.endsWith("Minor")) {
-        return [name.slice(0, -"Minor".length), formatMoneyMinor(value, locale)];
-      }
-      if (typeof value === "number" && (name === "rate" || name === "score")) {
-        return [name, percent.format(value)];
-      }
-      return [name, value];
-    }),
-  );
-}
-
-export function ImportHeader({ facts, downloadHref }: { facts: ImportFactsDto; downloadHref: string | null }) {
+/** `inboxHref`: the inbox filtered to this import's insurer and month (managers see it after matching). */
+export function ImportHeader({ facts, downloadHref, inboxHref = null }: { facts: ImportFactsDto; downloadHref: string | null; inboxHref?: string | null }) {
   const t = useTranslations("Lines");
   const locale = useLocale();
   const share = facts.totalLines === 0 ? 0 : facts.byStatus.matched / facts.totalLines;
@@ -78,6 +60,11 @@ export function ImportHeader({ facts, downloadHref }: { facts: ImportFactsDto; d
           </a>
         )}
       </div>
+      {facts.openExceptions === 0 || inboxHref === null ? null : (
+        <Link href={inboxHref} className={`${buttonClasses("primary", "md")} self-start`}>
+          {t("openExceptions", { count: facts.openExceptions })}
+        </Link>
+      )}
       {facts.openExceptions === 0 ? null : (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label={t("exceptionsByKind")}>
           {EXCEPTION_KINDS.filter((kind) => (facts.openExceptionsByKind[kind] ?? 0) > 0).map((kind) => (

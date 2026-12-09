@@ -84,7 +84,8 @@
       "advisor": "advisor"
     },
     "demoBanner": "Shared demo — data resets every night.",
-    "statements": "Statements"
+    "statements": "Statements",
+    "exceptions": "Exceptions"
   },
   "Overview": {
     "title": "Overview",
@@ -531,8 +532,13 @@
       "unknownNumber": "The number “{raw}” (key {key}) is not in the book.",
       "ruleSuggestion": "{count, plural, one {The rule below would match it} other {The rules below would match it}} to a policy in the book — like the other lines in its group.",
       "nameSuggestion": "The client name matches {score} and the premium fits: a suggestion to check; we did not match it ourselves.",
-      "notInBook": "We found nothing similar. Either the policy is missing from the book, or the statement writes the number differently."
-    }
+      "notInBook": "We found nothing similar. Either the policy is missing from the book, or the statement writes the number differently.",
+      "missing": {
+        "first_year": "The policy is active in the book and a commission of {expected} was due this month: {rate} (first year) of the {base} instalment. The statement does not have it.",
+        "renewal": "The policy is active in the book and a commission of {expected} was due this month: {rate} (renewal, year {year}) of the {base} instalment. The statement does not have it."
+      }
+    },
+    "openExceptions": "Open exceptions ({count})"
   },
   "Rules": {
     "title": "Policy number rules",
@@ -551,5 +557,209 @@
     "testHint": "Type a number as the statement writes it to see its key.",
     "testResult": "{raw} → {key}",
     "noKey": "(empty key)"
+  },
+  "Inbox": {
+    "metaTitle": "Exceptions",
+    "title": "Exceptions",
+    "period": "Period",
+    "open": "open",
+    "missingPrefix": "missing",
+    "listLabel": "Open exceptions, {period}",
+    "detailLabel": "Exception detail",
+    "filters": {
+      "insurer": "Insurer",
+      "kind": "Kind",
+      "advisor": "Advisor",
+      "assignee": "Assigned",
+      "all": "All",
+      "me": "Me",
+      "nobody": "Nobody",
+      "clear": "Clear filters",
+      "search": "Search",
+      "searchLabel": "Search client or policy number"
+    },
+    "snoozedView": "Snoozed ({count})",
+    "openView": "Back to open",
+    "exportClaims": "Export claim list (CSV)",
+    "groups": {
+      "rule": "{insurer} — policy number format changed",
+      "missing_payment": "Missing payments",
+      "amount_mismatch": "Amount differs",
+      "unexpected_clawback": "Unexpected clawbacks on active policies",
+      "unknown_policy": "Not in the book",
+      "suggested_match": "Suggested matches",
+      "duplicate_line": "Duplicate lines"
+    },
+    "groupMissing": "{amount} missing",
+    "groupDelta": "difference {amount}",
+    "ruleLine": "{rules} → matches all {count}",
+    "createRule": "Create rule",
+    "rematching": "Re-matching…",
+    "expand": "Expand group",
+    "collapse": "Collapse group",
+    "showAll": "Show all {count}",
+    "showMore": "· {count} more",
+    "unknownClient": "No client name",
+    "assignedTo": "assigned: {name}",
+    "selectMode": "Select",
+    "selectDone": "Done",
+    "products": {
+      "motor_liability": "Motor liability",
+      "motor_hull": "Motor hull",
+      "household": "Household",
+      "property": "Property",
+      "liability": "Liability",
+      "business": "Business",
+      "travel": "Travel",
+      "life": "Life",
+      "accident": "Accident"
+    },
+    "position": "{index} of {count}",
+    "prev": "Previous (K)",
+    "next": "Next (J)",
+    "back": "Back to list",
+    "headings": {
+      "missing_payment": "No payment for {month}",
+      "amount_mismatch": "Amount differs",
+      "unexpected_clawback": "Unexpected clawback",
+      "unknown_policy": "Policy not in the book",
+      "suggested_match": "Suggested match",
+      "duplicate_line": "Duplicate line"
+    },
+    "figures": {
+      "expected": "Expected",
+      "actual": "Received",
+      "delta": "Difference",
+      "missing": "Missing"
+    },
+    "why": "Why this is here",
+    "decision": "Decision",
+    "resolutions": {
+      "accepted_difference": "Difference accepted",
+      "claim_raised": "Add to claim list",
+      "written_off": "Write off",
+      "not_an_issue": "Not an issue"
+    },
+    "resolve": "Resolve",
+    "resolveOther": "Resolve otherwise",
+    "assign": "Assign",
+    "snooze": "Snooze",
+    "confirm": "Confirm match",
+    "matchManual": "Match by hand",
+    "managerDecides": "A manager decides this exception.",
+    "offlineDisabled": "Offline",
+    "similarity": "name {name} · premium {premium}",
+    "candidate": "Suggested policy",
+    "policy": "Policy in the book",
+    "history": {
+      "title": "Payments in the last 5 months",
+      "month": "Period",
+      "paid": "Received",
+      "state": "State",
+      "notPaid": "not received",
+      "missing": "Missing",
+      "matched": "Matched"
+    },
+    "openLine": "{insurer} statement for {month}",
+    "selectHint": "Pick an exception in the list.",
+    "detailError": "The detail could not be loaded.",
+    "retry": "Try again",
+    "bulk": {
+      "selected": "{count} selected",
+      "clear": "Clear selection (Esc)",
+      "more": "More actions",
+      "limit": "At most {max} items can be changed at once.",
+      "confirm": "Confirm selected matches"
+    },
+    "announce": {
+      "selected": "{count} selected",
+      "resolved": "{count, plural, one {# exception resolved} other {# exceptions resolved}}. {left} left.",
+      "rule": "Rule created, {count} lines are being re-matched."
+    },
+    "toasts": {
+      "region": "Notifications",
+      "undo": "Undo",
+      "resolved": "Done: {count, plural, one {# exception} other {# exceptions}} — {resolution}.",
+      "conflict": "{name} changed {count, plural, one {# exception} other {# exceptions}} in the meantime. We put them back; the other {done} are resolved.",
+      "conflictAnon": "Someone changed {count, plural, one {# exception} other {# exceptions}} in the meantime. We put them back; the other {done} are resolved.",
+      "undone": "Undone: {count, plural, one {# exception is} other {# exceptions are}} open again.",
+      "assigned": "Done: {count} assigned.",
+      "snoozed": "Done: {count} snoozed until {date}.",
+      "woken": "Done: {count} back in the list.",
+      "confirmed": "Done: {count, plural, one {# match confirmed} other {# matches confirmed}}.",
+      "matched": "Done: line matched to policy {number}.",
+      "ruleCreated": "Done: rule created, {count} lines are being re-matched.",
+      "error": "Error: the change could not be saved. Try again.",
+      "periodClosed": "Error: the period is closed.",
+      "groupChanged": "Error: the group changed in the meantime. We reloaded it."
+    },
+    "close": "Close",
+    "cancel": "Cancel",
+    "ruleDialog": {
+      "title": "Create rule",
+      "preview": "The rule would match {count} of {count} lines. It also applies to {insurer}'s future statements.",
+      "confirm": "Create rule"
+    },
+    "resolveDialog": {
+      "title": "Resolve {count, plural, one {# exception} other {# exceptions}}",
+      "resolution": "Resolution",
+      "note": "Note (optional)",
+      "save": "Save"
+    },
+    "assignDialog": {
+      "title": "Assign {count, plural, one {# exception} other {# exceptions}}",
+      "person": "To",
+      "nobody": "Nobody"
+    },
+    "snoozeDialog": {
+      "title": "Snooze {count, plural, one {# exception} other {# exceptions}}",
+      "tomorrow": "Until tomorrow",
+      "week": "For a week",
+      "month": "For a month",
+      "wake": "Unsnooze"
+    },
+    "manualDialog": {
+      "title": "Match to a policy",
+      "search": "Policy number or client",
+      "find": "Search",
+      "empty": "Nothing found.",
+      "pick": "Match"
+    },
+    "help": {
+      "title": "Keyboard shortcuts",
+      "next": "next / previous exception",
+      "select": "select",
+      "extend": "extend the selection",
+      "selectGroup": "select the whole group",
+      "resolve": "resolve (a digit picks the resolution; at most {max} at once)",
+      "claim": "add to claim list",
+      "assign": "assign",
+      "snooze": "snooze",
+      "rule": "create the suggested rule",
+      "open": "open the statement line",
+      "groups": "previous / next group",
+      "search": "search",
+      "undo": "undo the last action",
+      "escape": "clear the selection, close the detail"
+    },
+    "partial": "Matching of {insurers} is still running — more exceptions may appear.",
+    "periodClosed": "The period is closed.",
+    "firstRun": {
+      "title": "No exceptions yet",
+      "body": "Exceptions come from matching statements. No statement has been imported yet.",
+      "action": "Import statements"
+    },
+    "noResults": "No exception matches the filters.",
+    "zero": {
+      "title": "No open exceptions.",
+      "body": "All {lines} lines for {month} are matched or resolved.",
+      "advisor": "Nothing is waiting for you.",
+      "close": "Close {month}",
+      "resolvedPart": "{resolution, select, claim_raised {claim list} accepted_difference {difference accepted} written_off {written off} not_an_issue {not an issue} matched {matched} rule_created {by rule} other {other}} {count}",
+      "rulesPart": "rules {count}"
+    },
+    "managersOnly": "Only managers see this part.",
+    "errorTitle": "The exceptions could not be loaded.",
+    "errorBody": "Try again in a moment."
   }
 }

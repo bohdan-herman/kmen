@@ -84,7 +84,8 @@
       "advisor": "poradce"
     },
     "demoBanner": "Sdílená ukázka — data se každou noc obnoví.",
-    "statements": "Výpisy"
+    "statements": "Výpisy",
+    "exceptions": "Výjimky"
   },
   "Overview": {
     "title": "Přehled",
@@ -531,8 +532,13 @@
       "unknownNumber": "Číslo „{raw}“ (klíč {key}) v kmeni není.",
       "ruleSuggestion": "{count, plural, one {Pravidlo níže by ho spárovalo} other {Pravidla níže by ho spárovala}} se smlouvou v kmeni — stejně jako další řádky ve skupině.",
       "nameSuggestion": "Jméno klienta se shoduje z {score} a pojistné sedí: návrh ke kontrole, nespárovali jsme ho sami.",
-      "notInBook": "Nic podobného jsme nenašli. Chybí smlouva v kmeni, nebo je číslo ve výpisu jinak."
-    }
+      "notInBook": "Nic podobného jsme nenašli. Chybí smlouva v kmeni, nebo je číslo ve výpisu jinak.",
+      "missing": {
+        "first_year": "Smlouva je v kmeni aktivní a v tomto měsíci měla přijít provize {expected}: {rate} (první rok) ze splátky {base}. Ve výpisu není.",
+        "renewal": "Smlouva je v kmeni aktivní a v tomto měsíci měla přijít provize {expected}: {rate} (následná, {year}. rok) ze splátky {base}. Ve výpisu není."
+      }
+    },
+    "openExceptions": "Otevřít výjimky ({count})"
   },
   "Rules": {
     "title": "Pravidla čísel smluv",
@@ -551,5 +557,209 @@
     "testHint": "Napište číslo, jak je ve výpisu, a uvidíte klíč.",
     "testResult": "{raw} → {key}",
     "noKey": "(prázdný klíč)"
+  },
+  "Inbox": {
+    "metaTitle": "Výjimky",
+    "title": "Výjimky",
+    "period": "Období",
+    "open": "{count, plural, one {otevřená} few {otevřené} other {otevřených}}",
+    "missingPrefix": "chybí",
+    "listLabel": "Otevřené výjimky, {period}",
+    "detailLabel": "Detail výjimky",
+    "filters": {
+      "insurer": "Pojišťovna",
+      "kind": "Druh",
+      "advisor": "Poradce",
+      "assignee": "Přiřazeno",
+      "all": "Vše",
+      "me": "Mně",
+      "nobody": "Nikomu",
+      "clear": "Zrušit filtry",
+      "search": "Hledat",
+      "searchLabel": "Hledat klienta nebo číslo smlouvy"
+    },
+    "snoozedView": "Odložené ({count})",
+    "openView": "Zpět na otevřené",
+    "exportClaims": "Exportovat reklamaci (CSV)",
+    "groups": {
+      "rule": "{insurer} — změnil se formát čísla smlouvy",
+      "missing_payment": "Chybějící platby",
+      "amount_mismatch": "Rozdíl v částce",
+      "unexpected_clawback": "Neočekávaná storna u aktivních smluv",
+      "unknown_policy": "Smlouvy, které nejsou v kmeni",
+      "suggested_match": "Návrhy na spárování",
+      "duplicate_line": "Duplicitní řádky"
+    },
+    "groupMissing": "chybí {amount}",
+    "groupDelta": "rozdíl {amount}",
+    "ruleLine": "{rules} → spáruje všech {count}",
+    "createRule": "Vytvořit pravidlo",
+    "rematching": "Přepárovávám…",
+    "expand": "Rozbalit skupinu",
+    "collapse": "Sbalit skupinu",
+    "showAll": "Zobrazit všech {count}",
+    "showMore": "· dalších {count}",
+    "unknownClient": "Klient neuveden",
+    "assignedTo": "přiřazeno: {name}",
+    "selectMode": "Vybrat",
+    "selectDone": "Hotovo",
+    "products": {
+      "motor_liability": "Povinné ručení",
+      "motor_hull": "Havarijní pojištění",
+      "household": "Domácnost",
+      "property": "Majetek",
+      "liability": "Odpovědnost",
+      "business": "Podnikatelské pojištění",
+      "travel": "Cestovní pojištění",
+      "life": "Životní pojištění",
+      "accident": "Úrazové pojištění"
+    },
+    "position": "{index} z {count}",
+    "prev": "Předchozí (K)",
+    "next": "Další (J)",
+    "back": "Zpět na seznam",
+    "headings": {
+      "missing_payment": "Nepřišla platba za {month}",
+      "amount_mismatch": "Částka nesedí",
+      "unexpected_clawback": "Neočekávané storno",
+      "unknown_policy": "Smlouva není v kmeni",
+      "suggested_match": "Návrh spárování",
+      "duplicate_line": "Duplicitní řádek"
+    },
+    "figures": {
+      "expected": "Očekáváno",
+      "actual": "Přišlo",
+      "delta": "Rozdíl",
+      "missing": "Chybí"
+    },
+    "why": "Proč je tu tato výjimka",
+    "decision": "Rozhodnutí",
+    "resolutions": {
+      "accepted_difference": "Rozdíl přijat",
+      "claim_raised": "Do reklamace",
+      "written_off": "Odepsat",
+      "not_an_issue": "Není problém"
+    },
+    "resolve": "Vyřešit",
+    "resolveOther": "Vyřešit jinak",
+    "assign": "Přiřadit",
+    "snooze": "Odložit",
+    "confirm": "Potvrdit návrh",
+    "matchManual": "Spárovat ručně",
+    "managerDecides": "O této výjimce rozhoduje manažer.",
+    "offlineDisabled": "Bez připojení",
+    "similarity": "jméno {name} · pojistné {premium}",
+    "candidate": "Navrhovaná smlouva",
+    "policy": "Smlouva v kmeni",
+    "history": {
+      "title": "Platby za posledních 5 měsíců",
+      "month": "Období",
+      "paid": "Přišlo",
+      "state": "Stav",
+      "notPaid": "nepřišlo",
+      "missing": "Chybí",
+      "matched": "Spárováno"
+    },
+    "openLine": "Výpis {insurer} za {month}",
+    "selectHint": "Vyberte výjimku v seznamu.",
+    "detailError": "Detail se nepodařilo načíst.",
+    "retry": "Zkusit znovu",
+    "bulk": {
+      "selected": "{count, plural, one {# vybraná} few {# vybrané} other {# vybraných}}",
+      "clear": "Zrušit výběr (Esc)",
+      "more": "Další akce",
+      "limit": "Najednou lze upravit nejvýš {max} položek.",
+      "confirm": "Potvrdit vybrané návrhy"
+    },
+    "announce": {
+      "selected": "{count} vybráno",
+      "resolved": "{count, plural, one {# výjimka vyřešena} few {# výjimky vyřešeny} other {# výjimek vyřešeno}}. Zbývá {left}.",
+      "rule": "Pravidlo vytvořeno, {count} řádků se přepáruje."
+    },
+    "toasts": {
+      "region": "Oznámení",
+      "undo": "Zpět",
+      "resolved": "Hotovo: {count, plural, one {# výjimka} few {# výjimky} other {# výjimek}} — {resolution}.",
+      "conflict": "{count, plural, one {# výjimku} few {# výjimky} other {# výjimek}} mezitím změnil(a) {name}. Vrátili jsme je; ostatních {done} je vyřešeno.",
+      "conflictAnon": "{count, plural, one {# výjimku} few {# výjimky} other {# výjimek}} mezitím někdo změnil. Vrátili jsme je; ostatních {done} je vyřešeno.",
+      "undone": "Vráceno: {count, plural, one {# výjimka je} few {# výjimky jsou} other {# výjimek je}} znovu otevřeno.",
+      "assigned": "Hotovo: přiřazeno {count}.",
+      "snoozed": "Hotovo: {count} odloženo do {date}.",
+      "woken": "Hotovo: {count} znovu v seznamu.",
+      "confirmed": "Hotovo: {count, plural, one {# návrh potvrzen} few {# návrhy potvrzeny} other {# návrhů potvrzeno}}.",
+      "matched": "Hotovo: řádek spárován se smlouvou {number}.",
+      "ruleCreated": "Hotovo: pravidlo vytvořeno, {count} řádků se přepáruje.",
+      "error": "Chyba: změnu se nepodařilo uložit. Zkuste to znovu.",
+      "periodClosed": "Chyba: období je uzavřené.",
+      "groupChanged": "Chyba: skupina se mezitím změnila. Načetli jsme ji znovu."
+    },
+    "close": "Zavřít",
+    "cancel": "Zrušit",
+    "ruleDialog": {
+      "title": "Vytvořit pravidlo",
+      "preview": "Pravidlo by spárovalo {count} z {count} řádků. Bude platit i pro další výpisy pojišťovny {insurer}.",
+      "confirm": "Vytvořit pravidlo"
+    },
+    "resolveDialog": {
+      "title": "Vyřešit {count, plural, one {# výjimku} few {# výjimky} other {# výjimek}}",
+      "resolution": "Řešení",
+      "note": "Poznámka (nepovinná)",
+      "save": "Uložit"
+    },
+    "assignDialog": {
+      "title": "Přiřadit {count, plural, one {# výjimku} few {# výjimky} other {# výjimek}}",
+      "person": "Komu",
+      "nobody": "Nikomu"
+    },
+    "snoozeDialog": {
+      "title": "Odložit {count, plural, one {# výjimku} few {# výjimky} other {# výjimek}}",
+      "tomorrow": "Do zítřka",
+      "week": "O týden",
+      "month": "O měsíc",
+      "wake": "Zrušit odložení"
+    },
+    "manualDialog": {
+      "title": "Spárovat se smlouvou",
+      "search": "Číslo smlouvy nebo klient",
+      "find": "Hledat",
+      "empty": "Nic nenalezeno.",
+      "pick": "Spárovat"
+    },
+    "help": {
+      "title": "Klávesové zkratky",
+      "next": "další / předchozí výjimka",
+      "select": "vybrat",
+      "extend": "rozšířit výběr",
+      "selectGroup": "vybrat celou skupinu",
+      "resolve": "vyřešit (číslice vybere řešení; najednou nejvýš {max})",
+      "claim": "do reklamace",
+      "assign": "přiřadit",
+      "snooze": "odložit",
+      "rule": "vytvořit navržené pravidlo",
+      "open": "otevřít řádek výpisu",
+      "groups": "předchozí / další skupina",
+      "search": "hledat",
+      "undo": "vrátit poslední akci",
+      "escape": "zrušit výběr, zavřít detail"
+    },
+    "partial": "Párování {insurers} ještě běží — výjimky přibudou.",
+    "periodClosed": "Období je uzavřené.",
+    "firstRun": {
+      "title": "Zatím žádné výjimky",
+      "body": "Výjimky vznikají při párování výpisů. Zatím nebyl importován žádný.",
+      "action": "Importovat výpisy"
+    },
+    "noResults": "Žádná výjimka neodpovídá filtrům.",
+    "zero": {
+      "title": "Žádné otevřené výjimky.",
+      "body": "Všech {lines} řádků za {month} je spárováno nebo vyřešeno.",
+      "advisor": "Nic na vás nečeká.",
+      "close": "Uzavřít {month}",
+      "resolvedPart": "{resolution, select, claim_raised {do reklamace} accepted_difference {rozdíl přijat} written_off {odepsáno} not_an_issue {není problém} matched {spárováno} rule_created {pravidlem} other {jinak}} {count}",
+      "rulesPart": "pravidla {count}"
+    },
+    "managersOnly": "Tuto část vidí jen manažeři.",
+    "errorTitle": "Výjimky se nepodařilo načíst.",
+    "errorBody": "Zkuste to znovu za chvíli."
   }
 }

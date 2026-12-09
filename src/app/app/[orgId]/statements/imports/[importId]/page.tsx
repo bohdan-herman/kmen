@@ -48,7 +48,11 @@ export default async function ImportSummaryPage({ params, searchParams }: PagePr
       <Link href={`/app/${orgId}/statements?month=${facts.month}`} className={buttonClasses("link", "sm")}>
         {t("back")}
       </Link>
-      <ImportHeader facts={facts} downloadHref={facts.fileStored ? `/api/files/${facts.fileId}?orgId=${orgId}` : null} />
+      <ImportHeader
+        facts={facts}
+        downloadHref={facts.fileStored ? `/api/files/${facts.fileId}?orgId=${orgId}` : null}
+        inboxHref={matching ? null : `/app/${orgId}/exceptions?period=${facts.month}&insurer=${facts.insurerId}`}
+      />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <section aria-label={t("tableCaption")} className="flex min-w-0 flex-1 flex-col gap-3">
           <LinesTable lines={lines} lineHref={(lineId) => withQuery(`line=${lineId}`)} selectedId={selected?.lineId ?? null} matching={matching} />
