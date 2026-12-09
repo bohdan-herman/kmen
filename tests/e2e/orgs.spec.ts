@@ -77,6 +77,23 @@ test.describe("invitations (US-02)", () => {
     await advisor.context().close();
   });
 
+  test("labels an invitation «Pro koho» and revokes it by that label", async ({ page }) => {
+    const orgId = await signUp(page, { name: "Petra Dvořáková", org: "Kancelář Dvořáková", email: uniqueEmail("label") });
+    await page.goto(`/app/${orgId}/settings/members`);
+    await page.getByRole("button", { name: "Pozvat" }).click();
+    const dialog = page.getByRole("dialog", { name: "Nová pozvánka" });
+    await dialog.getByRole("button", { name: /Role/ }).click();
+    await page.getByRole("option", { name: "Manažer" }).click();
+    await dialog.getByLabel(/Pro koho/).fill("Lenka Marková");
+    await dialog.getByRole("button", { name: "Vytvořit odkaz" }).click();
+    await expect(page.getByRole("dialog", { name: "Odkaz je připravený" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    const pending = page.getByRole("region", { name: "Čekající pozvánky" });
+    await expect(pending.getByText("Lenka Marková", { exact: true })).toBeVisible();
+    await pending.getByRole("button", { name: "Zrušit pozvánku" }).click();
+    await expect(page.getByText("Pozvánka zrušena: Lenka Marková.").filter({ visible: true })).toBeVisible();
+  });
+
   test("explains invalid links", async ({ page }) => {
     await page.goto("/invite/not-a-real-token");
     await expect(page.getByText("Tento odkaz s pozvánkou neplatí.", { exact: false })).toBeVisible();

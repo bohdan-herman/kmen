@@ -174,7 +174,9 @@
     "pendingDates": "created {created}, valid until {expires}",
     "colInvitation": "Invitation",
     "inviteAdvisorNameMissing": "Enter the advisor's name as you want to see it in payouts.",
-    "copyFailed": "Copy the link by hand (⌘C / Ctrl+C)."
+    "copyFailed": "Copy the link by hand (⌘C / Ctrl+C).",
+    "inviteLabel": "For whom",
+    "inviteLabelDescription": "Only you see it, in pending invitations, e.g. Lenka Marková."
   },
   "Invite": {
     "title": "Invitation",

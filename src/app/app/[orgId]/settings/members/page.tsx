@@ -151,7 +151,7 @@ export default async function MembersPage({ params }: PageProps<"/app/[orgId]/se
             <ul className="flex flex-col">
               {invitations.value.map((invitation) => {
                 const role = t(`roleNames.${invitation.role}`);
-                const label = invitation.advisorName ?? t("pendingUnlabelled", { role });
+                const label = invitation.label ?? invitation.advisorName ?? t("pendingUnlabelled", { role });
                 return (
                   <li key={invitation.id} className="flex flex-col gap-1 border-b border-line py-2 md:flex-row md:items-center md:gap-4">
                     <span className="min-w-0 flex-1 text-base text-fg">{label}</span>

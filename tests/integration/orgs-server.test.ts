@@ -156,6 +156,38 @@ describe("invitations", () => {
     expect(await createInvitation(db(), owner, { role: "owner" }, APP_URL)).toMatchObject({ ok: false, code: "VALIDATION" });
   });
 
+  it("keeps an optional «Pro koho» label for the owner's pending list, never in the preview", async () => {
+    const { ownerX, orgX } = h.world();
+    const owner = memberCtx(ownerX, orgX, "owner");
+    const labelled = await createInvitation(db(), owner, { role: "manager", label: "  Lenka Marková  " }, APP_URL);
+    const blank = await createInvitation(db(), owner, { role: "manager", label: "   " }, APP_URL);
+    if (!labelled.ok || !blank.ok) {
+      throw new Error("invitation not created");
+    }
+    const pending = await listPendingInvitations(db(), owner);
+    const byId = new Map(pending.ok ? pending.value.map((i) => [i.id, i.label]) : []);
+    expect(byId.get(labelled.value.invitationId)).toBe("Lenka Marková");
+    expect(byId.get(blank.value.invitationId)).toBeNull();
+    const token = new URL(labelled.value.url).pathname.replace("/invite/", "");
+    expect(JSON.stringify(await previewInvitation(db(), token))).not.toContain("Lenka");
+    expect(await createInvitation(db(), owner, { role: "manager", label: "x".repeat(81) }, APP_URL)).toEqual({
+      ok: false,
+      code: "VALIDATION",
+      fieldErrors: { label: ["invalid"] },
+    });
+  });
+
+  it("enforces the label's length in the database too", async () => {
+    const { ownerX, orgX } = h.world();
+    const row = { orgId: orgX, role: "manager" as const, createdById: ownerX, expiresAt: new Date(Date.now() + 3_600_000) };
+    await expect(h.owner().invitation.create({ data: { ...row, tokenHash: await sha256Hex("label-long"), label: "x".repeat(81) } })).rejects.toThrow(
+      /invitations_label_chk/,
+    );
+    await expect(h.owner().invitation.create({ data: { ...row, tokenHash: await sha256Hex("label-blank"), label: "  " } })).rejects.toThrow(
+      /invitations_label_chk/,
+    );
+  });
+
   it("refuses non-owners and never creates an invitation in another tenant", async () => {
     const { ownerX, managerX, orgX, orgY } = h.world();
     expect(await createInvitation(db(), memberCtx(managerX, orgX, "manager"), { role: "manager" }, APP_URL)).toEqual({ ok: false, code: "FORBIDDEN" });

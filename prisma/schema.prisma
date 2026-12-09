@@ -505,6 +505,8 @@ model Invitation {
   acceptedAt   DateTime?    @map("accepted_at") @db.Timestamptz(6)
   acceptedById String?      @map("accepted_by_id") @db.Uuid
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// "Pro koho": an owner-only note, 1–80 characters (checked by the database).
+  label        String?
   org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   advisor      Advisor?     @relation(fields: [advisorId], references: [id], onDelete: Cascade)
 

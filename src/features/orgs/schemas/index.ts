@@ -8,6 +8,15 @@ export const createOrganizationInput = z.object({ name: orgNameSchema });
 export const INVITABLE_ROLES = ["manager", "advisor"] as const;
 export const MEMBER_ROLES = ["owner", "manager", "advisor"] as const;
 
+/** "Pro koho": an optional owner-only note; blank means none (checked again by the database). */
+export const INVITATION_LABEL_MAX = 80;
+const invitationLabel = z
+  .string()
+  .trim()
+  .max(INVITATION_LABEL_MAX)
+  .transform((label) => (label === "" ? undefined : label))
+  .optional();
+
 /**
  * An invitation for a manager, or for an advisor bound to a commission
  * identity: an existing one without a login, or a new one created with the
@@ -18,6 +27,7 @@ export const createInvitationInput = z
     role: z.enum(INVITABLE_ROLES),
     advisorId: z.uuid().optional(),
     newAdvisorName: z.string().trim().min(1).max(120).optional(),
+    label: invitationLabel,
   })
   .superRefine((input, ctx) => {
     const identities = [input.advisorId, input.newAdvisorName].filter((value) => value !== undefined).length;

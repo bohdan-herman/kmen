@@ -10,6 +10,7 @@ import { SelectField } from "@/shared/ui/select";
 import { buttonClasses, DESCRIPTION_CLASSES, FIELD_ERROR_CLASSES, ICON, INPUT_CLASSES, LABEL_CLASSES } from "@/shared/ui/styles";
 import { useOnline } from "@/shared/ui/use-online";
 
+import { INVITATION_LABEL_MAX } from "../schemas";
 import type { AdvisorOptionDto } from "../server/members";
 
 const NEW_ADVISOR = "__new";
@@ -48,6 +49,7 @@ export function InviteDialog({ orgId, advisors, isDisabled, create }: InviteDial
   const [role, setRole] = useState<Role>("advisor");
   const [advisor, setAdvisor] = useState<string>(advisors[0]?.id ?? NEW_ADVISOR);
   const [newName, setNewName] = useState("");
+  const [label, setLabel] = useState("");
   const [url, setUrl] = useState<string | null>(null);
   const [copy, setCopy] = useState<CopyState>("idle");
   const [failed, setFailed] = useState(false);
@@ -76,6 +78,7 @@ export function InviteDialog({ orgId, advisors, isDisabled, create }: InviteDial
       setRole("advisor");
       setAdvisor(advisors[0]?.id ?? NEW_ADVISOR);
       setNewName("");
+      setLabel("");
       setUrl(null);
       setCopy("idle");
       setFailed(false);
@@ -93,7 +96,8 @@ export function InviteDialog({ orgId, advisors, isDisabled, create }: InviteDial
       setNameMissing(true);
       return;
     }
-    const input = role === "manager" ? { role } : isNew ? { role, newAdvisorName: newName.trim() } : { role, advisorId: advisor };
+    const identity = role === "manager" ? {} : isNew ? { newAdvisorName: newName.trim() } : { advisorId: advisor };
+    const input = { role, ...identity, label };
     startTransition(async () => {
       const result = await create(orgId, input);
       setFailed(!result.ok);
@@ -174,6 +178,23 @@ export function InviteDialog({ orgId, advisors, isDisabled, create }: InviteDial
                 ) : null}
               </div>
             ) : null}
+            <div className="flex flex-col gap-1">
+              <label htmlFor="invite-label" className={LABEL_CLASSES}>
+                {t("inviteLabel")} <span className="font-normal text-fg-subtle">({tc("optional")})</span>
+              </label>
+              <input
+                id="invite-label"
+                className={INPUT_CLASSES}
+                value={label}
+                maxLength={INVITATION_LABEL_MAX}
+                autoComplete="off"
+                aria-describedby="invite-label-description"
+                onChange={(event) => setLabel(event.target.value)}
+              />
+              <p id="invite-label-description" className={DESCRIPTION_CLASSES}>
+                {t("inviteLabelDescription")}
+              </p>
+            </div>
             <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
               <button type="button" className={buttonClasses("ghost", "md")} onClick={() => reset(false)}>
                 {tc("cancel")}

@@ -174,7 +174,9 @@
     "pendingDates": "vytvořeno {created}, platí do {expires}",
     "colInvitation": "Pozvánka",
     "inviteAdvisorNameMissing": "Zadejte jméno poradce, jak ho chcete vidět ve výplatách.",
-    "copyFailed": "Zkopírujte odkaz ručně (⌘C / Ctrl+C)."
+    "copyFailed": "Zkopírujte odkaz ručně (⌘C / Ctrl+C).",
+    "inviteLabel": "Pro koho",
+    "inviteLabelDescription": "Uvidíte jen vy v čekajících pozvánkách, např. Lenka Marková."
   },
   "Invite": {
     "title": "Pozvánka",

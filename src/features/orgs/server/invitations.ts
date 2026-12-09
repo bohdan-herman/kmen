@@ -23,6 +23,8 @@ export interface CreatedInvitationDto {
 export interface PendingInvitationDto {
   id: string;
   role: MemberRole;
+  /** "Pro koho", owner-only. */
+  label: string | null;
   advisorName: string | null;
   createdAt: Date;
   expiresAt: Date;
@@ -62,7 +64,8 @@ export async function createInvitation(
 ): Promise<Result<CreatedInvitationDto>> {
   const input = createInvitationInput.safeParse(raw);
   if (!input.success) {
-    return fail("VALIDATION", { advisorId: ["invalid"] });
+    const field = input.error.issues[0]?.path[0] === "label" ? "label" : "advisorId";
+    return fail("VALIDATION", { [field]: ["invalid"] });
   }
   if (member.role !== "owner") {
     return fail("FORBIDDEN");
@@ -76,7 +79,15 @@ export async function createInvitation(
       return null;
     }
     const invitation = await tx.invitation.create({
-      data: { orgId: member.orgId, tokenHash, role: input.data.role, advisorId, createdById: member.userId, expiresAt },
+      data: {
+        orgId: member.orgId,
+        tokenHash,
+        role: input.data.role,
+        advisorId,
+        label: input.data.label ?? null,
+        createdById: member.userId,
+        expiresAt,
+      },
       select: { id: true },
     });
     await recordAudit(tx, member, {
@@ -101,7 +112,7 @@ export async function listPendingInvitations(db: Db, member: MemberContext): Pro
   const rows = await withUserTx(db, member, (tx) =>
     tx.invitation.findMany({
       where: { orgId: member.orgId, acceptedAt: null, expiresAt: { gt: new Date() } },
-      select: { id: true, role: true, createdAt: true, expiresAt: true, advisor: { select: { displayName: true } } },
+      select: { id: true, role: true, label: true, createdAt: true, expiresAt: true, advisor: { select: { displayName: true } } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
   );

@@ -116,7 +116,19 @@ describe("InviteDialog", () => {
     expect(create).not.toHaveBeenCalled();
     await userEvent.type(within(dialog).getByLabelText(cs.Members.inviteNewAdvisorName), "Tomáš Krejčí");
     await userEvent.click(within(dialog).getByRole("button", { name: "Vytvořit odkaz" }));
-    expect(create).toHaveBeenCalledWith("o", { role: "advisor", newAdvisorName: "Tomáš Krejčí" });
+    expect(create).toHaveBeenCalledWith("o", { role: "advisor", newAdvisorName: "Tomáš Krejčí", label: "" });
+  });
+
+  it("sends the optional «Pro koho» label, limited to 80 characters", async () => {
+    const create = await openAndCreate();
+    const dialog = screen.getByRole("dialog", { name: "Nová pozvánka" });
+    const label = within(dialog).getByLabelText(new RegExp(cs.Members.inviteLabel));
+    expect(label).toHaveAttribute("maxLength", "80");
+    expect(label).toHaveAccessibleDescription(cs.Members.inviteLabelDescription);
+    await userEvent.type(within(dialog).getByLabelText(cs.Members.inviteNewAdvisorName), "Tomáš Krejčí");
+    await userEvent.type(label, "Lenka Marková");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Vytvořit odkaz" }));
+    expect(create).toHaveBeenCalledWith("o", { role: "advisor", newAdvisorName: "Tomáš Krejčí", label: "Lenka Marková" });
   });
 
   it("shows the whole link once, with copying as the focused primary action", async () => {
