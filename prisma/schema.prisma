@@ -1039,6 +1039,7 @@ model Adjustment {
   snapshot             PayoutSnapshot? @relation(fields: [referencesSnapshotId], references: [id], onDelete: NoAction)
 
   @@index([orgId, periodId])
+  @@index([orgId, advisorId, periodId])
   @@map("adjustments")
   @@schema("public")
 }
