@@ -1,0 +1,74 @@
+import { addDays } from "@/features/legal/dates";
+import { daysBetween, weekStart } from "@/shared/calendar-day";
+
+/**
+ * Grouping of the deadlines list (04-screens §10, isomorphic): overdue first,
+ * then this week day by day, next week, later; snoozed and done in quiet
+ * sections at the bottom. A snooze that has run out is open again.
+ */
+
+export interface Groupable {
+  key: string;
+  dueOn: string;
+  status: "open" | "done" | "snoozed" | "dismissed";
+  snoozedUntil: string | null;
+}
+
+export interface DeadlineSections<T extends Groupable> {
+  overdue: T[];
+  /** This week (Monday–Sunday of today), one entry per day with items, in date order. */
+  thisWeek: { day: string; items: T[] }[];
+  nextWeek: T[];
+  later: T[];
+  snoozed: T[];
+  done: T[];
+  /** The first open item after this week, for "Tento týden nic. Nejbližší: …". */
+  nearest: T | null;
+}
+
+export function effectiveStatus(item: Groupable, today: string): "open" | "done" | "snoozed" | "dismissed" {
+  if (item.status === "snoozed" && (item.snoozedUntil === null || item.snoozedUntil <= today)) {
+    return "open";
+  }
+  return item.status;
+}
+
+export function groupDeadlines<T extends Groupable>(items: readonly T[], today: string): DeadlineSections<T> {
+  const monday = weekStart(today);
+  const nextMonday = addDays(monday, 7);
+  const afterNext = addDays(monday, 14);
+  const byDue = items.toSorted((a, b) => a.dueOn.localeCompare(b.dueOn) || a.key.localeCompare(b.key));
+  const sections: DeadlineSections<T> = { overdue: [], thisWeek: [], nextWeek: [], later: [], snoozed: [], done: [], nearest: null };
+  for (const item of byDue) {
+    const status = effectiveStatus(item, today);
+    if (status === "dismissed") {
+      continue;
+    }
+    if (status === "done") {
+      sections.done.push(item);
+    } else if (status === "snoozed") {
+      sections.snoozed.push(item);
+    } else if (item.dueOn < today) {
+      sections.overdue.push(item);
+    } else if (item.dueOn < nextMonday) {
+      const last = sections.thisWeek.at(-1);
+      if (last?.day === item.dueOn) {
+        last.items.push(item);
+      } else {
+        sections.thisWeek.push({ day: item.dueOn, items: [item] });
+      }
+    } else if (item.dueOn < afterNext) {
+      sections.nextWeek.push(item);
+    } else {
+      sections.later.push(item);
+    }
+  }
+  sections.nearest = sections.nextWeek[0] ?? sections.later[0] ?? null;
+  sections.snoozed.sort((a, b) => (a.snoozedUntil ?? "").localeCompare(b.snoozedUntil ?? ""));
+  return sections;
+}
+
+/** Days until due: negative when overdue (*po termínu 2 dny*), 0 today, 1 tomorrow. */
+export function daysUntil(dueOn: string, today: string): number {
+  return daysBetween(today, dueOn);
+}
