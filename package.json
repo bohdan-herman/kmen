@@ -24,6 +24,7 @@
     "db:migrate": "prisma migrate dev",
     "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "check:client-bundle": "node scripts/check-client-bundle.mjs",
+    "check:parser-bundle": "node scripts/check-parser-bundle.mjs",
     "check:sheetjs": "node scripts/check-sheetjs.mjs",
     "check:worker-size": "wrangler deploy --dry-run --env preview --outdir .wrangler/dry-run && node scripts/check-worker-size.mjs .wrangler/dry-run",
     "design:contrast": "node docs/design/tools/contrast.mjs",

@@ -8,7 +8,4 @@ export function randomToken(): string {
 }
 
 /** Lower-case hex SHA-256; only this ever reaches the database for single-use tokens. */
-export async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+export { sha256Hex } from "@/shared/sha256";
