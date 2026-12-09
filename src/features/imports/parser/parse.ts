@@ -14,7 +14,7 @@ import { detectTemplate, insurerFromFileName, sheetsFor } from "./detect";
 import { guessHeader, headerLabels, locateHeader } from "./header";
 import { mapRows } from "./map-rows";
 import { readXlsx } from "./sheetjs-reader";
-import { sniff } from "./sniff";
+import { sniff } from "@/shared/file-sniff";
 import { suggestColumns } from "./synonyms";
 import type { InsurerHint, ParsedStatement, ParseFailure, ParseOutcome, SheetData, TemplateCandidate } from "./types";
 import { cellText } from "./values";

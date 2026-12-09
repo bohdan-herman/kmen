@@ -5,7 +5,7 @@ import { decodeText } from "@/features/imports/parser/decode";
 import { detectTemplate, insurerFromFileName } from "@/features/imports/parser/detect";
 import { guessHeader, headerLabels, locateHeader } from "@/features/imports/parser/header";
 import { mapRows } from "@/features/imports/parser/map-rows";
-import { sniff } from "@/features/imports/parser/sniff";
+import { sniff } from "@/shared/file-sniff";
 import { suggestColumns } from "@/features/imports/parser/synonyms";
 import type { CellValue, SheetData, TemplateCandidate } from "@/features/imports/parser/types";
 import { checkZip } from "@/features/imports/parser/zip-guard";
