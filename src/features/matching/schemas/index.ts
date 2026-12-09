@@ -111,3 +111,15 @@ export const matchReasonSchema = z.discriminatedUnion("step", [
 export type MatchReason = z.infer<typeof matchReasonSchema>;
 export type ExpectedReason = z.infer<typeof expectedReasonSchema>;
 export type ClawbackReason = z.infer<typeof clawbackReasonSchema>;
+/** `exceptions.detail` of a missing payment (matching step 7). */
+export const missingDetailSchema = z.object({
+  basis: z.enum(["first_year", "renewal"]),
+  rateBp: z.int(),
+  baseMinor: z.coerce.number(),
+  policyYear: z.int(),
+  frequency: z.string(),
+  expectedMinor: z.coerce.number(),
+});
+export type MissingDetail = z.infer<typeof missingDetailSchema>;
+
+export * from "./inbox";

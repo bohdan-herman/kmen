@@ -28,6 +28,7 @@ export const importViewQuery = z.object({
 export interface ImportFactsDto {
   importId: string;
   status: ImportStatus;
+  insurerId: string;
   insurerName: string;
   insurerCode: string;
   month: string;
@@ -105,6 +106,7 @@ export async function getImportView(db: Db, member: MemberContext, importId: str
         amountTotalMinor: true,
         createdAt: true,
         createdById: true,
+        insurerId: true,
         insurer: { select: { name: true, shortCode: true } },
         file: { select: { id: true, originalName: true, status: true } },
         mappingTemplate: { select: { name: true, version: true } },
@@ -218,6 +220,7 @@ export async function getImportView(db: Db, member: MemberContext, importId: str
       facts: {
         importId,
         status: row.status,
+        insurerId: row.insurerId,
         insurerName: row.insurer.name,
         insurerCode: row.insurer.shortCode,
         month: row.period.toISOString().slice(0, 7),

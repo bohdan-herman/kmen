@@ -111,3 +111,16 @@ export function expectedDbError(error: unknown): ErrorCode | undefined {
       return undefined;
   }
 }
+
+/** Runs database work and turns an expected database refusal into its typed result. */
+export async function guarded<T>(work: () => Promise<Result<T>>): Promise<Result<T>> {
+  try {
+    return await work();
+  } catch (error) {
+    const code = expectedDbError(error);
+    if (code === undefined) {
+      throw error;
+    }
+    return fail(code);
+  }
+}

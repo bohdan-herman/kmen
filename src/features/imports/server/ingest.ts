@@ -18,7 +18,7 @@ import type { ImportStatus, JobStatus } from "@/server/db/generated/client";
 import { type Tx, withUserTx } from "@/server/db/tx";
 import { type JobMessage, type JobProgress, jobProgressSchema } from "@/server/jobs/messages";
 import { enqueueJob } from "@/server/jobs/runs";
-import { expectedDbError, fail, type FieldErrors, ok, type Result } from "@/server/errors";
+import { fail, type FieldErrors, guarded, ok, type Result } from "@/server/errors";
 import { type NormalizationRule, policyKey } from "@/shared/policy-key";
 
 /**
@@ -29,18 +29,6 @@ import { type NormalizationRule, policyKey } from "@/shared/policy-key";
  * recomputed with the insurer's rules, its line number must sit exactly in
  * its chunk, and the totals are summed from the stored lines.
  */
-
-async function guarded<T>(work: () => Promise<Result<T>>): Promise<Result<T>> {
-  try {
-    return await work();
-  } catch (error) {
-    const code = expectedDbError(error);
-    if (code === undefined) {
-      throw error;
-    }
-    return fail(code);
-  }
-}
 
 function isManager(member: MemberContext): boolean {
   return member.role !== "advisor";

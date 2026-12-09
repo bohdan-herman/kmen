@@ -2,7 +2,7 @@ import "server-only";
 
 import { MAX_FILE_BYTES } from "@/features/imports/schemas";
 import { type ApiDeps, gateManager, orgIdParam } from "@/server/http/api-gate";
-import { errorResponse, jsonResponse, NO_STORE, readBody, readJson } from "@/server/http/responses";
+import { contentDisposition, errorResponse, jsonResponse, NO_STORE, readBody, readJson } from "@/server/http/responses";
 
 import { openStatementDownload, registerStatement, storeStatementContent } from "./files";
 
@@ -47,11 +47,6 @@ export async function handleStatementContent(request: Request, deps: ApiDeps, fi
 }
 
 /** `filename*` per RFC 6266/5987, plus an ASCII fallback without quotes or path characters. */
-function contentDisposition(fileName: string): string {
-  const ascii = fileName.normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/["\\/;]/g, "_") || "vypis";
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
-}
-
 /**
  * `GET /api/files/{fileId}?orgId=`: the original, always as an attachment
  * with `nosniff` and no caching, so it can never render as a page (T-FILE-03).

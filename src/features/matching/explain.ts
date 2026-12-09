@@ -1,6 +1,6 @@
 import type { NormalizationOp, NormalizationRule } from "@/shared/policy-key";
 
-import type { ClawbackReason, ExpectedReason, MatchReason } from "./schemas";
+import type { ClawbackReason, ExpectedReason, MatchReason, MissingDetail } from "./schemas";
 
 /**
  * Turns a line's stored explanation (match_reason, written by the matching
@@ -20,6 +20,7 @@ export type SentenceKey =
   | "explain.ruleSuggestion"
   | "explain.nameSuggestion"
   | "explain.notInBook"
+  | `explain.missing.${MissingDetail["basis"]}`
   | `rules.${NormalizationOp}`;
 
 export interface Sentence {
@@ -110,4 +111,17 @@ export function rulesOf(reason: MatchReason | null): NormalizationRule[] {
     return reason.suggestedRules;
   }
   return [];
+}
+
+/** A missing payment has no line: its sentence comes from the exception's detail (step 7). */
+export function explainMissing(detail: MissingDetail): Explanation {
+  return {
+    sentences: [
+      {
+        key: `explain.missing.${detail.basis}`,
+        values: { expectedMinor: detail.expectedMinor, rate: detail.rateBp / 10_000, baseMinor: detail.baseMinor, year: detail.policyYear },
+      },
+    ],
+    deltaMinor: -detail.expectedMinor,
+  };
 }
