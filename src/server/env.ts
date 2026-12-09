@@ -5,6 +5,12 @@ import { z } from "zod";
 
 const appEnvSchema = z.enum(["local", "preview", "production"]);
 
+function hasMethods(value: unknown, names: readonly string[]): boolean {
+  return typeof value === "object" && value !== null && names.every((name) => typeof (value as Record<string, unknown>)[name] === "function");
+}
+
+const rateLimitBinding = z.custom<RateLimit>((value) => hasMethods(value, ["limit"]), "expected a Rate Limiting binding");
+
 /**
  * Runtime configuration of the Worker: bindings and vars from wrangler.jsonc,
  * secrets from `wrangler secret` (deployed) or `.dev.vars` (local).
@@ -26,9 +32,13 @@ export const serverEnvSchema = z
     TURNSTILE_SITE_KEY: z.string().min(1),
     TURNSTILE_SECRET_KEY: z.string().min(1),
     /** Workers Rate Limiting binding: per-IP limit on the auth endpoints (T-AUTH-01). */
-    RL_AUTH: z.custom<RateLimit>(
-      (value) => typeof value === "object" && value !== null && "limit" in value && typeof value.limit === "function",
-      "expected a Rate Limiting binding",
+    RL_AUTH: rateLimitBinding,
+    /** Per-user limit on the import endpoints: 60 requests per 10 s (T-IN-02). */
+    RL_INGEST: rateLimitBinding,
+    /** Private R2 bucket of original statement files, EU jurisdiction (ADR 0007). */
+    STATEMENTS: z.custom<R2Bucket>(
+      (value) => hasMethods(value, ["put", "get", "head", "delete"]),
+      "expected an R2 bucket binding",
     ),
   })
   .refine((env) => env.APP_ENV === "local" || env.APP_URL.startsWith("https://"), {

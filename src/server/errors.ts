@@ -19,6 +19,12 @@ export const ERROR_CODES = [
   "SANDBOX_CAP",
   "UNAVAILABLE",
   "INTERNAL",
+  // Statement import (M2, ADR 0007, ADR 0008)
+  "PERIOD_CLOSED",
+  "PAYLOAD_TOO_LARGE",
+  "UNSUPPORTED_FILE",
+  "HASH_MISMATCH",
+  "CHUNK_MISMATCH",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -51,6 +57,11 @@ export const HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   SANDBOX_CAP: 503,
   UNAVAILABLE: 503,
   INTERNAL: 500,
+  PERIOD_CLOSED: 409,
+  PAYLOAD_TOO_LARGE: 413,
+  UNSUPPORTED_FILE: 415,
+  HASH_MISMATCH: 422,
+  CHUNK_MISMATCH: 409,
 };
 
 const PASSWORD_RESET_REFUSALS: readonly (readonly [string, ErrorCode])[] = [
@@ -86,6 +97,9 @@ export function expectedDbError(error: unknown): ErrorCode | undefined {
       // Refusals of app.issue_password_reset(); any other 42501 (an RLS or
       // privilege violation) stays unexpected.
       return PASSWORD_RESET_REFUSALS.find(([text]) => info.message.includes(text))?.[1];
+    case "55000":
+      // The closed-period trigger (ADR 0010); append-only refusals stay unexpected.
+      return info.message.includes("period is closed") ? "PERIOD_CLOSED" : undefined;
     case "53400":
       return "SANDBOX_CAP";
     case "53000":

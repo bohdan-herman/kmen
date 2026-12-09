@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseServerEnv } from "@/server/env";
 
 const rateLimit = { limit: () => Promise.resolve({ success: true }) };
+const noop = (): null => null;
 
 const valid = {
   APP_ENV: "preview",
@@ -12,6 +13,8 @@ const valid = {
   TURNSTILE_SITE_KEY: "1x00000000000000000000BB",
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
   RL_AUTH: rateLimit,
+  RL_INGEST: rateLimit,
+  STATEMENTS: { put: noop, get: noop, head: noop, delete: noop },
 };
 
 describe("parseServerEnv", () => {
@@ -51,6 +54,8 @@ describe("parseServerEnv", () => {
     ["a short session secret", { ...valid, BETTER_AUTH_SECRET: "short" }, "BETTER_AUTH_SECRET"],
     ["a missing Turnstile secret", { ...valid, TURNSTILE_SECRET_KEY: undefined }, "TURNSTILE_SECRET_KEY"],
     ["a missing rate-limit binding", { ...valid, RL_AUTH: {} }, "RL_AUTH"],
+    ["a missing ingest rate-limit binding", { ...valid, RL_INGEST: undefined }, "RL_INGEST"],
+    ["a statements binding that is not a bucket", { ...valid, STATEMENTS: { get: noop } }, "STATEMENTS"],
   ])("rejects %s and names the setting", (_label, raw, name) => {
     expect(() => parseServerEnv(raw)).toThrow(name);
   });
