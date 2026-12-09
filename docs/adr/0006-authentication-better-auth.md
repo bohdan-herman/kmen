@@ -90,7 +90,8 @@ per-request network hop to a third party, and a user id we can put into
   it; accepting requires being signed in. No email sending in the MVP.
 - **Password reset / email verification / invitation emails:** later, with a
   transactional email provider (manual task when needed). MVP offers "change
-  password" while signed in.
+  password" while signed in, and owner-issued one-time reset links
+  ([ADR 0017](0017-owner-issued-password-reset-links.md)).
 - **Demo account:** seeded, password shown on the sign-in page, cannot change
   its password or delete the organisation (guard in the app layer and a
   `profiles.is_demo` flag), data reset nightly.

@@ -63,7 +63,8 @@ real Turnstile widget) and for siteverify; the other journeys stub the widget.
 - `docs/adr/` — 0001 Neon instead of Supabase · 0002 OpenNext hosting · 0003 Prisma + Hyperdrive ·
   0004 RLS-enforced Prisma · 0005 migrations · 0006 Better Auth · 0007 R2 · 0008 browser parsing ·
   0009 matching · 0010 money/ledger · 0011 jobs · 0012 AI · 0013 legal rules · 0014 grid/UI ·
-  0015 CSP nonces (every page dynamic) · 0016 auth pages: native controls, fetch to Better Auth
+  0015 CSP nonces (every page dynamic) · 0016 auth pages: native controls, fetch to Better Auth,
+  copy as props · 0017 owner-issued password reset links
 - `docs/security/threat-model.md` — threats T-xx mapped to roadmap tasks
 - `docs/infra/cloudflare.md` + `wrangler.jsonc` — resources, bootstrap, limits
 - `prisma/schema.prisma` (every table), `prisma/migrations/` (DDL + roles, RLS, triggers,
@@ -162,10 +163,18 @@ the milestone recorded · threat items of the milestone closed in
   Kysely twice); its rate limits and Turnstile plugin run only on HTTP calls to
   `/api/auth/*`, not on `auth.api.*`; its logger is reduced to error fields
   because messages contain e-mails.
-- Auth pages (`/sign-in`, `/sign-up`, `/invite/*`) sit at ~159 of 160 KiB JS:
-  no React Aria, zod, next/link or lucide-react there (ADR 0016). Credential
-  forms are `method="post"`, uncontrolled (read `FormData`) and disabled until
-  hydrated.
+- Entry pages (`/sign-in`, `/sign-up`, `/invite/*`, `/app/new`,
+  `/reset-password`) have a 160 KiB JS ceiling: no React Aria, zod, next/link,
+  lucide-react or client next-intl there — client components get a typed
+  `copy` prop built in `src/features/*/server/copy.ts` (ADR 0016). Neither the
+  root nor the `(auth)` layout renders `NextIntlClientProvider`; the root
+  `error.tsx` uses `ERROR_COPY` + `useAppLocale()`. Credential forms are
+  `method="post"`, uncontrolled (read `FormData`) and disabled until hydrated.
+- Password reset links carry the token in the URL **fragment**
+  (`/reset-password#<token>`) so it never reaches a server log; never move it
+  into the path or query (ADR 0017). The issuing rule lives in
+  `app.password_reset_allowed()` — change it only with a migration and the
+  tests in `tests/integration/password-reset.test.ts`.
 - CSP and React Aria: `<meta property="csp-nonce">` in the root layout feeds the
   styles it injects; `SelectField` renders after hydration (its hidden
   `<select>` has an inline `style` attribute the CSP blocks in server HTML).

@@ -1,6 +1,6 @@
 # ADR 0004 — Authorisation: application checks plus RLS enforced on the Prisma path
 
-- Status: accepted
+- Status: accepted; writing definer functions amended by [ADR 0017](0017-owner-issued-password-reset-links.md)
 - Date: 2026-12-08
 
 ## Context
@@ -106,7 +106,9 @@ COMMIT
   house advisor + first period, with a global sandbox cap) and
   `app.accept_invitation()` (validates the hashed token, adds the caller). They
   exist because a user who is not yet a member cannot pass the membership
-  policies. Everything else that changes tenant data runs under RLS. Trigger
+  policies. (ADR 0017 adds `app.issue_password_reset()` and
+  `app.consume_password_reset()` for owner-issued reset links.) Everything
+  else that changes tenant data runs under RLS. Trigger
   functions (same-org checks, period lock, append-only) are definer functions
   that only *reject* writes.
 

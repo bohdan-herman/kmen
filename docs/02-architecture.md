@@ -460,9 +460,11 @@ UUIDs; money in DTOs is `number` (haléře, safe integer asserted).
 | Action | Who | Input (zod sketch) | Notes |
 |---|---|---|---|
 | `createOrganization` | user | `{ name: string.min(2).max(120), kind: enum(standard,sandbox) }` | `app.create_organization()`; sandbox → enqueue `seed_sandbox` |
-| `createInvitation` / `revokeInvitation` | owner | `{ role: enum(manager,advisor), advisorId?: uuid, invitedEmail?: email }` | returns the link once; stores SHA-256 |
+| `createInvitation` / `revokeInvitation` | owner | `{ role: enum(manager,advisor), advisorId?: uuid, newAdvisorName?: string.max(120), label?: string.max(80) }` | returns the link once; stores SHA-256; `label` ("Pro koho") is shown only to owners |
 | `acceptInvitation` | user | `{ token: string.length(43) }` | `app.accept_invitation(sha256(token))`; the page first shows `app.invitation_preview(sha256(token))`, read by the login role because the visitor may have no account yet |
 | `updateMemberRole` / `removeMember` | owner | `{ membershipId: uuid, role? }` | trigger keeps an owner |
+| `issuePasswordResetLink` | owner | `{ membershipId: uuid }` | `app.issue_password_reset()`: only for members whose every organisation the caller owns; 24 h, single use, `/reset-password#<token>`; `RL_AUTH` per owner ([ADR 0017](adr/0017-owner-issued-password-reset-links.md)) |
+| `previewPasswordReset` / `resetPassword` | public (link holder) | `token: string.length(43)`; `{ token, password: string.min(12).max(128) }` | login role through `app.password_reset_preview()` / `app.consume_password_reset()`: new Better Auth hash, all sessions deleted, audit event; `RL_AUTH` per IP |
 | `upsertInsurer`, `upsertAgreement`, `saveMappingTemplate` | manager | entity schemas; `MappingSpec` shared with the parser | template versioned |
 | `createPolicy` / `updatePolicy` | manager, advisor (own) | `PolicyInput` with cross-field refinements; `{ id, version, patch }` for edits | optimistic; `VERSION_CONFLICT` returns the current row |
 | `bulkAssignAdvisor` | manager | `{ policyIds: uuid[].max(1000), advisorId: uuid }` | one statement |
@@ -477,6 +479,10 @@ UUIDs; money in DTOs is `number` (haléře, safe integer asserted).
 | `upsertDeadlineAction` | manager, advisor (own) | `{ kind, subjectKey, dueOn, status, assigneeId?, snoozedUntil?, note?, version? }` | lazily created |
 | `saveView` / `deleteView` | user | `{ screen, name: string.max(60), state: ViewState[screen], isShared }` | |
 | `changePassword` | user (not demo) | Better Auth API | |
+
+Client components on the entry pages (sign-in, sign-up, invitation, new
+organisation, password reset) receive server-rendered copy as props and ship
+no next-intl client runtime (ADR 0016, update).
 
 No MCP server in the MVP.
 

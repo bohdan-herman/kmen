@@ -115,14 +115,18 @@ wall (scrypt runs natively through `node:crypto`, which Better Auth selects on
 workerd — the ADR 0006 fallback is already what ships); the CPU measurement on
 the preview waits for the first deploy. Deviations: sign-up also asks for the
 user's name and the brokerage name; the sample-brokerage and add-insurer
-actions of the first-run overview are disabled with the reason until M7/M5;
-the owner-issued password-reset link the sign-in copy mentions is not built
-(security question for the architect, see `docs/security/checklist.md`).
+actions of the first-run overview are disabled with the reason until M7/M5.
+
+**Added 2026-12-09 (written; tests run in the verification phase):**
+owner-issued password reset links (ADR 0017, migration
+`20261209071420_password_reset_links`; T-AUTH-06/07), the optional
+invitation label *Pro koho* (migration `20261209071350_invitation_label`),
+and entry pages without next-intl's client runtime (ADR 0016 update).
 
 **Acceptance:** US-01, US-02; isolation suite green for all tables.
 **Tests:** component tests for auth forms (validation, errors, pending); e2e
 sign-up → org → invite → accept as advisor (desktop + phone); isolation suite.
-**Closes:** T-AUTH-01…05, T-AZ-01…03, T-DB-04…06, T-DB-08, T-OUT-01, T-R-01
+**Closes:** T-AUTH-01…07, T-AZ-01…03, T-DB-04…06, T-DB-08, T-OUT-01, T-R-01
 (base), T-PRIV-01, T-PRIV-03, T-DEMO-01.
 **Perf checks:** sign-in p95 ≤ 600 ms and CPU ≤ 300 ms on preview; auth pages
 JS ≤ 160 KiB (ceiling, architecture §11.1).
