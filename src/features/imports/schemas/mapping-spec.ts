@@ -111,3 +111,10 @@ export function labelKey(value: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/** The mapper's "save as template" (US-12): a new version of the named template for the insurer. */
+export const saveMappingTemplateInput = z.strictObject({
+  insurerId: z.uuid(),
+  name: z.string().trim().min(1).max(80),
+  spec: mappingSpecSchema,
+});
