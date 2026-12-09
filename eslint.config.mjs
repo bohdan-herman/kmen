@@ -27,6 +27,11 @@ const allow = (from, to) => ({ from: { element: { type: from } }, allow: { to: {
 const boundaryPolicies = [
   allow("app", ["app", "feature", "feature-schemas", "server", "shared", "i18n", "styles"]),
   allow("feature", ["server", "shared", "i18n", "feature-schemas"]),
+  // The import feature runs the parser (worker, previews); nothing else does.
+  {
+    from: { element: { type: "feature", captured: { feature: "imports" } } },
+    allow: { to: { element: { types: ["parser"] } } },
+  },
   {
     from: { element: { type: "feature" } },
     allow: { to: { element: { type: "feature", captured: { feature: "{{ from.element.captured.feature }}" } } } },
@@ -91,10 +96,25 @@ export default defineConfig([
         "error",
         {
           paths: [
-            { name: "xlsx", message: "npm `xlsx` is 0.18.5 with known CVEs; use SheetJS CE from cdn.sheetjs.com (ADR 0008)." },
+            {
+              name: "xlsx",
+              message:
+                "SheetJS is read only through the parser's SheetReader (src/features/imports/parser/sheetjs-reader.ts) and written only by the seed (ADR 0008).",
+            },
             { name: "@prisma/client", message: "Import the generated client from src/server/db (ADR 0003)." },
           ],
         },
+      ],
+    },
+  },
+  {
+    // The one reader of SheetJS (CE 0.20.3 from cdn.sheetjs.com, checked by
+    // `npm run check:sheetjs`) and the seed's statement writer.
+    files: ["src/features/imports/parser/sheetjs-reader.ts", "scripts/seed/**/*.ts", "tests/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "@prisma/client", message: "Import the generated client from src/server/db (ADR 0003)." }] },
       ],
     },
   },

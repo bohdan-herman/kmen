@@ -24,6 +24,7 @@
     "db:migrate": "prisma migrate dev",
     "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "check:client-bundle": "node scripts/check-client-bundle.mjs",
+    "check:sheetjs": "node scripts/check-sheetjs.mjs",
     "check:worker-size": "wrangler deploy --dry-run --env preview --outdir .wrangler/dry-run && node scripts/check-worker-size.mjs .wrangler/dry-run",
     "design:contrast": "node docs/design/tools/contrast.mjs"
   },
@@ -35,10 +36,12 @@
     "lucide-react": "1.89.0",
     "next": "16.5.1",
     "next-intl": "4.17.0",
+    "papaparse": "5.7.1",
     "react": "19.3.1",
     "react-aria-components": "1.23.0",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -50,6 +53,7 @@
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.14",
     "@types/node": "24.19.4",
+    "@types/papaparse": "5.5.2",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
@@ -59,6 +63,7 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.1",
     "eslint-plugin-boundaries": "7.4.5",
+    "fast-check": "4.11.0",
     "jsdom": "31.0.1",
     "postcss": "8.5.34",
     "prisma": "7.10.1",
