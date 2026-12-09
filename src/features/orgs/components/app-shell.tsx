@@ -1,4 +1,4 @@
-import { House, Info, Settings2 } from "lucide-react";
+import { FileSpreadsheet, House, Info, Settings2 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
@@ -23,8 +23,7 @@ interface AppShellProps {
 
 /**
  * The app shell (02 §4.2, 03 §25): sidebar ≥ 1280 px, icon rail 768–1279 px,
- * top bar and tab bar on phones. M1 has two destinations; the others are
- * added with their screens.
+ * top bar and tab bar on phones. Destinations are added with their screens.
  */
 export async function AppShell({ member, shell, signOut, setLocale, children }: AppShellProps) {
   const [t, tc] = await Promise.all([getTranslations("Shell"), getTranslations("Common")]);
@@ -35,8 +34,10 @@ export async function AppShell({ member, shell, signOut, setLocale, children }: 
     kind: member.orgKind,
     role: member.role,
   };
+  // Statements are the managers' screen (04-screens §3); advisors do not see the destination.
   const items = [
     { href: base, label: t("overview"), icon: House, exact: true },
+    ...(member.role === "advisor" ? [] : [{ href: `${base}/statements`, label: t("statements"), icon: FileSpreadsheet, exact: false }]),
     { href: `${base}/settings`, label: t("settings"), icon: Settings2, exact: false },
   ];
   const userMenu = (compact: boolean) => (
