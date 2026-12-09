@@ -226,3 +226,20 @@ describe("invitations (T-AUTH-05)", () => {
     }
   });
 });
+
+describe("import counters (M2, ADR 0008)", () => {
+  it("refuse a chunk index beyond 99, negative skipped rows and more received rows than declared", async () => {
+    const seed = h.seed();
+    const { orgX } = h.world();
+    const states = await Promise.all([
+      sqlState(
+        h.owner().importChunk.create({
+          data: { importId: seed.imports.x, chunkIndex: 100, orgId: orgX, rowCount: 1, amountMinor: 1n, sha256: "0".repeat(64) },
+        }),
+      ),
+      sqlState(h.owner().statementImport.update({ where: { id: seed.imports.x }, data: { skippedRowCount: -1 } })),
+      sqlState(h.owner().$executeRaw`UPDATE public.statement_imports SET received_row_count = declared_row_count + 1 WHERE id = ${seed.imports.x}::uuid`),
+    ]);
+    expect(states).toEqual(["23514", "23514", "23514"]);
+  });
+});

@@ -774,6 +774,8 @@ model StatementImport {
   declaredRowCount    Int              @map("declared_row_count")
   declaredChunkCount  Int              @map("declared_chunk_count")
   declaredAmountMinor BigInt           @map("declared_amount_minor")
+  /// Rows the browser left out because of errors; shown in the summary, never imported.
+  skippedRowCount     Int              @default(0) @map("skipped_row_count")
   receivedRowCount    Int              @default(0) @map("received_row_count")
   matchedCount        Int              @default(0) @map("matched_count")
   exceptionCount      Int              @default(0) @map("exception_count")
