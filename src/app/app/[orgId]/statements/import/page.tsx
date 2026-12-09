@@ -53,6 +53,7 @@ export default async function ImportPage({ params, searchParams }: PageProps<"/a
         month={month}
         monthLabel={monthLabel}
         libraryHref={libraryHref}
+        importsHref={`/app/${orgId}/statements/imports`}
         insurers={context.value.insurers}
         templates={context.value.templates}
         waiting={query.waiting === "1" ? context.value.waiting : []}

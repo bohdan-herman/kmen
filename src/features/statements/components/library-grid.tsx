@@ -53,6 +53,9 @@ function FileDetails({ orgId, file, discard }: { orgId: string; file: LibraryFil
       <p className="text-sm text-fg-muted">
         {formatFileSize(file.sizeBytes, locale)}
         {file.latestImport === null ? null : ` · ${t("rows", { count: file.latestImport.rowCount })}`}
+        {file.latestImport?.status === "ready" && file.latestImport.rowCount > 0
+          ? ` · ${t("matchedShare", { share: file.latestImport.matchedCount / file.latestImport.rowCount })}`
+          : null}
         {file.isSample ? ` · ${t("sample")}` : null}
       </p>
       <p className="text-sm text-fg-muted">{file.uploadedBy === null ? t("uploadedAt", { date: uploadedAt }) : t("uploadedBy", { name: file.uploadedBy, date: uploadedAt })}</p>
@@ -62,6 +65,11 @@ function FileDetails({ orgId, file, discard }: { orgId: string; file: LibraryFil
             {t("download")}
           </a>
         ) : null}
+        {file.latestImport === null || file.latestImport.status === "discarded" ? null : (
+          <a href={`/app/${orgId}/statements/imports/${file.latestImport.importId}`} className={buttonClasses("secondary", "sm")}>
+            {t("openImport")}
+          </a>
+        )}
         <DiscardFile orgId={orgId} file={file} discard={discard} />
       </div>
     </div>

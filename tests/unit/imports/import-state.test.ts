@@ -41,8 +41,15 @@ describe("import state", () => {
     state = importReducer(state, { type: "upload", id: "a", event: { type: "duplicate", uploadedAt: "2026-12-01T08:00:00.000Z" } });
     expect(state.files[0]?.phase).toEqual({ kind: "completing" });
     expect(state.files[0]?.duplicateUploadedAt).toBe("2026-12-01T08:00:00.000Z");
-    state = importReducer(state, { type: "done", id: "a", rowCount: 2 });
-    expect(state.files[0]).toMatchObject({ phase: { kind: "done", rowCount: 2 }, parseMs: 420 });
+    state = importReducer(state, { type: "matching", id: "a", importId: "imp", rowCount: 2 });
+    expect(isBusy(state.files[0] as FileEntry)).toBe(true);
+    state = importReducer(state, { type: "matchProgress", id: "a", progress: { step: 6, of: 8 } });
+    state = importReducer(state, { type: "matchProgress", id: "a", progress: { step: 4, of: 8 } });
+    expect(state.files[0]?.phase).toEqual({ kind: "matching", importId: "imp", rowCount: 2, progress: { step: 6, of: 8 } });
+    const summary = { totalLines: 2, matchedCount: 2, exceptionCount: 0, groupKeys: [] };
+    state = importReducer(state, { type: "done", id: "a", importId: "imp", rowCount: 2, summary });
+    expect(state.files[0]).toMatchObject({ phase: { kind: "done", rowCount: 2, summary }, parseMs: 420 });
+    expect(isBusy(state.files[0] as FileEntry)).toBe(false);
     expect(isImportable(state.files[0] as FileEntry)).toBe(false);
   });
 

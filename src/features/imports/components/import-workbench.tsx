@@ -15,6 +15,7 @@ import { StatementDropZone } from "./dropzone";
 import { FileRow } from "./file-row";
 import { type FileEntry, importReducer, importTotals, initialImportState, isBusy, isImportable, newEntry } from "./import-state";
 import { MapperDialog } from "./mapper-dialog";
+import { combineSummaries, type MatchSummary, matchedShare, pollMatching } from "./match-poll";
 import { createParserClient, type ParserClient } from "./parser-client";
 import { PreviewTable } from "./preview-table";
 import { uploadStatement } from "./upload";
@@ -29,6 +30,8 @@ interface ImportWorkbenchProps {
   month: string;
   monthLabel: string;
   libraryHref: string;
+  /** Prefix of the summary page of one import (04-screens §5): `{importsHref}/{importId}`. */
+  importsHref: string;
   insurers: InsurerHint[];
   templates: TemplateCandidate[];
   /** Stored originals to load from the library instead of dropping them (`?waiting=1`). */
@@ -59,7 +62,7 @@ function currentMapping(entry: FileEntry): ChosenMapping | null {
  * nothing is uploaded until the manager has seen the preview and pressed
  * Import. Uploads resume after a dropped connection (ADR 0008).
  */
-export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, insurers, templates: initialTemplates, waiting, saveTemplate }: ImportWorkbenchProps) {
+export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, importsHref, insurers, templates: initialTemplates, waiting, saveTemplate }: ImportWorkbenchProps) {
   const t = useTranslations("Import");
   const locale = useLocale();
   const [state, dispatch] = useReducer(importReducer, initialImportState);
@@ -172,12 +175,25 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, insurer
           onEvent: (event) => dispatch({ type: "upload", id: entry.id, event }),
         },
       );
-      if (result.ok) {
-        dispatch({ type: "done", id: entry.id, rowCount: result.rowCount });
-        setAnnouncement(`${entry.name}: ${t("steps.uploaded")}`);
-      } else {
+      if (!result.ok) {
         dispatch({ type: "failed", id: entry.id, failure: result.failure });
+        return;
       }
+      dispatch({ type: "matching", id: entry.id, importId: result.importId, rowCount: result.rowCount });
+      setAnnouncement(`${entry.name}: ${t("steps.uploaded")}`);
+      const outcome = await pollMatching(orgId, result.importId, {
+        fetch: (input, init) => fetch(input, init),
+        sleep,
+        now: () => Date.now(),
+        onProgress: (progress) => dispatch({ type: "matchProgress", id: entry.id, progress }),
+      });
+      if (outcome.kind === "failed") {
+        dispatch({ type: "failed", id: entry.id, failure: { kind: "matching" } });
+        return;
+      }
+      const summary = outcome.kind === "ready" ? outcome.summary : null;
+      dispatch({ type: "done", id: entry.id, importId: result.importId, rowCount: result.rowCount, summary });
+      setAnnouncement(`${entry.name}: ${t("steps.done")}`);
     },
     [orgId, month, t],
   );
@@ -258,14 +274,7 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, insurer
         {announcement}
       </p>
 
-      {doneFiles.length > 0 && !busy ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-success-line bg-success-subtle p-4 text-success-text md:flex-row md:items-center md:justify-between">
-          <p>{t("summary", { rows: t("rows", { count: doneFiles.reduce((total, entry) => total + (entry.phase.kind === "done" ? entry.phase.rowCount : 0), 0) }), files: doneFiles.length })}</p>
-          <Link href={libraryHref} className={buttonClasses("secondary", "sm")}>
-            {t("openLibrary")}
-          </Link>
-        </div>
-      ) : null}
+      {doneFiles.length > 0 && !busy ? <ImportSummary files={doneFiles} insurers={insurers} libraryHref={libraryHref} importsHref={importsHref} /> : null}
 
       {state.files.length === 0 ? (
         <StatementDropZone onFiles={readFiles} compact={false} />
@@ -363,10 +372,22 @@ function FocusedFacts({ entry, templates }: { entry: FileEntry; templates: Templ
       : statement.header.rows === 1
         ? t("headerOne", { row: statement.header.row })
         : t("headerTwo", { first: statement.header.row, last: statement.header.row + 1 });
+  const phase = entry.phase;
+  const uploaded = phase.kind === "matching" || phase.kind === "done";
+  const matched = phase.kind === "done" && phase.summary !== null;
   const steps = [
     { label: t("steps.parsed"), done: true },
-    { label: t("steps.uploaded"), done: entry.phase.kind === "done" },
-    { label: `${t("steps.matching")} · ${t("stepMatchingLater")}`, done: false },
+    { label: t("steps.uploaded"), done: uploaded },
+    {
+      label:
+        phase.kind === "matching" && phase.progress !== null
+          ? t("state.matching", { step: phase.progress.step, of: phase.progress.of })
+          : phase.kind === "done" && phase.summary === null
+            ? `${t("steps.matching")} · ${t("stepMatchingLater")}`
+            : t("steps.matching"),
+      done: matched,
+    },
+    { label: t("steps.done"), done: matched },
   ];
   return (
     <div className="flex flex-col gap-2 text-sm text-fg-muted">
@@ -394,5 +415,66 @@ function FocusedFacts({ entry, templates }: { entry: FileEntry; templates: Templ
         </>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The success summary (04-screens §4): lines, matched share, exceptions and
+ * inbox groups over every imported file, then one row per file with its own
+ * numbers and a link to its summary. Files still matching in the background
+ * are listed without numbers.
+ */
+function ImportSummary({ files, insurers, libraryHref, importsHref }: { files: FileEntry[]; insurers: InsurerHint[]; libraryHref: string; importsHref: string }) {
+  const t = useTranslations("Import");
+  const locale = useLocale();
+  const percent = new Intl.NumberFormat(locale === "cs" ? "cs-CZ" : "en-GB", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const done = files.flatMap((entry) => (entry.phase.kind === "done" ? [{ entry, phase: entry.phase }] : []));
+  const summaries = done.flatMap(({ phase }) => (phase.summary === null ? [] : [phase.summary]));
+  const total: MatchSummary | null = summaries.length === 0 ? null : combineSummaries(summaries);
+  return (
+    <section aria-labelledby="import-summary-title" className="flex flex-col gap-3 rounded-lg border border-success-line bg-success-subtle p-4">
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <h2 id="import-summary-title" className="text-md font-semibold text-success-text tabular-nums">
+          {total === null
+            ? t("summaryPending", { rows: t("rows", { count: done.reduce((sum, item) => sum + item.phase.rowCount, 0) }) })
+            : t("summaryMatched", {
+                rows: t("rows", { count: total.totalLines }),
+                matched: percent.format(matchedShare(total)),
+                exceptions: t("exceptions", { count: total.exceptionCount }),
+                groups: total.groupKeys.length,
+              })}
+        </h2>
+        <Link href={libraryHref} className={buttonClasses("secondary", "sm")}>
+          {t("openLibrary")}
+        </Link>
+      </div>
+      <table className="w-full text-sm">
+        <caption className="sr-only">{t("summaryTable")}</caption>
+        <thead className="text-left text-fg-muted">
+          <tr>
+            <th scope="col" className="py-1 font-medium">{t("summaryFile")}</th>
+            <th scope="col" className="py-1 text-right font-medium">{t("summaryMatchedShare")}</th>
+            <th scope="col" className="py-1 text-right font-medium">{t("summaryExceptions")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {done.map(({ entry, phase }) => {
+            const code = insurers.find((item) => item.id === entry.parsed?.statement.insurerId)?.shortCode ?? "";
+            return (
+              <tr key={entry.id} className="border-t border-success-line">
+                <td className="py-1">
+                  <Link href={`${importsHref}/${phase.importId}`} className="text-fg underline-offset-2 hover:underline">
+                    <span className="mr-2 font-mono text-xs text-fg-muted">{code}</span>
+                    {entry.name}
+                  </Link>
+                </td>
+                <td className="py-1 text-right tabular-nums">{phase.summary === null ? t("stepMatchingLater") : percent.format(matchedShare(phase.summary))}</td>
+                <td className="py-1 text-right tabular-nums">{phase.summary === null ? "—" : phase.summary.exceptionCount}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
   );
 }

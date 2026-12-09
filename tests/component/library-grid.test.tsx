@@ -46,10 +46,10 @@ function grid(discard = vi.fn().mockResolvedValue({ ok: true })) {
 describe("LibraryGrid", () => {
   it("names every cell's state, so the grid reads without the glyphs", () => {
     grid();
-    expect(screen.getByRole("button", { name: /^Lipová pojišťovna, listopad\s2026: nahráno · čeká na párování$/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Lipová pojišťovna, listopad\s2026: nahráno · páruje se$/ })).toBeVisible();
     expect(screen.getByRole("img", { name: /^Rosnička pojišťovna, listopad\s2026: po termínu$/ })).toBeVisible();
     expect(screen.getByRole("img", { name: /^Rosnička pojišťovna, srpen\s2026: neočekává se$/ })).toBeVisible();
-    expect(screen.getByText(/● přijato · ○ čeká na import/)).toBeVisible();
+    expect(screen.getByText(/● přijato a spárováno · ○ čeká na import/)).toBeVisible();
   });
 
   it("opens a cell's files with download and discard", async () => {

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { matchReasonSchema } from "@/features/matching/schemas";
+import { getImportView } from "@/features/matching/server/import-view";
 import { runMatchImportJob, runRematchInsurerJob } from "@/features/matching/server/jobs";
 import { matchImport } from "@/features/matching/server/match-import";
 import { JOB_TX_LIMITS, withUserTx } from "@/server/db/tx";
@@ -260,5 +261,37 @@ describe("match_import job", () => {
       { db: h.db(), env: {} as JobEnv, handlers: { match_import: runMatchImportJob } },
     );
     expect(await h.owner().jobRun.findUniqueOrThrow({ where: { id: job.jobId } })).toMatchObject({ status: "dead", lastError: "import_not_found" });
+  });
+});
+
+describe("import view (04-screens §5)", () => {
+  it("shows the facts, pages the lines by number and explains the selected line; advisors and other tenants get nothing", async () => {
+    const { importId, lineIds } = await createImportWithLines(
+      h.owner(),
+      h.world().orgX,
+      h.world().managerX,
+      insurer,
+      MONTH,
+      Array.from({ length: 105 }, (_, index) => ({ number: `V${String(index).padStart(6, "0")}`, amountMinor: 1_000n, lineDate: "2026-11-20" })),
+    );
+    await match(importId);
+
+    const first = await getImportView(h.db(), manager(), importId, { line: lineIds[0] });
+    if (!first.ok) throw new Error(first.code);
+    expect(first.value.facts).toMatchObject({ status: "ready", totalLines: 105, byStatus: { matched: 0, unmatched: 105 }, openExceptionsByKind: { unknown_policy: 105 } });
+    expect(first.value.lines).toHaveLength(100);
+    expect(first.value.nextAfter).toBe(100);
+    expect(first.value.lines[0]).toMatchObject({ lineNo: 1, exceptionKind: "unknown_policy", matchStatus: "unmatched" });
+    expect(first.value.selected).toMatchObject({ lineId: lineIds[0], raw: { Smlouva: "V000000" }, reason: { step: "unknown", raw: "V000000" } });
+
+    const second = await getImportView(h.db(), manager(), importId, { after: 100 });
+    if (!second.ok) throw new Error(second.code);
+    expect(second.value.lines.map((line) => line.lineNo)).toEqual([101, 102, 103, 104, 105]);
+    expect(second.value.nextAfter).toBeNull();
+
+    expect(await getImportView(h.db(), memberCtx(h.world().advisorX, h.world().orgX, "advisor"), importId, {})).toEqual({ ok: false, code: "NOT_FOUND" });
+    expect(await getImportView(h.db(), memberCtx(h.world().ownerY, h.world().orgY, "owner"), importId, {})).toEqual({ ok: false, code: "NOT_FOUND" });
+    const forged = memberCtx(h.world().managerX, h.world().orgY, "manager");
+    expect(await getImportView(h.db(), forged, h.seed().imports.y, {})).toEqual({ ok: false, code: "NOT_FOUND" });
   });
 });

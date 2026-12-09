@@ -72,6 +72,8 @@ export function FileRow({ entry, insurers, focused, onFocus, onRemove, onChooseI
         return t("failure.network");
       case "unavailable":
         return t("failure.unavailable");
+      case "matching":
+        return t("failure.matching");
       case "rejected":
         return t("failure.rejected", { code: failure.code });
     }
@@ -110,10 +112,25 @@ export function FileRow({ entry, insurers, focused, onFocus, onRemove, onChooseI
       tone = "progress";
       text = t("state.completing");
       break;
-    case "done":
-      tone = "success";
-      text = t("state.done", { rows: t("rows", { count: entry.phase.rowCount }) });
+    case "matching":
+      tone = "progress";
+      text = entry.phase.progress === null ? t("state.matchingQueued") : t("state.matching", { step: entry.phase.progress.step, of: entry.phase.progress.of });
+      progress = entry.phase.progress === null ? 0 : entry.phase.progress.step / entry.phase.progress.of;
       break;
+    case "done": {
+      const summary = entry.phase.summary;
+      tone = "success";
+      text =
+        summary === null
+          ? t("state.done", { rows: t("rows", { count: entry.phase.rowCount }) })
+          : t("state.matched", {
+              matched: new Intl.NumberFormat(locale === "cs" ? "cs-CZ" : "en-GB", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(
+                summary.totalLines === 0 ? 0 : summary.matchedCount / summary.totalLines,
+              ),
+              exceptions: t("exceptions", { count: summary.exceptionCount }),
+            });
+      break;
+    }
     case "failed":
       tone = "danger";
       text = t("state.failed", { reason: failureText(entry.phase.failure) });

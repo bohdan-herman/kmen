@@ -267,8 +267,8 @@
     "monthSwitch": "Month",
     "legend": "Legend",
     "states": {
-      "received": "received",
-      "imported": "uploaded · waiting for matching",
+      "received": "received and matched",
+      "imported": "uploaded · matching",
       "waiting": "waiting for import",
       "uploading": "uploading",
       "missing": "missing",
@@ -276,7 +276,7 @@
       "failed": "import failed",
       "notExpected": "not expected"
     },
-    "legendLine": "● received · ○ waiting for import · — missing · ! overdue (statement day + 3 days)",
+    "legendLine": "● received and matched · ○ waiting for import · — missing · ! overdue (statement day + 3 days)",
     "cellLabel": "{insurer}, {month}: {state}",
     "rows": "{count, plural, one {# row} other {# rows}}",
     "uploadedBy": "Uploaded by {name} on {date}",
@@ -288,7 +288,9 @@
     "discardConfirm": "Discard",
     "discardFailed": "The file could not be discarded. Try again.",
     "periodClosed": "{month} is closed; changes go in as adjustments in an open period.",
-    "sample": "sample"
+    "sample": "sample",
+    "openImport": "Open import",
+    "matchedShare": "{share, number, ::percent .0} matched"
   },
   "Import": {
     "title": "Import statements · {month}",
@@ -320,8 +322,11 @@
       "uploading": "Uploading · chunk {chunk} of {total}",
       "paused": "Paused — offline. Resumes by itself.",
       "completing": "Checking totals…",
-      "done": "Uploaded · {rows} · waiting for matching",
-      "failed": "Import failed: {reason}"
+      "done": "Uploaded · {rows} · matching in the background",
+      "failed": "Import failed: {reason}",
+      "matchingQueued": "Matching · queued",
+      "matching": "Matching · step {step} of {of}",
+      "matched": "Done · {matched} matched · {exceptions}"
     },
     "failure": {
       "too_large": "The file is {size}; the limit is 15 MB.",
@@ -340,7 +345,8 @@
       "network": "the connection could not be restored.",
       "periodClosed": "the month is closed.",
       "rejected": "the server refused the file ({code}).",
-      "unavailable": "the service is temporarily unavailable."
+      "unavailable": "the service is temporarily unavailable.",
+      "matching": "matching could not be finished. Try again."
     },
     "chooseInsurer": "Choose insurer",
     "changeEncoding": "Change encoding",
@@ -366,9 +372,8 @@
       "matching": "Matching",
       "done": "Done"
     },
-    "stepMatchingLater": "waiting for matching",
+    "stepMatchingLater": "running in the background",
     "counts": "{rows} being imported · {skipped, plural, =0 {nothing skipped} one {# skipped because of errors} other {# skipped because of errors}} · {amount}",
-    "summary": "{rows} uploaded in {files, plural, one {# statement} other {# statements}}. Matching comes in the next phase.",
     "fields": {
       "policyNumber": "Policy number",
       "clientName": "Policyholder",
@@ -430,6 +435,102 @@
       "saving": "Saving…",
       "saveFailed": "The template could not be saved. Try again.",
       "needsInsurer": "Choose the insurer the template belongs to."
+    },
+    "summaryPending": "{rows} uploaded. Matching continues in the background — see the result in Statements.",
+    "summaryMatched": "{rows} · {matched} matched · {exceptions} in {groups, plural, one {# group} other {# groups}}",
+    "summaryTable": "Matching result per file",
+    "summaryFile": "File",
+    "summaryMatchedShare": "Matched",
+    "summaryExceptions": "Exceptions",
+    "exceptions": "{count, plural, one {# exception} other {# exceptions}}"
+  },
+  "Lines": {
+    "metaTitle": "Statement import",
+    "managersOnly": "Only managers can see this part.",
+    "back": "← Back to statements",
+    "title": "{insurer} · {month}",
+    "rows": "{count, plural, one {# line} other {# lines}}",
+    "matchedShare": "{share} matched",
+    "matchingNow": "matching · step {step} of {of}",
+    "template": "template “{name}” v. {version}",
+    "rulesVersion": "rules v. {version}",
+    "uploadedBy": "uploaded by {name} {date}",
+    "uploadedAt": "uploaded {date}",
+    "proportion": "Matched {matched}, exceptions {exceptions}, ignored {ignored}",
+    "download": "Download original",
+    "exceptionsByKind": "Open exceptions by kind",
+    "tableCaption": "Statement lines",
+    "empty": "The import has no lines.",
+    "matchingCell": "matching…",
+    "pages": "Line pages",
+    "firstPage": "To the start",
+    "nextPage": "Next 100 lines",
+    "close": "Close",
+    "whyLine": "Why line {line} looks like this",
+    "whyException": "Why this exception is here",
+    "policy": "Policy in the book: {number}",
+    "rawCaption": "The line as it is in the file",
+    "columns": {
+      "policy": "Policy number",
+      "client": "Client",
+      "kind": "Kind",
+      "date": "Date",
+      "premium": "Premium",
+      "amount": "Amount",
+      "expected": "Expected",
+      "delta": "Difference",
+      "status": "Status",
+      "method": "Method"
+    },
+    "statuses": {
+      "matched": "matched",
+      "suggested": "suggestion",
+      "unmatched": "unmatched",
+      "ignored": "ignored"
+    },
+    "methods": {
+      "normalized": "by number",
+      "fuzzy_confirmed": "confirmed suggestion",
+      "manual": "manually"
+    },
+    "exceptionKinds": {
+      "unknown_policy": "unknown policy",
+      "suggested_match": "suggested match",
+      "amount_mismatch": "different amount",
+      "unexpected_clawback": "unexpected clawback",
+      "missing_payment": "missing payment",
+      "duplicate_line": "duplicate line"
+    },
+    "rules": {
+      "strip_prefix": "remove the prefix “{arg}”",
+      "strip_suffix": "remove the suffix “{arg}”",
+      "remove_chars": "remove the characters “{arg}”",
+      "take_before": "keep the text before “{arg}”",
+      "take_after": "keep the text after “{arg}”",
+      "ltrim_zeros": "remove leading zeros",
+      "uppercase": "convert to upper case"
+    },
+    "explain": {
+      "pending": "This line is still being matched.",
+      "key": "Matched by policy number: “{raw}” gives the key {key}, which is in the book.",
+      "keyWithRules": "Matched by policy number: after {count, plural, one {# rule} other {# rules}} (v. {version}) “{raw}” gives the key {key}, which is in the book.",
+      "expected": {
+        "first_year": "We expected {expected}: {rate} (first year) of the premium {base}.",
+        "renewal": "We expected {expected}: {rate} (renewal, policy year {year}) of the premium {base}.",
+        "acquisition": "We expected {expected}: {rate} (acquisition) of the annual premium {base}."
+      },
+      "clawback": {
+        "ok": "The clawback is right: the policy ran {months} months, {expected} is returned.",
+        "policy_active": "A clawback, but the policy is still active in the book.",
+        "no_agreement": "A clawback, but the policy has no commission agreement.",
+        "nothing_due": "A clawback, but after {months} months in force nothing is returned any more.",
+        "amount": "The clawback is off: after {months} months in force {expected} should be returned."
+      },
+      "duplicate": "The same line already arrived in the statement for {period}. It does not count twice.",
+      "unknownNumber": "The number “{raw}” (key {key}) is not in the book.",
+      "ruleSuggestion": "{count, plural, one {The rule below would match it} other {The rules below would match it}} to a policy in the book — like the other lines in its group.",
+      "nameSuggestion": "The client name matches {score} and the premium fits: a suggestion to check; we did not match it ourselves.",
+      "notInBook": "We found nothing similar. Either the policy is missing from the book, or the statement writes the number differently."
     }
   }
 }

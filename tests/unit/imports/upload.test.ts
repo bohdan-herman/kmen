@@ -11,6 +11,7 @@ import { type UploadDeps, type UploadEvent, type UploadPlan, uploadStatement } f
 const ORG = "00000000-0000-4000-8000-000000000001";
 const FILE = "00000000-0000-4000-8000-0000000000f1";
 const IMPORT = "00000000-0000-4000-8000-0000000000a1";
+const JOB = "00000000-0000-4000-8000-0000000000b1";
 
 const plan: UploadPlan = {
   orgId: ORG,
@@ -45,7 +46,7 @@ function server(overrides: Partial<Record<"register" | "content" | "create" | "c
     content: () => reply(200, { status: "stored" }),
     create: () => reply(201, { importId: IMPORT, status: "created", receivedChunks: [] }),
     chunk: () => reply(200, { received: 2_000, duplicate: false }),
-    complete: () => reply(200, { status: "received", rowCount: 4_500, amountTotalMinor: 450_000 }),
+    complete: () => reply(202, { jobId: JOB, rowCount: 4_500, amountTotalMinor: 450_000 }),
     ...overrides,
   };
   const route = (url: string): string => {
@@ -133,7 +134,7 @@ describe("uploadStatement", () => {
         if (attempts === 1) return new TypeError("Failed to fetch");
         if (attempts === 2) return reply(429, { ok: false, code: "RATE_LIMITED" }, { "Retry-After": "10" });
         if (attempts === 3) return reply(502, {});
-        return reply(200, { status: "received", rowCount: 4_500, amountTotalMinor: 450_000 });
+        return reply(202, { jobId: JOB, rowCount: 4_500, amountTotalMinor: 450_000 });
       },
     });
     const { value, sleeps } = deps(fetch);
@@ -169,7 +170,7 @@ describe("uploadStatement", () => {
     const { fetch, calls } = server({
       complete: () => {
         completes += 1;
-        return completes === 1 ? reply(409, { ok: false, code: "CHUNKS_MISSING", missingChunks: [1] }) : reply(200, { status: "received", rowCount: 4_500, amountTotalMinor: 450_000 });
+        return completes === 1 ? reply(409, { ok: false, code: "CHUNKS_MISSING", missingChunks: [1] }) : reply(202, { jobId: JOB, rowCount: 4_500, amountTotalMinor: 450_000 });
       },
     });
     const { value } = deps(fetch);
@@ -192,5 +193,14 @@ describe("uploadStatement", () => {
     expect(await uploadStatement(plan, hash.value)).toEqual({ ok: false, failure: { kind: "rejected", code: "HASH_MISMATCH" } });
     const parser = deps(server().fetch, { chunk: () => Promise.resolve(null) });
     expect(await uploadStatement(plan, parser.value)).toEqual({ ok: false, failure: { kind: "rejected", code: "PARSER" } });
+  });
+});
+
+describe("uploadStatement after a reload", () => {
+  it("skips the chunks of an import that already has its lines and only completes it", async () => {
+    const { fetch, calls } = server({ create: () => reply(200, { importId: IMPORT, status: "matching", receivedChunks: [0, 1, 2] }) });
+    const { value } = deps(fetch);
+    expect(await uploadStatement(plan, value)).toEqual({ ok: true, importId: IMPORT, rowCount: 4_500 });
+    expect(chunkUrls(calls)).toEqual([]);
   });
 });

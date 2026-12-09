@@ -75,15 +75,30 @@ test.describe("statement import (US-11)", () => {
     await expectAccessible(page);
 
     await page.getByRole("button", { name: "Importovat 11 výpisů" }).click();
-    await expect(page.getByText(/^5\s712 řádků nahráno ve 11 výpisech\./)).toBeVisible({ timeout: 90_000 });
-    await expect(files.getByText(/^Nahráno · .* · čeká na párování$/)).toHaveCount(11);
+    // Upload, then the matching jobs run on the local queue (ADR 0011); the brokerage has no book yet, so nothing matches.
+    await expect(page.getByRole("heading", { name: /^5\s712 řádků · [\d,]+\s?%\s?spárováno · [\d\s]+ výjim\S* v \d+ skupin/ })).toBeVisible({ timeout: 120_000 });
+    await expect(files.getByText(/^Hotovo · [\d,]+\s?%\s?spárováno · /)).toHaveCount(11);
+    await expect(page.getByRole("table", { name: "Výsledek párování po souborech" }).getByRole("row")).toHaveCount(12);
     await expectAccessible(page);
 
-    await page.getByRole("link", { name: "Otevřít výpisy" }).click();
+    await expect(page.getByRole("link", { name: "Otevřít výpisy" })).toHaveAttribute("href", `/app/${orgId}/statements?month=2026-11`);
+
+    // The import summary and a line's explanation (04-screens §5, US-20).
+    await page.getByRole("table", { name: "Výsledek párování po souborech" }).getByRole("link", { name: /Lipova_2026-11\.xlsx/ }).click();
+    await expect(page.getByRole("heading", { name: /^Lipová pojišťovna, a\.s\. · listopad\s2026$/ })).toBeVisible();
+    await expect(page.getByText(/^1\s412 řádků · [\d,]+\s?%\s?spárováno · /)).toBeVisible();
+    const linesTable = page.getByRole("table", { name: "Řádky výpisu" });
+    await expect(linesTable.getByRole("row")).toHaveCount(101);
+    await linesTable.getByRole("link").first().click();
+    await expect(page.getByRole("heading", { name: "Proč je tu tato výjimka" })).toBeVisible();
+    await expect(page.getByText(/^Číslo „.+“ \(klíč .+\) v kmeni není\.$/)).toBeVisible();
+    await expectAccessible(page);
+
+    await page.getByRole("link", { name: "← Zpět na výpisy" }).click();
     await expect(page).toHaveURL(new RegExp(`/app/${orgId}/statements\\?month=2026-11$`));
     const viewport = page.viewportSize();
     if (viewport !== null && viewport.width >= 768) {
-      const cell = page.getByRole("button", { name: /^Lipová pojišťovna, a\.s\., listopad\s2026: nahráno · čeká na párování$/ });
+      const cell = page.getByRole("button", { name: /^Lipová pojišťovna, a\.s\., listopad\s2026: přijato a spárováno$/ });
       await cell.click();
       const download = page.getByRole("dialog").getByRole("link", { name: "Stáhnout originál" });
       const href = (await download.getAttribute("href")) ?? "";

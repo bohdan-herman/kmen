@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { FileRow } from "@/features/imports/components/file-row";
-import { type FileEntry, newEntry } from "@/features/imports/components/import-state";
+import { type FileEntry, type FilePhase, newEntry } from "@/features/imports/components/import-state";
 import { MapperDialog, sampleLabels } from "@/features/imports/components/mapper-dialog";
 import type { ParsedFile } from "@/features/imports/components/parser-client";
 import { PreviewTable } from "@/features/imports/components/preview-table";
@@ -105,9 +105,21 @@ describe("FileRow", () => {
     expect(screen.queryByRole("button", { name: /Odebrat/ })).toBeNull();
   });
 
+  it("shows the matching step as a progress bar that only the job moves", () => {
+    row(entry({ kind: "matching", importId: "imp", rowCount: 10, progress: { step: 6, of: 8 } }));
+    expect(screen.getByRole("progressbar", { name: "Párování · krok 6 z 8" })).toHaveAttribute("aria-valuenow", "75");
+    expect(screen.queryByRole("button", { name: /Odebrat/ })).toBeNull();
+  });
+
   it.each([
     [{ kind: "paused" } as const, "Pozastaveno — bez připojení. Pokračuje samo."],
-    [{ kind: "done", rowCount: 1_412 } as const, /^Nahráno · 1\s412 řádků · čeká na párování$/],
+    [{ kind: "matching", importId: "imp", rowCount: 1_412, progress: null } as const, "Párování · čeká ve frontě"],
+    [{ kind: "done", importId: "imp", rowCount: 1_412, summary: null } as const, /^Nahráno · 1\s412 řádků · párování běží na pozadí$/],
+    [
+      { kind: "done", importId: "imp", rowCount: 1_412, summary: { totalLines: 1_412, matchedCount: 1_396, exceptionCount: 18, groupKeys: ["amount_mismatch"] } } satisfies FilePhase,
+      /^Hotovo · 98,9\s%\s?spárováno · 18 výjimek$/,
+    ],
+    [{ kind: "failed", failure: { kind: "matching" } } as const, "Import selhal: párování se nepodařilo dokončit. Zkuste to znovu."],
     [{ kind: "failed", failure: { kind: "period_closed" } } as const, "Import selhal: měsíc je uzavřený."],
     [{ kind: "failed", failure: { kind: "totals", field: "rows", server: 9, file: 10 } } as const, "Import selhal: počet řádků nesedí (server 9, soubor 10)."],
   ])("states %o in words", (phase, text) => {

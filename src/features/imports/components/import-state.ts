@@ -1,13 +1,15 @@
 import { MAX_FILE_BYTES } from "@/features/imports/schemas";
 
+import type { MatchProgress, MatchSummary } from "./match-poll";
 import type { ParsedFile, ParserFailure } from "./parser-client";
 import type { UploadEvent, UploadFailure } from "./upload";
 
 /**
  * The import page's per-file state machine (03-components §27, 04-screens §4):
  * queued → reading → parsed (ready / needs insurer / needs mapping) →
- * registering → uploading ⇄ paused → completing → done, with failures that
- * keep the file in the list together with what to do about it.
+ * registering → uploading ⇄ paused → completing → matching → done, with
+ * failures that keep the file in the list together with what to do about it.
+ * `done` without a summary means matching carries on in the background.
  */
 export type FilePhase =
   | { kind: "queued" }
@@ -18,7 +20,8 @@ export type FilePhase =
   | { kind: "uploading"; chunk: number; total: number }
   | { kind: "paused" }
   | { kind: "completing" }
-  | { kind: "done"; rowCount: number }
+  | { kind: "matching"; importId: string; rowCount: number; progress: MatchProgress | null }
+  | { kind: "done"; importId: string; rowCount: number; summary: MatchSummary | null }
   | { kind: "failed"; failure: UploadFailure };
 
 export interface FileEntry {
@@ -49,7 +52,9 @@ export type ImportAction =
   | { type: "parsed"; id: string; parsed: ParsedFile; ms: number | null }
   | { type: "unreadable"; id: string; code: ParserFailure }
   | { type: "upload"; id: string; event: UploadEvent }
-  | { type: "done"; id: string; rowCount: number }
+  | { type: "matching"; id: string; importId: string; rowCount: number }
+  | { type: "matchProgress"; id: string; progress: MatchProgress }
+  | { type: "done"; id: string; importId: string; rowCount: number; summary: MatchSummary | null }
   | { type: "failed"; id: string; failure: UploadFailure }
   | { type: "retry"; id: string; idempotencyKey: string };
 
@@ -111,8 +116,17 @@ export function importReducer(state: ImportState, action: ImportAction): ImportS
         phase: phaseFor(action.event, entry.phase),
         duplicateUploadedAt: action.event.type === "duplicate" ? action.event.uploadedAt : entry.duplicateUploadedAt,
       }));
+    case "matching":
+      return update(state, action.id, (entry) => ({ ...entry, phase: { kind: "matching", importId: action.importId, rowCount: action.rowCount, progress: null } }));
+    case "matchProgress":
+      // Progress only moves forward: a late answer never takes the bar back (04-screens §4).
+      return update(state, action.id, (entry) =>
+        entry.phase.kind === "matching" && (entry.phase.progress === null || action.progress.step >= entry.phase.progress.step)
+          ? { ...entry, phase: { ...entry.phase, progress: action.progress } }
+          : entry,
+      );
     case "done":
-      return update(state, action.id, (entry) => ({ ...entry, phase: { kind: "done", rowCount: action.rowCount } }));
+      return update(state, action.id, (entry) => ({ ...entry, phase: { kind: "done", importId: action.importId, rowCount: action.rowCount, summary: action.summary } }));
     case "failed":
       return update(state, action.id, (entry) => ({ ...entry, phase: { kind: "failed", failure: action.failure } }));
     case "retry":
@@ -127,7 +141,7 @@ export function isImportable(entry: FileEntry): boolean {
 }
 
 export function isBusy(entry: FileEntry): boolean {
-  return ["registering", "uploading", "paused", "completing"].includes(entry.phase.kind);
+  return ["registering", "uploading", "paused", "completing", "matching"].includes(entry.phase.kind);
 }
 
 /** The header totals of the files that will be imported (04-screens §4 hierarchy 3). */

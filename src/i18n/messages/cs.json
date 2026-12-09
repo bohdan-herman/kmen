@@ -267,8 +267,8 @@
     "monthSwitch": "Měsíc",
     "legend": "Legenda",
     "states": {
-      "received": "přijato",
-      "imported": "nahráno · čeká na párování",
+      "received": "přijato a spárováno",
+      "imported": "nahráno · páruje se",
       "waiting": "čeká na import",
       "uploading": "nahrává se",
       "missing": "chybí",
@@ -276,7 +276,7 @@
       "failed": "import selhal",
       "notExpected": "neočekává se"
     },
-    "legendLine": "● přijato · ○ čeká na import · — chybí · ! po termínu (den výpisu + 3 dny)",
+    "legendLine": "● přijato a spárováno · ○ čeká na import · — chybí · ! po termínu (den výpisu + 3 dny)",
     "cellLabel": "{insurer}, {month}: {state}",
     "rows": "{count, plural, one {# řádek} few {# řádky} other {# řádků}}",
     "uploadedBy": "Nahrál(a) {name} {date}",
@@ -288,7 +288,9 @@
     "discardConfirm": "Zahodit",
     "discardFailed": "Soubor se nepodařilo zahodit. Zkuste to znovu.",
     "periodClosed": "Měsíc {month} je uzavřený; změny jdou jen opravou v otevřeném období.",
-    "sample": "ukázka"
+    "sample": "ukázka",
+    "openImport": "Otevřít import",
+    "matchedShare": "{share, number, ::percent .0} spárováno"
   },
   "Import": {
     "title": "Importovat výpisy · {month}",
@@ -320,8 +322,11 @@
       "uploading": "Nahrávám · dávka {chunk} z {total}",
       "paused": "Pozastaveno — bez připojení. Pokračuje samo.",
       "completing": "Kontroluji součty…",
-      "done": "Nahráno · {rows} · čeká na párování",
-      "failed": "Import selhal: {reason}"
+      "done": "Nahráno · {rows} · párování běží na pozadí",
+      "failed": "Import selhal: {reason}",
+      "matchingQueued": "Párování · čeká ve frontě",
+      "matching": "Párování · krok {step} z {of}",
+      "matched": "Hotovo · {matched} spárováno · {exceptions}"
     },
     "failure": {
       "too_large": "Soubor má {size}; limit je 15 MB.",
@@ -340,7 +345,8 @@
       "network": "spojení se nepodařilo obnovit.",
       "periodClosed": "měsíc je uzavřený.",
       "rejected": "server soubor odmítl ({code}).",
-      "unavailable": "služba je dočasně nedostupná."
+      "unavailable": "služba je dočasně nedostupná.",
+      "matching": "párování se nepodařilo dokončit. Zkuste to znovu."
     },
     "chooseInsurer": "Vybrat pojišťovnu",
     "changeEncoding": "Změnit kódování",
@@ -366,9 +372,8 @@
       "matching": "Párování",
       "done": "Hotovo"
     },
-    "stepMatchingLater": "čeká na párování",
+    "stepMatchingLater": "běží na pozadí",
     "counts": "{rows} se importuje · {skipped, plural, =0 {nic se nepřeskakuje} one {# přeskočen kvůli chybě} few {# přeskočeny kvůli chybě} other {# přeskočeno kvůli chybě}} · {amount}",
-    "summary": "{rows} nahráno ve {files, plural, one {# výpisu} other {# výpisech}}. Párování přijde v další fázi.",
     "fields": {
       "policyNumber": "Číslo smlouvy",
       "clientName": "Pojistník",
@@ -430,6 +435,102 @@
       "saving": "Ukládám…",
       "saveFailed": "Šablonu se nepodařilo uložit. Zkuste to znovu.",
       "needsInsurer": "Vyberte pojišťovnu, ke které šablona patří."
+    },
+    "summaryPending": "{rows} nahráno. Párování běží na pozadí — výsledek najdete ve výpisech.",
+    "summaryMatched": "{rows} · {matched} spárováno · {exceptions} v {groups, plural, one {# skupině} other {# skupinách}}",
+    "summaryTable": "Výsledek párování po souborech",
+    "summaryFile": "Soubor",
+    "summaryMatchedShare": "Spárováno",
+    "summaryExceptions": "Výjimky",
+    "exceptions": "{count, plural, one {# výjimka} few {# výjimky} other {# výjimek}}"
+  },
+  "Lines": {
+    "metaTitle": "Import výpisu",
+    "managersOnly": "Tuto část vidí jen manažeři.",
+    "back": "← Zpět na výpisy",
+    "title": "{insurer} · {month}",
+    "rows": "{count, plural, one {# řádek} few {# řádky} other {# řádků}}",
+    "matchedShare": "{share} spárováno",
+    "matchingNow": "párování · krok {step} z {of}",
+    "template": "šablona „{name}“ v. {version}",
+    "rulesVersion": "pravidla v. {version}",
+    "uploadedBy": "nahrál(a) {name} {date}",
+    "uploadedAt": "nahráno {date}",
+    "proportion": "Spárováno {matched}, výjimky {exceptions}, ignorováno {ignored}",
+    "download": "Stáhnout originál",
+    "exceptionsByKind": "Otevřené výjimky podle druhu",
+    "tableCaption": "Řádky výpisu",
+    "empty": "Import nemá žádné řádky.",
+    "matchingCell": "párování…",
+    "pages": "Stránky řádků",
+    "firstPage": "Na začátek",
+    "nextPage": "Dalších 100 řádků",
+    "close": "Zavřít",
+    "whyLine": "Proč je řádek {line} takhle",
+    "whyException": "Proč je tu tato výjimka",
+    "policy": "Smlouva v kmeni: {number}",
+    "rawCaption": "Řádek, jak je v souboru",
+    "columns": {
+      "policy": "Číslo smlouvy",
+      "client": "Klient",
+      "kind": "Druh",
+      "date": "Datum",
+      "premium": "Pojistné",
+      "amount": "Částka",
+      "expected": "Očekáváno",
+      "delta": "Rozdíl",
+      "status": "Stav",
+      "method": "Způsob"
+    },
+    "statuses": {
+      "matched": "spárováno",
+      "suggested": "návrh",
+      "unmatched": "nespárováno",
+      "ignored": "ignorováno"
+    },
+    "methods": {
+      "normalized": "podle čísla",
+      "fuzzy_confirmed": "potvrzený návrh",
+      "manual": "ručně"
+    },
+    "exceptionKinds": {
+      "unknown_policy": "neznámá smlouva",
+      "suggested_match": "návrh spárování",
+      "amount_mismatch": "jiná částka",
+      "unexpected_clawback": "nečekané storno",
+      "missing_payment": "chybějící platba",
+      "duplicate_line": "duplicitní řádek"
+    },
+    "rules": {
+      "strip_prefix": "odstranit předponu „{arg}“",
+      "strip_suffix": "odstranit příponu „{arg}“",
+      "remove_chars": "odstranit znaky „{arg}“",
+      "take_before": "vzít text před „{arg}“",
+      "take_after": "vzít text za „{arg}“",
+      "ltrim_zeros": "odstranit úvodní nuly",
+      "uppercase": "převést na velká písmena"
+    },
+    "explain": {
+      "pending": "Řádek se ještě páruje.",
+      "key": "Spárováno podle čísla smlouvy: „{raw}“ dává klíč {key}, který je v kmeni.",
+      "keyWithRules": "Spárováno podle čísla smlouvy: „{raw}“ dává po {count, plural, one {# pravidle} other {# pravidlech}} (v. {version}) klíč {key}, který je v kmeni.",
+      "expected": {
+        "first_year": "Očekávali jsme {expected}: {rate} (první rok) z pojistného {base}.",
+        "renewal": "Očekávali jsme {expected}: {rate} (následná, {year}. rok smlouvy) z pojistného {base}.",
+        "acquisition": "Očekávali jsme {expected}: {rate} (získatelská) z ročního pojistného {base}."
+      },
+      "clawback": {
+        "ok": "Storno sedí: smlouva trvala {months} měs., vrací se {expected}.",
+        "policy_active": "Storno, ale smlouva je podle kmene stále aktivní.",
+        "no_agreement": "Storno, ale ke smlouvě chybí provizní ujednání.",
+        "nothing_due": "Storno, ale po {months} měsících trvání se už nic nevrací.",
+        "amount": "Storno nesedí: po {months} měsících trvání se má vracet {expected}."
+      },
+      "duplicate": "Stejný řádek už přišel ve výpisu za {period}. Nepočítá se podruhé.",
+      "unknownNumber": "Číslo „{raw}“ (klíč {key}) v kmeni není.",
+      "ruleSuggestion": "{count, plural, one {Pravidlo níže by ho spárovalo} other {Pravidla níže by ho spárovala}} se smlouvou v kmeni — stejně jako další řádky ve skupině.",
+      "nameSuggestion": "Jméno klienta se shoduje z {score} a pojistné sedí: návrh ke kontrole, nespárovali jsme ho sami.",
+      "notInBook": "Nic podobného jsme nenašli. Chybí smlouva v kmeni, nebo je číslo ve výpisu jinak."
     }
   }
 }

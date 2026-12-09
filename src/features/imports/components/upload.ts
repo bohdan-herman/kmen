@@ -12,7 +12,9 @@ export type UploadFailure =
   | { kind: "period_closed" }
   | { kind: "rejected"; code: string }
   | { kind: "network" }
-  | { kind: "unavailable" };
+  | { kind: "unavailable" }
+  /** The matching job gave up (dead); completing again revives it. */
+  | { kind: "matching" };
 
 export type UploadEvent =
   | { type: "registering" }
@@ -142,7 +144,7 @@ async function uploadChunks(plan: UploadPlan, deps: UploadDeps, importId: string
   await Promise.all(Array.from({ length: CHUNKS_IN_FLIGHT }, worker));
 }
 
-/** One file from registration to `received`. */
+/** One file from registration to a queued matching job (`complete` → 202). */
 export async function uploadStatement(plan: UploadPlan, deps: UploadDeps): Promise<UploadResult> {
   try {
     deps.onEvent({ type: "registering" });
@@ -194,7 +196,8 @@ export async function uploadStatement(plan: UploadPlan, deps: UploadDeps): Promi
       ),
     );
     const importId = String(created.importId);
-    if (created.status !== "received") {
+    // An import that already has all its lines (a resumed upload) goes straight to complete.
+    if (!["received", "matching", "ready"].includes(String(created.status))) {
       const received = new Set(Array.isArray(created.receivedChunks) ? created.receivedChunks.filter((index): index is number => typeof index === "number") : []);
       await uploadChunks(plan, deps, importId, received);
     }
