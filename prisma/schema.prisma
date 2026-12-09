@@ -651,6 +651,8 @@ model Client {
   advisorId   String       @map("advisor_id") @db.Uuid
   kind        ClientKind
   displayName String       @map("display_name")
+  /// Generated: app.fold_czech(display_name) — diacritic-insensitive search. Never written.
+  nameSearch  String?      @default(dbgenerated("app.fold_czech(display_name)")) @map("name_search")
   /// Company id (IČO), 8 digits with mod-11 checksum; null for people.
   ico         String?      @db.Char(8)
   email       String?
@@ -667,6 +669,7 @@ model Client {
   @@index([orgId, displayName, id])
   // Client search and fuzzy-match candidates (pg_trgm).
   @@index([displayName(ops: raw("gin_trgm_ops"))], type: Gin, map: "clients_display_name_trgm_idx")
+  @@index([nameSearch(ops: raw("gin_trgm_ops"))], type: Gin, map: "clients_name_search_trgm_idx")
   @@map("clients")
   @@schema("public")
 }
