@@ -233,9 +233,14 @@ export async function seedDomain(owner: PrismaClient, world: World): Promise<See
     insurerAndImport(owner, world, world.orgX, world.ownerX),
     insurerAndImport(owner, world, world.orgY, world.ownerY),
   ]);
+  // Payout snapshots are accepted only while their period is closing (migration
+  // ledger_close); the fixture's periods stay open for every other table.
+  const periods = { id: { in: [world.periodX, world.periodY] } };
+  await owner.period.updateMany({ where: periods, data: { status: "closing" } });
   const a = await book(owner, world, refsX, world.advisorIdA, 1);
   const b = await book(owner, world, refsX, world.advisorIdB, 2);
   const y = await book(owner, world, refsY, world.houseY, 1);
+  await owner.period.updateMany({ where: periods, data: { status: "open" } });
   const [wideX, wideY] = await Promise.all([orgWideRows(owner, refsX), orgWideRows(owner, refsY)]);
 
   const assignedToB = await owner.exception.create({

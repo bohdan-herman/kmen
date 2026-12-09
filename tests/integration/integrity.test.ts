@@ -7,6 +7,7 @@ import { Prisma } from "@/server/db/generated/client";
 import { sqlStateOf } from "../support/errors";
 import { sha256Hex } from "../support/fixtures";
 import { setupIsolationWorld } from "../support/isolation";
+import { createImportWithLines, createInsurer } from "../support/matching-book";
 
 const h = setupIsolationWorld();
 
@@ -20,27 +21,70 @@ async function sqlState(promise: Promise<unknown>): Promise<string | undefined> 
 }
 
 describe("closed periods (ADR 0010, T-DB-07)", () => {
+  // Each scenario has a month of its own: a closed period can never be reopened.
+  async function closedMonth(month: string, code: string) {
+    const { managerX, orgX, ownerX } = h.world();
+    const owner = h.owner();
+    const insurer = await createInsurer(owner, orgX, code);
+    const { importId, lineIds } = await createImportWithLines(owner, orgX, managerX, insurer, month, [{ number: `${code}-1`, amountMinor: 100_00n }], "received");
+    const lineId = lineIds[0] ?? "";
+    const exception = await owner.exception.create({
+      data: {
+        orgId: orgX,
+        importId,
+        insurerId: insurer.insurerId,
+        period: new Date(`${month}T00:00:00Z`),
+        kind: "unknown_policy",
+        groupKey: "unknown_policy:not_in_book",
+        dedupeKey: `unknown_policy:${lineId}`,
+        lineId,
+        detail: {},
+      },
+    });
+    const period = await owner.period.create({ data: { orgId: orgX, month: new Date(`${month}T00:00:00Z`), status: "closed", closedAt: new Date(), closedById: ownerX } });
+    return { periodId: period.id, lineId, exceptionId: exception.id };
+  }
+
   it("reject every change to their lines, exceptions and adjustments, even by managers", async () => {
-    const { managerX, orgX, periodX, advisorIdA } = h.world();
-    const seed = h.seed();
-    await h.owner().period.update({ where: { id: periodX }, data: { status: "closed" } });
-    try {
-      const changes = [
-        h.attempt(managerX, orgX, (tx) => tx.statementLine.update({ where: { id: seed.lines.xA }, data: { matchStatus: "ignored" } })),
-        h.attempt(managerX, orgX, (tx) => tx.statementLine.delete({ where: { id: seed.lines.xA } })),
-        h.attempt(managerX, orgX, (tx) => tx.exception.update({ where: { id: seed.exceptions.xA }, data: { note: "x" } })),
-        h.attempt(managerX, orgX, (tx) =>
-          tx.adjustment.createMany({
-            data: [{ orgId: orgX, periodId: periodX, advisorId: advisorIdA, amountMinor: 1n, reason: "Pozdě", createdById: managerX }],
-          }),
-        ),
-      ];
-      for (const outcome of await Promise.all(changes)) {
-        expect(!outcome.ok && sqlStateOf(outcome.error)).toBe("55000");
-      }
-    } finally {
-      await h.owner().period.update({ where: { id: periodX }, data: { status: "open" } });
+    const { managerX, orgX, advisorIdA } = h.world();
+    const closed = await closedMonth("2026-08-01", "ITA");
+    const changes = [
+      h.attempt(managerX, orgX, (tx) => tx.statementLine.update({ where: { id: closed.lineId }, data: { matchStatus: "ignored" } })),
+      h.attempt(managerX, orgX, (tx) => tx.statementLine.delete({ where: { id: closed.lineId } })),
+      h.attempt(managerX, orgX, (tx) => tx.exception.update({ where: { id: closed.exceptionId }, data: { note: "x" } })),
+      h.attempt(managerX, orgX, (tx) =>
+        tx.adjustment.createMany({
+          data: [{ orgId: orgX, periodId: closed.periodId, advisorId: advisorIdA, amountMinor: 1n, reason: "Pozdě", createdById: managerX }],
+        }),
+      ),
+    ];
+    for (const outcome of await Promise.all(changes)) {
+      expect(!outcome.ok && sqlStateOf(outcome.error)).toBe("55000");
     }
+  });
+
+  it("are final: the period row cannot be reopened or edited, even by the owner role", async () => {
+    const { managerX, orgX } = h.world();
+    const closed = await closedMonth("2026-07-01", "ITB");
+    expect(await sqlState(h.owner().period.update({ where: { id: closed.periodId }, data: { status: "open" } }))).toBe("55000");
+    expect(await sqlState(h.owner().period.update({ where: { id: closed.periodId }, data: { version: { increment: 1 } } }))).toBe("55000");
+    const outcome = await h.attempt(managerX, orgX, (tx) => tx.period.update({ where: { id: closed.periodId }, data: { status: "open" } }));
+    expect(!outcome.ok && sqlStateOf(outcome.error)).toBe("55000");
+  });
+
+  it("take payout snapshots only while the period is closing", async () => {
+    const { orgX, advisorIdA, advisorIdB } = h.world();
+    const owner = h.owner();
+    const period = await owner.period.create({ data: { orgId: orgX, month: new Date("2026-06-01T00:00:00Z") } });
+    const snapshot = (advisorId: string) =>
+      owner.payoutSnapshot.create({
+        data: { orgId: orgX, periodId: period.id, advisorId, grossCommissionMinor: 0n, clawbacksMinor: 0n, adjustmentsMinor: 0n, splitBp: 0, advisorShareMinor: 0n, lineCount: 0 },
+      });
+    expect(await sqlState(snapshot(advisorIdA))).toBe("55000");
+    await owner.period.update({ where: { id: period.id }, data: { status: "closing" } });
+    expect(await sqlState(snapshot(advisorIdA))).toBeUndefined();
+    await owner.period.update({ where: { id: period.id }, data: { status: "closed" } });
+    expect(await sqlState(snapshot(advisorIdB))).toBe("55000");
   });
 });
 

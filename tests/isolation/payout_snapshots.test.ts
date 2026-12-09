@@ -12,9 +12,13 @@ describeTableIsolation("payout_snapshots", {
     allowed: {},
   },
   remove: { run: async (tx, id) => (await tx.payoutSnapshot.deleteMany({ where: { id } })).count, allowed: {} },
+  // Snapshots are written only while their period is closing (inside the
+  // close transaction); the attempt puts the period there first, which RLS
+  // allows managers only.
   insert: {
-    run: (tx, s) =>
-      tx.payoutSnapshot.create({
+    run: async (tx, s) => {
+      await tx.period.updateMany({ where: { id: s.periodId }, data: { status: "closing" } });
+      return tx.payoutSnapshot.create({
         data: {
           orgId: s.orgId,
           periodId: s.periodId,
@@ -26,7 +30,8 @@ describeTableIsolation("payout_snapshots", {
           advisorShareMinor: 0n,
           lineCount: 0,
         },
-      }),
+      });
+    },
     allowed: ["owner", "manager"],
   },
 });
