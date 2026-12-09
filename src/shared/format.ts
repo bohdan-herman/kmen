@@ -21,3 +21,41 @@ export function formatDate(date: Date, locale: UiLocale): string {
       : { day: "numeric", month: "short", year: "numeric", timeZone: TIME_ZONE };
   return new Intl.DateTimeFormat(FORMAT_LOCALE[locale], options).format(date).replaceAll(" ", NBSP);
 }
+
+/** `2 184 310,40 Kč` (cs) · `CZK 2,184,310.40` (en): money is stored in haléře (ADR 0010). */
+export function formatMoneyMinor(minor: number, locale: UiLocale): string {
+  return new Intl.NumberFormat(FORMAT_LOCALE[locale], { style: "currency", currency: "CZK", currencyDisplay: locale === "cs" ? "symbol" : "code" }).format(minor / 100);
+}
+
+/** `1 412` (cs) · `1,412` (en). */
+export function formatCount(value: number, locale: UiLocale): string {
+  return new Intl.NumberFormat(FORMAT_LOCALE[locale]).format(value);
+}
+
+/** `15,0 MB` (cs) · `15.0 MB` (en); decimal megabytes, as file managers show them. */
+export function formatFileSize(bytes: number, locale: UiLocale): string {
+  if (bytes < 1_000_000) {
+    return `${new Intl.NumberFormat(FORMAT_LOCALE[locale], { maximumFractionDigits: 0 }).format(Math.max(1, Math.round(bytes / 1_000)))}${NBSP}kB`;
+  }
+  return `${new Intl.NumberFormat(FORMAT_LOCALE[locale], { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bytes / 1_000_000)}${NBSP}MB`;
+}
+
+/** `listopad 2026` (cs, nominative — the standalone name) · `November 2026` (en) for a `YYYY-MM` month. */
+export function formatMonth(month: string, locale: UiLocale): string {
+  const date = new Date(`${month}-01T00:00:00.000Z`);
+  if (locale === "cs") {
+    return `${CS_MONTHS[date.getUTCMonth()] ?? ""}${NBSP}${date.getUTCFullYear()}`;
+  }
+  return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
+}
+
+/** `čer 26` / `Jun 26`: the library grid's column heads. */
+export function formatMonthShort(month: string, locale: UiLocale): string {
+  const date = new Date(`${month}-01T00:00:00.000Z`);
+  const name = locale === "cs" ? (CS_MONTHS_SHORT[date.getUTCMonth()] ?? "") : new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(date);
+  return `${name}${NBSP}${String(date.getUTCFullYear()).slice(2)}`;
+}
+
+const CS_MONTHS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"];
+const CS_MONTHS_SHORT = ["led", "úno", "bře", "dub", "kvě", "čer", "čvc", "srp", "zář", "říj", "lis", "pro"];
+

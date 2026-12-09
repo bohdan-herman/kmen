@@ -14,7 +14,7 @@ const MODAL =
   "flex max-h-11/12 w-full flex-col rounded-t-lg bg-raised shadow-dialog outline-none transition duration-(--k-dur-3) ease-enter " +
   "md:rounded-lg data-entering:translate-y-(--k-shift-md) data-exiting:translate-y-(--k-shift-md) data-exiting:duration-(--k-dur-2)";
 
-const WIDTHS = { sm: "md:max-w-dialog-sm", md: "md:max-w-dialog-md" } as const;
+const WIDTHS = { sm: "md:max-w-dialog-sm", md: "md:max-w-dialog-md", lg: "md:max-w-dialog-lg" } as const;
 
 interface AppDialogProps {
   title: string;
