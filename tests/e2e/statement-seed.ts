@@ -43,7 +43,7 @@ export async function seedInsurers(orgId: string): Promise<Record<string, string
       for (const [position, rule] of (RULES[insurer.code] ?? []).entries()) {
         await client.query(
           "INSERT INTO public.normalization_rules (org_id, insurer_id, position, op, arg, created_by_id, updated_at) VALUES ($1, $2, $3, $4::public.normalization_op, $5, $6, now())",
-          [orgId, id, position, rule.op, rule.arg ?? null, ownerId],
+          [orgId, id, position + 1, rule.op, rule.arg ?? null, ownerId],
         );
       }
     }

@@ -118,7 +118,8 @@
     "members": "Members",
     "profile": "Profile",
     "organization": "Organisation",
-    "ownerOnly": "Only the organisation's owner can see this part. Ask them to change your role."
+    "ownerOnly": "Only the organisation's owner can see this part. Ask them to change your role.",
+    "rules": "Rules"
   },
   "Members": {
     "title": "Members",
@@ -532,5 +533,23 @@
       "nameSuggestion": "The client name matches {score} and the premium fits: a suggestion to check; we did not match it ourselves.",
       "notInBook": "We found nothing similar. Either the policy is missing from the book, or the statement writes the number differently."
     }
+  },
+  "Rules": {
+    "title": "Policy number rules",
+    "lead": "Insurers write policy numbers their own way. Rules turn them into the key that matches lines to the book. They apply top to bottom; after every change the insurer's open statements are matched again.",
+    "managersOnly": "Managers maintain the rules.",
+    "noInsurers": "Add insurers first.",
+    "version": "Rules version {version}",
+    "empty": "No rules — numbers only lose spaces, dashes and leading zeros. Rules come from “unknown policy” exceptions.",
+    "off": "off",
+    "moveUp": "Move up: {rule}",
+    "moveDown": "Move down: {rule}",
+    "disable": "Turn off",
+    "enable": "Turn on",
+    "failed": "The change could not be saved. The rules are as they were.",
+    "testLabel": "Try a policy number",
+    "testHint": "Type a number as the statement writes it to see its key.",
+    "testResult": "{raw} → {key}",
+    "noKey": "(empty key)"
   }
 }

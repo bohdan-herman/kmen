@@ -1,0 +1,30 @@
+import { asDistinctClient, expect, expectAccessible, signUp, test, uniqueEmail } from "./fixtures";
+import { seedInsurers } from "./statement-seed";
+
+/** Settings › Rules (roadmap M3.2, US-23) against the Worker build. */
+
+test.beforeEach(async ({ page, baseURL }) => {
+  await asDistinctClient(page, baseURL);
+});
+
+test("a manager sees each insurer's rules in plain words, tries a number and switches a rule off", async ({ page, problems }) => {
+  const orgId = await signUp(page, { name: "Petra Dvořáková", org: "Javor & Partneři s.r.o.", email: uniqueEmail("rules") });
+  await seedInsurers(orgId);
+  await page.goto(`/app/${orgId}/settings/rules`);
+  await expect(page.getByRole("heading", { level: 1, name: "Pravidla čísel smluv" })).toBeVisible();
+  await expectAccessible(page);
+
+  const skalni = page.getByRole("region", { name: /Skalní pojišťovna/ });
+  const firstRule = skalni.getByRole("listitem").first();
+  await expect(firstRule).toBeVisible();
+  await skalni.getByRole("textbox", { name: "Vyzkoušet číslo smlouvy" }).fill("SK 0012345 01");
+  await expect(skalni.getByText(/^SK 0012345 01 → /)).toBeVisible();
+
+  await firstRule.getByRole("button", { name: "Vypnout" }).click();
+  await expect(firstRule.getByText("vypnuto")).toBeVisible();
+  await page.reload();
+  await expect(skalni.getByText("Verze pravidel 2")).toBeVisible();
+  await expect(skalni.getByRole("listitem").first().getByRole("button", { name: "Zapnout" })).toBeVisible();
+  await expectAccessible(page);
+  expect(problems).toEqual([]);
+});

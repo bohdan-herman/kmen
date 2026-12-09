@@ -118,7 +118,8 @@
     "members": "Členové",
     "profile": "Profil",
     "organization": "Organizace",
-    "ownerOnly": "Tuto část vidí jen vlastník organizace. Požádejte ho o změnu role."
+    "ownerOnly": "Tuto část vidí jen vlastník organizace. Požádejte ho o změnu role.",
+    "rules": "Pravidla"
   },
   "Members": {
     "title": "Členové",
@@ -532,5 +533,23 @@
       "nameSuggestion": "Jméno klienta se shoduje z {score} a pojistné sedí: návrh ke kontrole, nespárovali jsme ho sami.",
       "notInBook": "Nic podobného jsme nenašli. Chybí smlouva v kmeni, nebo je číslo ve výpisu jinak."
     }
+  },
+  "Rules": {
+    "title": "Pravidla čísel smluv",
+    "lead": "Pojišťovny píší čísla smluv po svém. Pravidla je převádějí na klíč, podle kterého se řádky párují s kmenem. Platí v pořadí shora; po každé změně se otevřené výpisy pojišťovny přepárují.",
+    "managersOnly": "Pravidla spravují manažeři.",
+    "noInsurers": "Nejdřív přidejte pojišťovny.",
+    "version": "Verze pravidel {version}",
+    "empty": "Žádná pravidla — čísla se jen zbaví mezer, pomlček a úvodních nul. Pravidla vznikají z výjimek „neznámá smlouva“.",
+    "off": "vypnuto",
+    "moveUp": "Posunout výš: {rule}",
+    "moveDown": "Posunout níž: {rule}",
+    "disable": "Vypnout",
+    "enable": "Zapnout",
+    "failed": "Změnu se nepodařilo uložit. Pravidla jsou tak, jak byla.",
+    "testLabel": "Vyzkoušet číslo smlouvy",
+    "testHint": "Napište číslo, jak je ve výpisu, a uvidíte klíč.",
+    "testResult": "{raw} → {key}",
+    "noKey": "(prázdný klíč)"
   }
 }
