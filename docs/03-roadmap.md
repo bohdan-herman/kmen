@@ -303,7 +303,7 @@ e2e close period.
 
 **Goal:** the deadlines screen, a living demo, and self-serve sandboxes.
 
-- [ ] M7.1 Deadlines query (renewal windows, statements overdue, clawbacks
+- [x] M7.1 Deadlines query (renewal windows, statements overdue, clawbacks
       expected, payout day) + `deadline_actions` (assign, done, snooze, note),
       grouped by week; filters; phone layout.
 - [ ] M7.2 Cron handlers: daily roll-over per org as owner (maintenance
@@ -315,7 +315,14 @@ e2e close period.
       progress UI).
 - [ ] M7.4 Overview page (statements waiting, open exceptions, deadlines this
       week, missing commission found) with designed empty states.
-- [ ] M7.5 Legal rule display with sources and "not legal advice".
+- [x] M7.5 Legal rule display with sources and "not legal advice".
+
+**Status (code phase):** M7.1 and M7.5 written with tests (unit grouping and
+snooze, component, integration with RLS, e2e advisor on a phone); deadlines are
+computed per request and only actions are stored. Clawbacks are expected 60 days
+after a non-expiry end when no clawback line has arrived; statements count as
+overdue three days after the insurer's day, as in the statement library.
+M7.2–M7.4 are not started.
 
 **Acceptance:** US-03, US-04, US-50, US-51; Cron handlers tested locally via
 `/cdn-cgi/local/scheduled`.

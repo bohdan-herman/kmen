@@ -79,6 +79,14 @@ external step), **open** (later milestone).
 | T-DB-05 (book UI path) | Colleague's or another org's policy/client → 404, never 403; advisors get only themselves as advisor options; detail audit trail visible to managers only (RLS) | `src/features/book/server/detail.ts`, `src/app/app/[orgId]/book/[policyId]/page.tsx`, `src/app/app/[orgId]/clients/[clientId]/page.tsx` | `book.test.ts` › NOT_FOUND cases; e2e `book.spec.ts` › advisor 404 | written |
 | T-OUT-01 (book) | Duplicate number → `CONFLICT` with the existing policy's id (same org, visible to the caller); database errors mapped by `expectedDbError` | `policies.ts` | `book.test.ts` › duplicate | written |
 
+## Closed or advanced in M7.1 / M7.5 (written; tests run in the verification phase, M9)
+
+| ID | Mitigation | Code | Verified by | Status |
+|---|---|---|---|---|
+| T-DB-05 (deadlines) | Deadlines are computed per request inside `withUserTx`: advisors see renewals and clawbacks of their own book (RLS on policies) and action rows of their book or assigned to them (RLS on `deadline_actions`); statement items are built for managers only; a colleague's or another org's subject → NOT_FOUND | `src/features/deadlines/server/deadlines.ts` | `tests/integration/deadlines.test.ts` › advisor/forged cases; e2e `deadlines.spec.ts` › advisor on a phone sees only own items | written |
+| T-IN-05 (deadline actions) | zod discriminated union per action; subject keys must match the kind's pattern; due date, policy, insurer and advisor are re-derived on the server from the subject, never taken from the client; payout, statement and assignment are manager-only; assignee must be a member of the org; optimistic concurrency on `version` | `src/features/deadlines/schemas/index.ts`, `deadlines.ts` › `actOnDeadline` | `tests/unit/deadlines/grouping.test.ts` › subject keys; `deadlines.test.ts` › VERSION_CONFLICT, FORBIDDEN, VALIDATION | written |
+| US-51 (legal citation) | Every notice date on the deadlines screen expands to the rule with its source link, verification date and "not legal advice"; a missing rule shows a warning instead of a date | `src/features/deadlines/components/deadline-row.tsx`, `src/features/legal/components/legal-citation.tsx` | `tests/component/deadlines.test.tsx` | written |
+
 ## Observations from M2 (for the architecture owner)
 
 | Ref | Observation | Proposal |
