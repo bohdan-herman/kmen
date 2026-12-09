@@ -197,6 +197,13 @@ the milestone recorded · threat items of the milestone closed in
 - The demo generator is pure and deterministic; its amounts use the twins in
   `src/shared/commission.ts`. Change the matching SQL ⇒ change the twin and the
   generator together, or the demo month stops matching its manifest.
+- Inbox decisions are versioned bulk updates (`UPDATE … FROM unnest(ids,
+  versions)`): a row changed meanwhile comes back as a conflict, never
+  overwritten; the UI hides rows with `useOptimistic` and the action's
+  `revalidatePath` brings the truth. The keyboard model lives in
+  `features/matching/components/inbox/inbox-model.ts` (pure, unit-tested).
+- E2E inbox journeys seed the demo book as the owner (`tests/e2e/demo-brokerage.ts`)
+  and import the generated statements through the UI; they take minutes.
 - E2E: give each test its own `cf-connecting-ip` (`asDistinctClient`) or the
   per-IP auth limits (3 sign-ins per 10 s) trip; server actions that redirect
   navigate client-side (no `load` event) — assert with `toHaveURL`.

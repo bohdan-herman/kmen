@@ -104,3 +104,18 @@ The code phase runs only typecheck and lint. To measure in M9:
   the 132 `match_import` jobs they queue.
 - Worker bundle after the seed job joined it (SheetJS writer + parser):
   `npm run check:worker-size` (checklist M3-1).
+
+## M4 — 2026-12-09 (not measured)
+
+To measure in M9 (budgets from roadmap M4):
+
+- Inbox page DB time ≤ 15 ms and group counts ≤ 30 ms: `EXPLAIN (ANALYZE,
+  BUFFERS)` of the `groupBy (group_key, kind)` over open exceptions of the
+  demo period (247 rows; expected on `exceptions_open_groups_idx`) and of a
+  group's first page (`group_key`, `id > $after`, limit 10).
+- Bulk resolve of 1,000 items p95 ≤ 800 ms: one `UPDATE … FROM unnest(ids,
+  versions)` plus the conflict read; k6 or a scripted loop on preview.
+- Select-all 1,000 + bulk action INP ≤ 100 ms (lab, Playwright trace): the
+  group is selected from loaded rows only ("Zobrazit všech N" loads 200 per
+  page), rendering 1,000 rows without virtualisation is the risk to watch.
+- Inbox route JS ≤ 190 KB: `npm run check:client-bundle` after `cf:build`.

@@ -80,6 +80,14 @@ external step), **open** (later milestone).
 | T-JOB-03 | Six deliveries with exponential backoff, then the DLQ consumer marks the run dead (`retries_exhausted`); `PermanentJobError` marks it dead at once; `last_error` holds a short code only; the daily sweep re-sends stale queued runs | `src/server/jobs/consumer.ts`, `cron.ts`, `wrangler.jsonc` (DLQ consumers) | `job-consumer.test.ts`, `tests/unit/worker-handlers.test.ts` | written (alerting on the DLQ: M7.2) |
 | T-DB-09 | The matching SQL is static, tagged templates with bound parameters only; arrays are passed as `unnest(${…}::uuid[])` | `src/features/matching/server/match-import.ts`, `jobs.ts` | `npm run lint` (`no-restricted-syntax`); `matching.test.ts` | done |
 
+## Closed or advanced in M4 (written; tests run in the verification phase, M9)
+
+| ID | Mitigation | Code | Verified by | Status |
+|---|---|---|---|---|
+| T-IN-05 | Each inbox action has a strict zod schema (ids, versions, a closed list of resolutions, note ≤ 500, ≤ 1,000 items); the SQL writes only status, resolution, note, resolver and version (or assignee, or snooze date) — never what the client sends for other columns. Managers decide everything; an advisor resolves only rows assigned to them (RLS `exceptions_update`), other rows come back as conflicts; assign, snooze, confirm, manual match and rules are managers' only. Rules from a group are read from the group's stored suggestion, never from the client | `src/features/matching/schemas/inbox.ts`, `src/features/matching/server/decisions.ts`, `inbox-actions.ts` | `tests/integration/inbox.test.ts` (assignee rights, versions and conflicts, closed period, malformed and oversized input, other tenant and forged context) | written |
+| T-OUT-02 | The claim list CSV quotes every field, doubles quotes and prefixes cells starting with `= + - @ \t \r` with `'`; amounts are written by `minorToCsv` and refused unless they are plain decimals; served as an attachment with `nosniff` and `private, no-store` | `src/shared/csv-safe.ts`, `src/features/matching/server/claims.ts`, `src/app/api/exports/claims/route.ts` | `tests/unit/shared/csv-safe.test.ts`, `inbox.test.ts` › claim list, e2e `inbox.spec.ts` › CSV headers | written (payout exports: M6) |
+| T-R-01 | Every inbox decision and the claim export write an `audit_events` row (action, actor, request id, counts and codes only — no names or amounts) in the same transaction | `decisions.ts`, `claims.ts` (`recordAudit`) | `inbox.test.ts` › audit rows | written (period close: M6) |
+
 ## Observations from M3 (for the architecture owner)
 
 | Ref | Observation | Proposal |

@@ -250,19 +250,33 @@ for 10k lines on preview.
 **Goal:** the hero screen: grouped exceptions, keyboard triage, bulk actions with
 honest optimistic UI, "make it a rule", claim list.
 
-- [ ] M4.1 Queries: group counts, keyset list, filters; split view with
+- [x] M4.1 Queries: group counts, keyset list, filters; split view with
       explanation sentences, source row, candidate policy.
-- [ ] M4.2 Keyboard model (`j/k/x/e/a/s/?`, `/`), selection (shift-range,
+- [x] M4.2 Keyboard model (`j/k/x/e/a/s/?`, `/`), selection (shift-range,
       select-all-in-group), bulk bar, APG-conformant semantics, live-region
       announcements.
-- [ ] M4.3 `resolveExceptions` / `assignExceptions` / `snoozeExceptions` with
+- [x] M4.3 `resolveExceptions` / `assignExceptions` / `snoozeExceptions` with
       per-row versions; `useOptimistic` + rollback of exactly the conflicting
       rows; undo toast.
-- [ ] M4.4 "Make it a rule" (preview count → create → rematch job → refresh).
-- [ ] M4.5 Confirm suggested matches in bulk; manual match with policy search.
-- [ ] M4.6 Claim list CSV export (formula-safe, audited).
-- [ ] M4.7 Empty (inbox zero), loading, error, partial states; phone layout
+- [x] M4.4 "Make it a rule" (preview count → create → rematch job → refresh).
+- [x] M4.5 Confirm suggested matches in bulk; manual match with policy search.
+- [x] M4.6 Claim list CSV export (formula-safe, audited).
+- [x] M4.7 Empty (inbox zero), loading, error, partial states; phone layout
       (list → detail).
+
+Code done 2026-12-09 on `feat/m4-inbox`; tests written, not yet run (M9). No
+schema change. Decisions and deviations:
+- No virtualisation (TanStack is not a dependency): each group renders its
+  first 9 rows and loads 200 more per "Zobrazit všech N" (keyset on `id`);
+  "select the group" selects the loaded rows. The draggable split divider and
+  the phone's sticky decision row are not built (decisions sit in the detail).
+- "Make it a rule" takes the rule from the group's stored suggestion and lets
+  the re-match job clear the group (it deletes and recomputes open
+  exceptions); the UI shows "Přepárovávám…" and refreshes until the group is
+  gone. The claim list is the exceptions resolved as `claim_raised`, exported
+  per insurer and period from the toolbar; the CSV header is Czech.
+- Digits `1–5` work inside the `e` dialog (1 = match by hand for one line).
+- Inbox zero links "Uzavřít {month}" to `/periods` (M6).
 
 **Acceptance:** US-21…25; demo script steps 0:35–1:10 pass as an e2e test with
 the manifest's counters: 247 → 107 after the rule, → 70 after the claim list,
