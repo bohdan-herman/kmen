@@ -446,7 +446,27 @@
     "summaryFile": "Soubor",
     "summaryMatchedShare": "Spárováno",
     "summaryExceptions": "Výjimky",
-    "exceptions": "{count, plural, one {# výjimka} few {# výjimky} other {# výjimek}}"
+    "exceptions": "{count, plural, one {# výjimka} few {# výjimky} other {# výjimek}}",
+    "suggest": {
+      "button": "Navrhnout mapování",
+      "working": "Navrhuji…",
+      "cancel": "Zrušit návrh",
+      "helper": "Odešle záhlaví a 10 anonymizovaných řádků (jména a čísla smluv se nahradí maskou).",
+      "whatIsSent": "Co se odešle?",
+      "slow": "Obvykle do 5 s.",
+      "suggested": "Návrh je vyplněný ve formuláři. Zkontrolujte ho v náhledu; uloží se až tlačítkem Uložit šablonu.",
+      "unavailable": "Návrh teď není k dispozici. Namapujte sloupce ručně — zabere to asi 2 minuty.",
+      "failed": "Návrh se nepodařilo získat (vypršel čas).",
+      "retry": "Zkusit znovu",
+      "budgetMonth": "Měsíční limit návrhů je vyčerpán. Obnoví se {date}.",
+      "budgetDay": "Dnešní limit návrhů je vyčerpán. Zkuste to zítra, nebo namapujte sloupce ručně.",
+      "check": "Zkontrolujte",
+      "confidence": {
+        "high": "Vysoká",
+        "medium": "Střední",
+        "low": "Nízká"
+      }
+    }
   },
   "Lines": {
     "metaTitle": "Import výpisu",

@@ -446,7 +446,27 @@
     "summaryFile": "File",
     "summaryMatchedShare": "Matched",
     "summaryExceptions": "Exceptions",
-    "exceptions": "{count, plural, one {# exception} other {# exceptions}}"
+    "exceptions": "{count, plural, one {# exception} other {# exceptions}}",
+    "suggest": {
+      "button": "Suggest mapping",
+      "working": "Suggesting…",
+      "cancel": "Cancel suggestion",
+      "helper": "Sends the header and 10 anonymised rows (names and policy numbers are replaced by a mask).",
+      "whatIsSent": "What is sent?",
+      "slow": "Usually within 5 s.",
+      "suggested": "The suggestion is filled into the form. Check it in the preview; nothing is saved until Save template.",
+      "unavailable": "A suggestion is not available right now. Map the columns by hand — it takes about 2 minutes.",
+      "failed": "The suggestion could not be fetched (timed out).",
+      "retry": "Try again",
+      "budgetMonth": "The monthly suggestion limit is used up. It resets on {date}.",
+      "budgetDay": "Today's suggestion limit is used up. Try tomorrow or map the columns by hand.",
+      "check": "Check",
+      "confidence": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      }
+    }
   },
   "Lines": {
     "metaTitle": "Statement import",

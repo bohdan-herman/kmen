@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Input, Label, TextField } from "react-aria-components";
 
+import type { Confidence, ModelSuggestion } from "@/features/ai/schemas";
 import type { ChosenMapping, InsurerHint, ParsedStatement } from "@/features/imports/parser";
 import {
   DATE_FORMATS,
@@ -20,6 +21,7 @@ import { AppDialog } from "@/shared/ui/dialog";
 import { SelectField } from "@/shared/ui/select";
 import { buttonClasses, FIELD_ERROR_CLASSES, INPUT_CLASSES, LABEL_CLASSES } from "@/shared/ui/styles";
 
+import { ConfidenceBadge, MappingSuggestion } from "./mapping-suggestion";
 import type { ParsedFile, ParserReply } from "./parser-client";
 
 const NONE = "none";
@@ -40,6 +42,8 @@ interface MapperDialogProps {
   preview: (mapping: ChosenMapping) => Promise<ParserReply<ParsedFile>>;
   /** Saves the spec as a template and applies it to the file; false when saving failed. */
   save: (insurerId: string, name: string, spec: MappingSpec) => Promise<boolean>;
+  /** Set when the mapping suggestion is enabled (ADR 0012); the button asks for this organisation. */
+  suggestFor?: { orgId: string };
 }
 
 /** Labels of the header at `row` (1-based) in sampled text rows; a two-row header reads `group / label`. */
@@ -76,7 +80,7 @@ function initialAssignments(spec: MappingSpec | null): Record<string, MappedFiel
  * Every change re-reads the file in the worker and shows the result; the
  * mapping is saved as a template for the insurer.
  */
-export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChange, preview, save }: MapperDialogProps) {
+export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChange, preview, save, suggestFor }: MapperDialogProps) {
   const t = useTranslations("Import");
   const tc = useTranslations("Common");
   const suggestion = statement.spec;
@@ -96,6 +100,8 @@ export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChan
   const [check, setCheck] = useState<{ state: "idle" | "checking" } | { state: "done"; reply: ParserReply<ParsedFile> }>({ state: "idle" });
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  /** Confidence per header label after a suggestion; a column the user changes loses its badge. */
+  const [confidences, setConfidences] = useState<Record<string, Confidence>>({});
 
   const sample = statement.samples.find((item) => item.sheet === (sheet === ALL_SHEETS ? statement.sheetNames[0] : sheet)) ?? statement.samples[0];
   const rows = useMemo(() => sample?.rows ?? [], [sample]);
@@ -150,7 +156,31 @@ export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChan
     };
   }, [isOpen, canCheck, insurerId, specKey, preview]);
 
+  const applySuggestion = (suggestion: ModelSuggestion) => {
+    const next: Record<string, MappedField> = {};
+    const badges: Record<string, Confidence> = {};
+    for (const column of suggestion.columns) {
+      const label = labels[column.index];
+      if (label !== undefined && label !== "") {
+        next[label] = column.field;
+        badges[label] = column.confidence;
+      }
+    }
+    setAssignments(next);
+    setConfidences(badges);
+    if (suggestion.decimal !== null) {
+      setDecimal(suggestion.decimal);
+    }
+    if (suggestion.dates !== null) {
+      setDates(suggestion.dates);
+    }
+    if (suggestion.kindSource !== null) {
+      setKindSource(suggestion.kindSource);
+    }
+  };
+
   const assign = (label: string, field: string) => {
+    setConfidences((previous) => Object.fromEntries(Object.entries(previous).filter(([other]) => other !== label)));
     setAssignments((previous) => {
       const next = { ...previous };
       // One column per field: picking a field moves it here.
@@ -204,6 +234,9 @@ export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChan
   return (
     <AppDialog title={t("mapper.title", { name: fileName })} closeLabel={tc("close")} isOpen={isOpen} onOpenChange={onOpenChange} size="lg">
       <div className="flex flex-col gap-4">
+        {suggestFor === undefined ? null : (
+          <MappingSuggestion orgId={suggestFor.orgId} headers={labels} rows={headerRow === 0 ? [] : rows.slice(headerRow - 1 + headerRows)} onSuggested={applySuggestion} />
+        )}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <SelectField
             label={t("mapper.insurer")}
@@ -247,6 +280,7 @@ export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChan
                       isDisabled={label === ""}
                       size="sm"
                     />
+                    {confidences[label] === undefined ? null : <ConfidenceBadge confidence={confidences[label]} />}
                     <span className="mt-1 block truncate font-mono text-xs text-fg-subtle">{label === "" ? "—" : label}</span>
                   </th>
                 ))}

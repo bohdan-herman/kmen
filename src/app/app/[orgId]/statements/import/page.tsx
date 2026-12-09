@@ -6,6 +6,7 @@ import { ImportWorkbench } from "@/features/imports/components/import-workbench"
 import { saveMappingTemplateAction } from "@/features/imports/server/actions";
 import { getImportContext } from "@/features/imports/server/context";
 import { libraryMonthSchema } from "@/features/statements/schemas";
+import { aiMappingEnabled } from "@/server/ai/env";
 import { requireMembership } from "@/server/auth/context";
 import { getDb } from "@/server/db/client";
 import { formatMonth } from "@/shared/format";
@@ -58,6 +59,7 @@ export default async function ImportPage({ params, searchParams }: PageProps<"/a
         templates={context.value.templates}
         waiting={query.waiting === "1" ? context.value.waiting : []}
         saveTemplate={saveMappingTemplateAction}
+        aiSuggestions={aiMappingEnabled()}
       />
     </NextIntlClientProvider>
   );
