@@ -18,6 +18,7 @@ const data = vi.hoisted(() => ({
   createInvitation: vi.fn(),
   revokeInvitation: vi.fn(),
   acceptInvitation: vi.fn(),
+  previewInvitation: vi.fn(),
   updateMemberRole: vi.fn(),
   removeMember: vi.fn(),
 }));
@@ -30,12 +31,15 @@ const next = vi.hoisted(() => ({
 
 vi.mock("@/server/auth/context", () => auth);
 vi.mock("@/server/db/client", () => ({ getDb: () => "db" }));
-vi.mock("@/server/env", () => ({ getServerEnv: () => ({ APP_URL: "https://kmen.example.dev" }) }));
+const limits = vi.hoisted(() => ({ auth: vi.fn(() => Promise.resolve({ success: true })) }));
+vi.mock("@/server/env", () => ({ getServerEnv: () => ({ APP_URL: "https://kmen.example.dev", RL_AUTH: { limit: limits.auth } }) }));
+vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers({ "cf-connecting-ip": "198.18.0.7" })) }));
 vi.mock("@/features/orgs/server/organizations", () => ({ createOrganization: data.createOrganization, deleteOrganization: data.deleteOrganization }));
 vi.mock("@/features/orgs/server/invitations", () => ({
   createInvitation: data.createInvitation,
   revokeInvitation: data.revokeInvitation,
   acceptInvitation: data.acceptInvitation,
+  previewInvitation: data.previewInvitation,
 }));
 vi.mock("@/features/orgs/server/members", () => ({ updateMemberRole: data.updateMemberRole, removeMember: data.removeMember }));
 vi.mock("next/cache", () => ({ revalidatePath: next.revalidatePath }));
@@ -142,5 +146,20 @@ describe("acceptInvitationAction", () => {
     expect(data.acceptInvitation).toHaveBeenLastCalledWith("db", user, "");
     data.acceptInvitation.mockResolvedValue({ ok: true, value: { orgId: ORG } });
     await expect(actions.acceptInvitationAction("token")).rejects.toThrow(`NEXT_REDIRECT /app/${ORG}`);
+  });
+});
+
+describe("previewInvitationAction", () => {
+  it("spends the visitor's per-IP auth budget and passes only strings as tokens", async () => {
+    data.previewInvitation.mockResolvedValue({ status: "invalid" });
+    expect(await actions.previewInvitationAction({ not: "a string" })).toEqual({ ok: true, value: { status: "invalid" } });
+    expect(data.previewInvitation).toHaveBeenLastCalledWith("db", "");
+    expect(limits.auth).toHaveBeenLastCalledWith({ key: "auth:198.18.0.7" });
+  });
+
+  it("answers RATE_LIMITED without looking the link up", async () => {
+    limits.auth.mockResolvedValueOnce({ success: false });
+    expect(await actions.previewInvitationAction("token")).toEqual({ ok: false, code: "RATE_LIMITED" });
+    expect(data.previewInvitation).not.toHaveBeenCalled();
   });
 });
