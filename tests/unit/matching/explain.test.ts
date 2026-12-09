@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { explainLine, rulesOf } from "@/features/matching/explain";
+import { explainLine, explainMissing, rulesOf } from "@/features/matching/explain";
 import type { MatchReason } from "@/features/matching/schemas";
 
 const base = { raw: "LP-0012345", key: "12345", rulesVersion: 4 };
@@ -43,5 +43,14 @@ describe("explainLine", () => {
     expect(rulesOf(suggestion)).toHaveLength(1);
     expect(explainLine({ step: "unknown", ...base }, 100).sentences.map((sentence) => sentence.key)).toEqual(["explain.unknownNumber", "explain.notInBook"]);
     expect(explainLine(null, 100)).toEqual({ sentences: [{ key: "explain.pending", values: {} }], deltaMinor: null });
+  });
+});
+
+describe("explainMissing", () => {
+  it("explains a missing payment from the exception's detail", () => {
+    expect(explainMissing({ basis: "renewal", rateBp: 1_500, baseMinor: 212_267, policyYear: 3, frequency: "monthly", expectedMinor: 31_840 })).toEqual({
+      sentences: [{ key: "explain.missing.renewal", values: { expectedMinor: 31_840, rate: 0.15, baseMinor: 212_267, year: 3 } }],
+      deltaMinor: -31_840,
+    });
   });
 });

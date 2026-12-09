@@ -1,0 +1,294 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
+import { describe, expect, it, vi } from "vitest";
+
+import { type InboxActions, InboxScreen } from "@/features/matching/components/inbox/inbox-screen";
+import type { ExceptionDetailDto } from "@/features/matching/server/exception-detail";
+import type { GroupDto, InboxDto, InboxRowDto } from "@/features/matching/server/inbox";
+import messages from "@/i18n/messages/cs.json";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+
+const ORG = "00000000-0000-4000-8000-000000000001";
+const INSURER = "00000000-0000-4000-8000-0000000000a1";
+
+function id(n: number): string {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+}
+
+function row(n: number, groupKey: string, overrides: Partial<InboxRowDto> = {}): InboxRowDto {
+  return {
+    id: id(n),
+    version: 1,
+    kind: groupKey === "duplicate_line" ? "duplicate_line" : "missing_payment",
+    groupKey,
+    clientName: `Klient ${n}`,
+    policyNumber: `VL/2023/${String(n).padStart(6, "0")}`,
+    productLine: "household",
+    insurerId: INSURER,
+    insurerCode: "VLT",
+    advisorInitials: "LM",
+    amountMinor: 31_840,
+    createdAt: "2026-12-01T08:00:00.000Z",
+    assigneeName: null,
+    canDecide: true,
+    ...overrides,
+  };
+}
+
+function group(groupKey: string, rows: InboxRowDto[], overrides: Partial<GroupDto> = {}): GroupDto {
+  return {
+    groupKey,
+    kind: rows[0]?.kind ?? "missing_payment",
+    insurerCode: null,
+    insurerName: null,
+    count: rows.length,
+    moneyMinor: groupKey === "missing_payment" ? -31_840 * rows.length : null,
+    rule: null,
+    rows,
+    nextAfter: null,
+    ...overrides,
+  };
+}
+
+function inbox(groups: GroupDto[], overrides: Partial<InboxDto> = {}): InboxDto {
+  return {
+    period: "2026-11",
+    periods: ["2026-11"],
+    periodClosed: false,
+    isManager: true,
+    openCount: groups.reduce((sum, item) => sum + item.count, 0),
+    missingMinor: 0,
+    snoozedCount: 0,
+    groups,
+    matchingInsurers: [],
+    hasImports: true,
+    totalLines: 5_712,
+    resolved: {},
+    rulesCreated: 0,
+    claims: [],
+    filters: { insurers: [], advisors: [], assignees: [] },
+    ...overrides,
+  };
+}
+
+function detailOf(rowDto: InboxRowDto): ExceptionDetailDto {
+  return {
+    id: rowDto.id,
+    version: rowDto.version,
+    kind: rowDto.kind,
+    status: "open",
+    resolution: null,
+    groupKey: rowDto.groupKey,
+    insurerId: INSURER,
+    insurerCode: "VLT",
+    insurerName: "Vltavín",
+    period: "2026-11",
+    expectedMinor: 31_840,
+    actualMinor: null,
+    deltaMinor: null,
+    explanation: { sentences: [], deltaMinor: -31_840 },
+    rules: [],
+    suggestion: null,
+    line: null,
+    policy: null,
+    history: [],
+    assigneeName: null,
+    snoozedUntil: null,
+    note: null,
+    canDecide: rowDto.canDecide,
+  };
+}
+
+const MISSING = [1, 2, 3, 4].map((n) => row(n, "missing_payment"));
+const DUPLICATES = [5, 6].map((n) => row(n, "duplicate_line"));
+const ALL = [...MISSING, ...DUPLICATES];
+
+function actions(overrides: Partial<InboxActions> = {}): InboxActions {
+  return {
+    resolve: vi.fn(async (input: unknown) => {
+      const items = (input as { items: { id: string; version: number }[] }).items;
+      return { ok: true as const, value: { updated: items.map((item) => ({ id: item.id, version: item.version + 1 })), conflicts: [] } };
+    }),
+    reopen: vi.fn(async () => ({ ok: true as const, value: { updated: [], conflicts: [] } })),
+    assign: vi.fn(async () => ({ ok: true as const, value: [] })),
+    snooze: vi.fn(async () => ({ ok: true as const, value: [] })),
+    confirm: vi.fn(async () => ({ ok: true as const, value: [] })),
+    manualMatch: vi.fn(async () => ({ ok: true as const, value: { id: id(1), version: 2 } })),
+    createRule: vi.fn(async () => ({ ok: true as const, value: { rulesVersion: 2, lineCount: 140 } })),
+    detail: vi.fn(async (input: unknown) => {
+      const wanted = ALL.find((item) => item.id === (input as { id: string }).id) ?? MISSING[0];
+      if (wanted === undefined) throw new Error("fixtures");
+      return { ok: true as const, value: detailOf(wanted) };
+    }),
+    searchPolicies: vi.fn(async () => ({ ok: true as const, value: [] })),
+    groupPage: vi.fn(async () => ({ ok: true as const, value: { rows: [], nextAfter: null } })),
+    ...overrides,
+  };
+}
+
+function renderInbox(data: InboxDto, given = actions()) {
+  render(
+    <NextIntlClientProvider locale="cs" messages={messages}>
+      <InboxScreen orgId={ORG} inbox={data} query={{}} today="2026-12-09" actions={given} />
+    </NextIntlClientProvider>,
+  );
+  return given;
+}
+
+function rowElement(n: number): HTMLElement {
+  const element = document.getElementById(`exception-${id(n)}`);
+  if (element === null) throw new Error(`row ${n} not rendered`);
+  return element;
+}
+
+describe("InboxScreen", () => {
+  it("renders groups with counts and opens the first exception", async () => {
+    renderInbox(inbox([group("missing_payment", MISSING), group("duplicate_line", DUPLICATES)]));
+    const groups = screen.getAllByTestId("inbox-group");
+    expect(within(groups[0] as HTMLElement).getByText("Chybějící platby")).toBeVisible();
+    expect(within(groups[0] as HTMLElement).getByTestId("group-count")).toHaveTextContent("4");
+    expect(within(groups[1] as HTMLElement).getByText("Duplicitní řádky")).toBeVisible();
+    expect(screen.getByTestId("open-count")).toHaveTextContent("6");
+    expect(rowElement(1)).toHaveAttribute("aria-current", "true");
+    expect(await screen.findByTestId("exception-detail")).toHaveTextContent("Nepřišla platba za listopad 2026");
+  });
+
+  it("moves with j/k, selects with x and Shift+j, and selects a group with Shift+x", async () => {
+    renderInbox(inbox([group("missing_payment", MISSING), group("duplicate_line", DUPLICATES)]));
+    const user = userEvent.setup();
+    await user.keyboard("j");
+    expect(rowElement(2)).toHaveAttribute("aria-current", "true");
+    await user.keyboard("k");
+    expect(rowElement(1)).toHaveAttribute("aria-current", "true");
+    await user.keyboard("x");
+    expect(rowElement(1)).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Shift>}J{/Shift}{Shift>}J{/Shift}");
+    expect([1, 2, 3].map((n) => rowElement(n).getAttribute("aria-selected"))).toEqual(["true", "true", "true"]);
+    expect(screen.getByTestId("bulk-bar")).toHaveTextContent("3 vybrané");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByTestId("bulk-bar")).toBeNull();
+    await user.keyboard("{Shift>}X{/Shift}");
+    expect(screen.getByTestId("bulk-bar")).toHaveTextContent("4 vybrané");
+    await user.keyboard("]");
+    expect(rowElement(5)).toHaveAttribute("aria-current", "true");
+  });
+
+  it("sends a claim for the selection with versions and removes the rows at once", async () => {
+    type Answer = Awaited<ReturnType<InboxActions["resolve"]>>;
+    let finish: (value: Answer) => void = () => undefined;
+    const given = renderInbox(
+      inbox([group("missing_payment", MISSING)]),
+      actions({ resolve: vi.fn((): Promise<Answer> => new Promise<Answer>((resolve) => (finish = resolve))) }),
+    );
+    const user = userEvent.setup();
+    await user.keyboard("x{Shift>}J{/Shift}");
+    await user.keyboard("c");
+    expect(given.resolve).toHaveBeenCalledWith({
+      orgId: ORG,
+      items: [
+        { id: id(1), version: 1 },
+        { id: id(2), version: 1 },
+      ],
+      resolution: "claim_raised",
+    });
+    // Optimistic: the rows are gone and the counter dropped before the server answered.
+    expect(document.getElementById(`exception-${id(1)}`)).toBeNull();
+    expect(screen.getByTestId("open-count")).toHaveTextContent("2");
+    await act(async () => {
+      finish({ ok: true, value: { updated: [{ id: id(1), version: 2 }, { id: id(2), version: 2 }], conflicts: [] } });
+    });
+    expect(await screen.findByText("Hotovo: 2 výjimky — Do reklamace.")).toBeVisible();
+  });
+
+  it("puts back exactly the rows that conflicted, flashes them and keeps them selected", async () => {
+    const given = renderInbox(
+      inbox([group("missing_payment", MISSING)]),
+      actions({
+        resolve: vi.fn(async () => ({
+          ok: true as const,
+          value: { updated: [{ id: id(1), version: 2 }], conflicts: [{ id: id(2), current: { status: "resolved", version: 2, changedBy: "Lenka Marková" } }] },
+        })),
+      }),
+    );
+    const user = userEvent.setup();
+    await user.keyboard("x{Shift>}J{/Shift}c");
+    expect(given.resolve).toHaveBeenCalledOnce();
+    expect(await screen.findByText(/mezitím změnil\(a\) Lenka Marková/)).toBeVisible();
+    // The server data was not refreshed in this test, so both rows return; the conflicting one stays selected.
+    expect(rowElement(2)).toHaveAttribute("aria-selected", "true");
+    expect(rowElement(1)).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("rolls back the whole decision when the server refuses it", async () => {
+    renderInbox(inbox([group("missing_payment", MISSING)]), actions({ resolve: vi.fn(async () => ({ ok: false as const, code: "PERIOD_CLOSED" as const })) }));
+    const user = userEvent.setup();
+    await user.keyboard("c");
+    expect(await screen.findByText("Chyba: období je uzavřené.")).toBeVisible();
+    expect(rowElement(1)).toBeInTheDocument();
+  });
+
+  it("resolves with e and a digit", async () => {
+    const given = renderInbox(inbox([group("missing_payment", MISSING)]));
+    const user = userEvent.setup();
+    await user.keyboard("e");
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Vyřešit 1 výjimku");
+    await user.keyboard("2");
+    expect(given.resolve).toHaveBeenCalledWith({ orgId: ORG, items: [{ id: id(1), version: 1 }], resolution: "accepted_difference" });
+  });
+
+  it("disables bulk actions over 1,000 selected items", async () => {
+    const many = Array.from({ length: 1_001 }, (_, index) => row(index + 10, "missing_payment"));
+    renderInbox(inbox([group("missing_payment", many)]));
+    const user = userEvent.setup();
+    await user.keyboard("{Shift>}X{/Shift}");
+    const bar = screen.getByTestId("bulk-bar");
+    expect(bar).toHaveTextContent("Najednou lze upravit nejvýš 1 000 položek.");
+    expect(within(bar).getByRole("button", { name: /Do reklamace/ })).toBeDisabled();
+  });
+
+  it("tells advisors who decides items not assigned to them", async () => {
+    const advisorRows = MISSING.map((item) => ({ ...item, canDecide: false }));
+    const given = renderInbox(inbox([group("missing_payment", advisorRows)], { isManager: false }));
+    expect(await screen.findByText("O této výjimce rozhoduje manažer.")).toBeVisible();
+    await userEvent.setup().keyboard("c");
+    expect(given.resolve).not.toHaveBeenCalled();
+  });
+
+  it("previews and creates the suggested rule for a group", async () => {
+    const lip = Array.from({ length: 3 }, (_, index) => row(index + 20, "unknown_policy:rule:x", { kind: "unknown_policy" }));
+    const given = renderInbox(
+      inbox([group("unknown_policy:rule:x", lip, { kind: "unknown_policy", count: 140, insurerName: "Lipová", rule: { insurerId: INSURER, rules: [{ op: "strip_prefix", arg: "LP-" }] } })]),
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Vytvořit pravidlo/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Pravidlo by spárovalo 140 z 140 řádků. Bude platit i pro další výpisy pojišťovny Lipová.");
+    await user.click(within(dialog).getByRole("button", { name: "Vytvořit pravidlo" }));
+    expect(given.createRule).toHaveBeenCalledWith({ orgId: ORG, groupKey: "unknown_policy:rule:x", expectedCount: 140 });
+    expect(await screen.findByText("Přepárovávám…")).toBeVisible();
+  });
+
+  it("shows inbox zero, the first-run state and the closed period", () => {
+    const { unmount } = render(
+      <NextIntlClientProvider locale="cs" messages={messages}>
+        <InboxScreen orgId={ORG} inbox={inbox([], { resolved: { claim_raised: 37 }, rulesCreated: 1 })} query={{}} today="2026-12-09" actions={actions()} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("Žádné otevřené výjimky.")).toBeVisible();
+    expect(screen.getByText("Všech 5 712 řádků za listopad 2026 je spárováno nebo vyřešeno.")).toBeVisible();
+    expect(screen.getByText("do reklamace 37 · pravidla 1")).toBeVisible();
+    unmount();
+    renderInbox(inbox([], { hasImports: false }));
+    expect(screen.getByRole("link", { name: "Importovat výpisy" })).toHaveAttribute("href", `/app/${ORG}/statements/import`);
+  });
+
+  it("hides decisions in a closed period", async () => {
+    renderInbox(inbox([group("missing_payment", MISSING)], { periodClosed: true }));
+    expect(screen.getByText("Období je uzavřené.")).toBeVisible();
+    await screen.findByTestId("exception-detail");
+    expect(screen.queryByRole("button", { name: /Do reklamace/ })).toBeNull();
+  });
+});
