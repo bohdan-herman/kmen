@@ -38,8 +38,10 @@ Node 24 (`.nvmrc`), npm. Local Postgres runs in Docker on port **57432**.
 | Typecheck / lint | `npm run typecheck` / `npm run lint` |
 | Unit + component tests | `npm test` |
 | Integration + isolation tests (needs the local DB) | `npm run test:integration`; all projects with coverage: `npm run test:coverage` |
-| E2E (desktop + phone, against workerd; build first) | `npm run cf:build && npm run test:e2e` |
-| Bundle checks (after `cf:build`) | `npm run check:client-bundle`, `npm run check:worker-size` |
+| Statement fixtures (11 layouts, 50k bench, edge cases → `tests/fixtures/generated`, never committed) | `npm run seed:fixtures` |
+| E2E (desktop + phone, against workerd; build and fixtures first; import journeys seed insurers via `DATABASE_URL_OWNER`) | `npm run cf:build && npm run seed:fixtures && npm run test:e2e` |
+| Bundle checks (after `cf:build`) | `npm run check:client-bundle`, `npm run check:worker-size`, `npm run check:parser-bundle` (worker chunk ≤ 300 KB gzip) |
+| SheetJS source check (CDN tarball, never registry `xlsx`) | `npm run check:sheetjs` |
 | Design contrast check | `npm run design:contrast` |
 | Parse benchmark | _M2_ |
 | Seed demo data | _M3/M7_ |

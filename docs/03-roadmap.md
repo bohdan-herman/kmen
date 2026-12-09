@@ -142,28 +142,47 @@ JS ≤ 160 KiB (ceiling, architecture §11.1).
 **Goal:** a manager drops insurer statements, sees a validated preview, and the
 rows land in Postgres idempotently with the original file in R2.
 
-- [ ] M2.1 Seed generator core (`scripts/seed`): fictional insurers, the 11
+- [x] M2.1 Seed generator core (`scripts/seed`): fictional insurers, the 11
       statement formats of [docs/04](04-domain-and-seed-data.md), edge-case
       fixtures (empty, BOM-less 1250, zip bomb, formula cells, 200k rows),
       generated in CI from a fixed seed.
-- [ ] M2.2 Isomorphic parser (`features/imports/parser`): encoding detection,
+- [x] M2.2 Isomorphic parser (`features/imports/parser`): encoding detection,
       SheetJS CE 0.20.3 from the official CDN tarball (integrity pinned), Papa
       Parse ≥ 5.7.1, header locator + merged-header fill, `MappingSpec` zod,
       Czech number/date/sign parsers, synonym dictionary for auto-mapping,
       zip-bomb/size/row guards; Node contract test.
-- [ ] M2.3 `parser.worker.ts` + typed message protocol + 30 s watchdog +
+- [x] M2.3 `parser.worker.ts` + typed message protocol + 30 s watchdog +
       transferable buffers.
-- [ ] M2.4 Statement library grid (insurer × month, states), `POST /api/statements`,
+- [x] M2.4 Statement library grid (insurer × month, states), `POST /api/statements`,
       `PUT …/content` (size, magic bytes, streamed SHA-256, R2 `put` with
       integrity), `GET /api/files/{id}` (attachment, nosniff), discard.
-- [ ] M2.5 Import UI: multi-file dropzone, insurer/template detection, preview
+- [x] M2.5 Import UI: multi-file dropzone, insurer/template detection, preview
       grid with row errors, mapper for unseen layouts (save as template),
       progress per file; all states designed.
-- [ ] M2.6 Ingest API: create import (idempotency key), chunk endpoint (zod,
+- [x] M2.6 Ingest API: create import (idempotency key), chunk endpoint (zod,
       recompute `policy_key`, `ON CONFLICT DO NOTHING`, `import_chunks`), complete
       (counts + totals under row lock), resume after reload; `RL_INGEST`.
-- [ ] M2.7 Parse benchmark + main-thread long-task check + worker bundle budget
+- [x] M2.7 Parse benchmark + main-thread long-task check + worker bundle budget
       in CI.
+
+**Status 2026-12-09 (written; tests run in the verification phase):**
+all seven tasks are implemented with their tests (unit, component,
+integration, e2e); only typecheck and lint have run. Migration
+`20261209075115_import_pipeline` adds `skipped_row_count` and three range
+checks. Decisions and deviations:
+- Imports stop at `received`; `complete` answers `200` with the counts (the
+  `202 {jobId}` of §9.1 arrives with the matching job in M3).
+- Body-less routes take the organisation as `?orgId=`; JSON bodies carry
+  `orgId`. File ids are random UUID v4 (they are also the R2 key).
+- The policy-key normaliser lives in `src/shared/policy-key.ts` (the parser in
+  the worker and the server both need it), not in `features/matching`.
+- The content hash is computed on the buffered body (≤ 15 MiB), not streamed.
+- The library's "open import" link, the sample brokerage, "add insurer" and
+  the AI mapping suggestion wait for M3, M7, M5 and M8; without insurers the
+  library explains what comes first. The mapper on phones scrolls
+  horizontally instead of the one-column mode.
+- e2e journeys seed insurers and templates with the owner URL (no insurer
+  screen before M5).
 
 **Acceptance:** US-10, US-11 (up to "received"), US-12; any chunk replayed N
 times leaves the same rows; a tampered row (bad key, out-of-range `lineNo`) is

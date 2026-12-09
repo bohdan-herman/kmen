@@ -106,3 +106,23 @@ must be re-validated (by design).
    fine for ≤ 15 MB files). Used if a browser lacks module workers, and later for
    statements that arrive by e-mail. Not built in the MVP; a contract test runs
    the parser under Node in CI to keep it runtime-neutral.
+
+## Update: as built in M2 (2026-12-09)
+
+- The worker (`src/features/imports/worker/parser.worker.ts`) keeps each
+  dropped file's bytes and rows until `release`; the page re-reads it for a
+  different mapping or CSV encoding without a second upload. The page side
+  (`components/parser-client.ts`) answers a hung request after 30 s with
+  `timeout`, terminates the worker and gives a fresh one the files it needs on
+  the next request.
+- `SheetReader` exists as `parser/sheetjs-reader.ts`, the only module allowed
+  to import `xlsx` (lint rule), so the fallback library stays a one-file swap.
+- A header the synonyms do not recognise falls back to the first row with at
+  least three text cells (`guessHeader`), so the mapper opens on the likely
+  header instead of row 1.
+- The policy-key normaliser is shared code (`src/shared/policy-key.ts`): the
+  worker shows the key in the preview and the server recomputes it.
+- Chunks stay ≤ 1 MiB by trimming raw snapshots from the end of a row only
+  when a full chunk would not fit; mapped fields are never trimmed.
+- Nothing is uploaded before the manager presses Import (the e2e journey
+  asserts no `/api/` request while previewing).

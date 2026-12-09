@@ -55,6 +55,29 @@ external step), **open** (later milestone).
 | T-DEMO-01 | Demo profile cannot change its password (Better Auth hook) or delete its organisation (data layer + RLS `kind <> 'demo'`); column grants keep `is_demo` and `kind` out of reach | `better-auth.ts`, `organizations.ts`, migration C6 | `auth.test.ts` › demo password; `orgs-server.test.ts` › DEMO_LOCKED; `delete-organization.test.ts` › demo; `profiles.test.ts`, `organizations.test.ts` (column privileges) | done |
 | — | Credentials never in URLs: credential forms POST-only, disabled until hydration, uncontrolled | `src/features/account/components/*` | e2e › never lets a form submit before hydration; component tests | done |
 
+## Closed or advanced in M2 (written; tests run in the verification phase, M9)
+
+| ID | Mitigation | Code | Verified by | Status |
+|---|---|---|---|---|
+| T-IN-01 | Every uploaded row is parsed again with the shared zod schema (strict objects, clawback never positive); `policy_key` recomputed with the insurer's active rules (empty key → `VALIDATION`); line numbers must be exactly `index·2000 + 1 …` and the chunk full unless last; the chunk's `Idempotency-Key` must carry the SHA-256 of the exact body; totals at `complete` are summed from stored lines under the import's row lock, a mismatch fails the import and deletes its lines | `src/features/imports/server/ingest.ts`, `src/features/imports/schemas/rows.ts`, `src/shared/policy-key.ts` | `tests/integration/import-pipeline.test.ts` › tampered chunks, replay ×5, CHUNK_MISMATCH, totals mismatch, missing chunks; `tests/unit/imports/policy-key.test.ts` | written |
+| T-IN-02 | File ≤ 15 MiB checked from `Content-Length` and again while reading; chunk body ≤ 1 MiB and ≤ 2,000 rows; registration/create bodies ≤ 4 KiB; `RL_INGEST` per user on every statement and import route (429 + `Retry-After`); oversized files never reach the worker | `src/server/http/responses.ts` (`readBody`, `readJson`), `src/server/http/api-gate.ts`, `src/features/imports/components/import-state.ts` | `import-pipeline.test.ts` › 413, gate order, 429; `tests/unit/imports/import-state.test.ts` | written |
+| T-IN-03 | `Origin` = `APP_URL` on every mutating statement and import route (first check of `gateManager`) | `src/server/http/api-gate.ts` | `import-pipeline.test.ts` › gate (missing and foreign Origin → 403) | written |
+| T-IN-10 | Zip central directory checked before inflating (≤ 150 MiB, ≤ 50 sheets), ≤ 200,000 rows, 30 s watchdog terminates the worker and restarts it on the next request | `src/features/imports/parser/zip-guard.ts`, `parse.ts`, `src/features/imports/components/parser-client.ts` | `tests/unit/imports/fixtures.test.ts` (zip bomb, too many sheets/rows), `tests/unit/imports/parser-client.test.ts` (watchdog), e2e `import.spec.ts` › refused files | written |
+| T-IN-11 | SheetJS CE 0.20.3 from the CDN tarball with integrity in the lockfile, never registry `xlsx`; Papa Parse 5.7.1; parsing runs in a module worker; every row re-validated on the server | `package.json`, `scripts/check-sheetjs.mjs`, `src/features/imports/worker/parser.worker.ts` | CI `npm run check:sheetjs`; T-IN-01 tests | written |
+| T-IN-12 | Cell values only, never formulas; the preview renders text through React; formula cells are counted and noted | `src/features/imports/parser/sheetjs-reader.ts`, `src/features/imports/components/preview-table.tsx` | `fixtures.test.ts` › vzorce.xlsx; `tests/component/import-components.test.tsx` | written |
+| T-FILE-01 | Originals only through `GET /api/files/{id}?orgId=` after the manager gate and an RLS read of the `statement_files` row (audited `statement.download`); R2 keys never leave the server; file ids are random (UUID v4) | `src/features/statements/server/files.ts`, `routes.ts`, `src/server/storage/statement-store.ts` | `import-pipeline.test.ts` › download, forged org Y context → 404, advisor → 404 | written |
+| T-FILE-02 | Registered size and SHA-256 must match the bytes; type sniffed from magic bytes (XLSX zip / CSV text without NUL), never from the name; R2 `put` with `sha256` integrity | `files.ts` (`storeStatementContent`), `src/shared/file-sniff.ts`, `statement-store.ts` | `import-pipeline.test.ts` › HASH_MISMATCH, binary as CSV → 415; `tests/support/bindings.ts` (R2 integrity) | written |
+| T-FILE-03 | Upload content type allowlisted (XLSX, CSV); downloads `Content-Disposition: attachment` with RFC 6266 `filename*`, `nosniff`, `private, no-store` | `src/features/statements/server/routes.ts` | `import-pipeline.test.ts` › headers; e2e `import.spec.ts` › download headers | written |
+| T-PRIV-02 | Seed and fixtures use 11 fictional insurers, fictional people and `example.com`; no birth numbers or addresses; row errors keep the offending cell in the browser only | `scripts/seed/*`, `src/features/imports/parser/types.ts` (`RowError.value`) | `fixtures.test.ts`; review | written |
+
+## Observations from M2 (for the architecture owner)
+
+| Ref | Observation | Proposal |
+|---|---|---|
+| M2-1 | The upload hashes the buffered body (≤ 15 MiB) instead of a streaming `DigestStream`; the size cap is enforced before and while reading, so memory stays bounded. | Keep; revisit if the limit grows. |
+| M2-2 | The parser worker runs under `worker-src 'self'`; whether Turbopack's worker bootstrap needs `blob:` is not yet verified in the Worker build. | Check in M9 (e2e `import.spec.ts` fails on any CSP violation); never widen `worker-src` without an ADR. |
+| M2-3 | e2e journeys seed insurers with the owner URL from the test process (no insurer screen before M5), through `pg`, which is installed only as a dependency of `@prisma/adapter-pg`. | Declare `pg` as a dev dependency (needs approval) or replace the seeding once M5 ships the insurer screen. |
+
 ## Observations from M1 (for the architecture owner)
 
 | Ref | Observation | Proposal |

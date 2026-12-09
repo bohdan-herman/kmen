@@ -439,6 +439,20 @@ UUIDs; money in DTOs is `number` (haléře, safe integer asserted).
 
 ### 9.1 Route handlers (JSON or binary)
 
+**As built in M2 (2026-12-09).** Routes without a JSON body (`content`,
+`chunks`, `complete`, `GET` status and files) take the organisation as
+`?orgId=`; every statement and import route runs `gateManager`
+(`src/server/http/api-gate.ts`): Origin → session (401) → manager of that
+organisation (404 otherwise) → `RL_INGEST` per user (429). `POST
+/api/statements` also returns `duplicate: { uploadedAt, importId } | null`;
+`POST /api/imports` also takes `skippedRowCount`. Until matching lands (M3),
+`complete` answers `200 { status: 'received', rowCount, amountTotalMinor }`;
+`409 { code: 'CHUNKS_MISSING', missingChunks }` and `422 { code:
+'TOTALS_MISMATCH', declared, received }` are as specified. A replayed chunk
+with a different body answers `409 CHUNK_MISMATCH`. File ids are random UUID
+v4 and part of the R2 key `org/{orgId}/statements/{fileId}/{sha256}.{ext}`.
+The policy-key normaliser is `src/shared/policy-key.ts` (worker and server).
+
 | Method & path | Who | Purpose | Contract (zod sketch) |
 |---|---|---|---|
 | `GET/POST /api/auth/[...all]` | public | Better Auth: sign-up (header `x-captcha-response`), sign-in, sign-out, session, change password; other endpoints disabled | Better Auth's own; mutations need `Origin` = `APP_URL` (403) and pass `RL_AUTH` (429 + `Retry-After`) |
