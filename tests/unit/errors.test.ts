@@ -20,6 +20,10 @@ describe("typed results", () => {
     expect(HTTP_STATUS.NOT_FOUND).toBe(404);
     expect(HTTP_STATUS.RATE_LIMITED).toBe(429);
   });
+
+  it("gives the upload failures their HTTP meaning", () => {
+    expect([HTTP_STATUS.PERIOD_CLOSED, HTTP_STATUS.PAYLOAD_TOO_LARGE, HTTP_STATUS.UNSUPPORTED_FILE, HTTP_STATUS.HASH_MISMATCH, HTTP_STATUS.CHUNK_MISMATCH]).toEqual([409, 413, 415, 422, 409]);
+  });
 });
 
 describe("expectedDbError", () => {
@@ -34,6 +38,7 @@ describe("expectedDbError", () => {
     ["42501", "password reset: target belongs to another organisation", "RESET_NOT_ALLOWED"],
     ["42501", "password reset: demo", "DEMO_LOCKED"],
     ["42501", "password reset: issuer is not an owner", "FORBIDDEN"],
+    ["55000", "period is closed", "PERIOD_CLOSED"],
   ] as const)("maps SQLSTATE %s (%s) to %s", (state, message, code) => {
     expect(expectedDbError(driverError(state, message))).toBe(code);
   });
