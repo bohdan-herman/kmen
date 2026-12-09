@@ -278,7 +278,6 @@
     },
     "legendLine": "● přijato · ○ čeká na import · — chybí · ! po termínu (den výpisu + 3 dny)",
     "cellLabel": "{insurer}, {month}: {state}",
-    "fileCount": "{count, plural, one {# soubor} few {# soubory} other {# souborů}}",
     "rows": "{count, plural, one {# řádek} few {# řádky} other {# řádků}}",
     "uploadedBy": "Nahrál(a) {name} {date}",
     "uploadedAt": "Nahráno {date}",
@@ -287,10 +286,8 @@
     "discardTitle": "Zahodit {name}?",
     "discardBody": "Soubor i jeho importované řádky zmizí z měsíce {month}. Originál se smaže při noční údržbě.",
     "discardConfirm": "Zahodit",
-    "discarded": "Soubor {name} byl zahozen.",
     "discardFailed": "Soubor se nepodařilo zahodit. Zkuste to znovu.",
     "periodClosed": "Měsíc {month} je uzavřený; změny jdou jen opravou v otevřeném období.",
-    "noFiles": "Za tento měsíc zatím nepřišel žádný výpis.",
     "sample": "ukázka"
   },
   "Import": {
@@ -307,7 +304,6 @@
     "files": "Soubory ({count})",
     "removeFile": "Odebrat {name}",
     "totals": "Celkem {rows} · {amount}",
-    "preparing": "Připravuji čtečku…",
     "unsupportedBrowser": "Tento prohlížeč neumí číst výpisy na pozadí. Použijte aktuální Chrome, Edge, Firefox nebo Safari.",
     "parsedIn": "Načteno za {seconds} s v prohlížeči.",
     "state": {
@@ -433,8 +429,7 @@
       "save": "Uložit šablonu",
       "saving": "Ukládám…",
       "saveFailed": "Šablonu se nepodařilo uložit. Zkuste to znovu.",
-      "needsInsurer": "Vyberte pojišťovnu, ke které šablona patří.",
-      "duplicateField": "Pole {field} je přiřazené dvěma sloupcům."
+      "needsInsurer": "Vyberte pojišťovnu, ke které šablona patří."
     }
   }
 }

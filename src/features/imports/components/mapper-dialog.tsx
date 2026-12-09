@@ -25,6 +25,7 @@ import type { ParsedFile, ParserReply } from "./parser-client";
 const NONE = "none";
 const ALL_SHEETS = "*all*";
 const SAMPLE_DATA_ROWS = 5;
+const MAX_HEADER_ROW = 30;
 const PREVIEW_DEBOUNCE_MS = 150;
 
 type KindSource = MappingSpec["kind"]["source"];
@@ -81,7 +82,9 @@ export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChan
   const suggestion = statement.spec;
   const [insurerId, setInsurerId] = useState(statement.insurerId ?? NONE);
   const [sheet, setSheet] = useState(suggestion?.sheets.mode === "all" ? ALL_SHEETS : suggestion?.sheets.mode === "named" ? suggestion.sheets.name : (statement.sheetNames[0] ?? ""));
-  const [headerRow, setHeaderRow] = useState(statement.header?.row ?? 1);
+  const [headerRowText, setHeaderRowText] = useState(String(statement.header?.row ?? 1));
+  // Rows 1–30 are sampled for the mapper; 0 marks an invalid entry and blocks the preview.
+  const headerRow = /^\d{1,2}$/.test(headerRowText) && Number(headerRowText) >= 1 && Number(headerRowText) <= MAX_HEADER_ROW ? Number(headerRowText) : 0;
   const [headerRows, setHeaderRows] = useState<1 | 2>(statement.header?.rows ?? 1);
   const [assignments, setAssignments] = useState(() => initialAssignments(suggestion));
   const [decimal, setDecimal] = useState<"," | ".">(suggestion?.decimal ?? ",");
@@ -215,12 +218,10 @@ export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChan
             selectedKey={sheet}
             onSelectionChange={setSheet}
           />
-          <SelectField
-            label={t("mapper.headerRow")}
-            options={Array.from({ length: Math.max(1, Math.min(30, rows.length)) }, (_, index) => ({ id: String(index + 1), label: String(index + 1) }))}
-            selectedKey={String(headerRow)}
-            onSelectionChange={(key) => setHeaderRow(Number(key))}
-          />
+          <TextField value={headerRowText} onChange={setHeaderRowText} inputMode="numeric" maxLength={2} isInvalid={headerRow === 0} className="flex flex-col gap-1">
+            <Label className={LABEL_CLASSES}>{t("mapper.headerRow")}</Label>
+            <Input className={INPUT_CLASSES} />
+          </TextField>
           <SelectField
             label={t("mapper.headerRows")}
             options={[

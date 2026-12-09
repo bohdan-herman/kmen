@@ -278,7 +278,6 @@
     },
     "legendLine": "● received · ○ waiting for import · — missing · ! overdue (statement day + 3 days)",
     "cellLabel": "{insurer}, {month}: {state}",
-    "fileCount": "{count, plural, one {# file} other {# files}}",
     "rows": "{count, plural, one {# row} other {# rows}}",
     "uploadedBy": "Uploaded by {name} on {date}",
     "uploadedAt": "Uploaded on {date}",
@@ -287,10 +286,8 @@
     "discardTitle": "Discard {name}?",
     "discardBody": "The file and its imported rows disappear from {month}. The original is deleted by the nightly maintenance.",
     "discardConfirm": "Discard",
-    "discarded": "{name} was discarded.",
     "discardFailed": "The file could not be discarded. Try again.",
     "periodClosed": "{month} is closed; changes go in as adjustments in an open period.",
-    "noFiles": "No statement has arrived for this month yet.",
     "sample": "sample"
   },
   "Import": {
@@ -307,7 +304,6 @@
     "files": "Files ({count})",
     "removeFile": "Remove {name}",
     "totals": "Total {rows} · {amount}",
-    "preparing": "Preparing the reader…",
     "unsupportedBrowser": "This browser cannot read statements in the background. Use a current Chrome, Edge, Firefox or Safari.",
     "parsedIn": "Read in {seconds} s in the browser.",
     "state": {
@@ -433,8 +429,7 @@
       "save": "Save template",
       "saving": "Saving…",
       "saveFailed": "The template could not be saved. Try again.",
-      "needsInsurer": "Choose the insurer the template belongs to.",
-      "duplicateField": "{field} is assigned to two columns."
+      "needsInsurer": "Choose the insurer the template belongs to."
     }
   }
 }
