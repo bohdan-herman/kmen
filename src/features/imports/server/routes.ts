@@ -3,6 +3,8 @@ import "server-only";
 import { MAX_CHUNK_BODY_BYTES } from "@/features/imports/schemas";
 import { type ApiDeps, gateManager, orgIdParam } from "@/server/http/api-gate";
 import { errorResponse, jsonResponse, NO_STORE, readBody, readJson } from "@/server/http/responses";
+import { sendJob } from "@/server/jobs/producer";
+import { errorFields, log } from "@/server/log";
 import { sha256Hex } from "@/shared/sha256";
 
 import { completeImport, createImport, getImportStatus, ingestChunk } from "./ingest";
@@ -54,7 +56,14 @@ export async function handleChunk(request: Request, deps: ApiDeps, importId: str
   return result.ok ? jsonResponse(result.value) : errorResponse(result.code, result.fieldErrors);
 }
 
-/** `POST /api/imports/{importId}/complete?orgId=` → 200, or 409 with the missing chunks, or 422 on a totals mismatch. */
+/**
+ * `POST /api/imports/{importId}/complete?orgId=` → 202 `{ jobId }` once the
+ * matching job is recorded and sent (ADR 0011), or 409 with the missing
+ * chunks, or 422 on a totals mismatch. The message is sent after the
+ * transaction commits; if the queue refuses it, 503 — the job stays queued,
+ * a retry of this call sends it again and the stale-job sweep is the
+ * backstop.
+ */
 export async function handleComplete(request: Request, deps: ApiDeps, importId: string): Promise<Response> {
   const gate = await gateManager(request, deps, orgIdParam(request));
   if (!gate.ok) {
@@ -64,13 +73,20 @@ export async function handleComplete(request: Request, deps: ApiDeps, importId: 
   if (!result.ok) {
     return errorResponse(result.code);
   }
-  switch (result.value.status) {
-    case "received":
-      return jsonResponse(result.value);
+  const outcome = result.value;
+  switch (outcome.status) {
+    case "accepted":
+      try {
+        await sendJob(deps.jobs, outcome.message);
+      } catch (error) {
+        log.error("job.send_failed", { jobId: outcome.jobId, orgId: gate.member.orgId, ...errorFields(error) });
+        return errorResponse("UNAVAILABLE");
+      }
+      return jsonResponse({ jobId: outcome.jobId, rowCount: outcome.rowCount, amountTotalMinor: outcome.amountTotalMinor }, 202);
     case "missing_chunks":
-      return jsonResponse({ ok: false, code: "CHUNKS_MISSING", missingChunks: result.value.missingChunks }, 409);
+      return jsonResponse({ ok: false, code: "CHUNKS_MISSING", missingChunks: outcome.missingChunks }, 409);
     case "totals_mismatch":
-      return jsonResponse({ ok: false, code: "TOTALS_MISMATCH", declared: result.value.declared, received: result.value.received }, 422);
+      return jsonResponse({ ok: false, code: "TOTALS_MISMATCH", declared: outcome.declared, received: outcome.received }, 422);
   }
 }
 

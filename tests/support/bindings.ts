@@ -66,3 +66,27 @@ export class MemoryBucket {
     return this as unknown as R2Bucket;
   }
 }
+
+/** The `JOBS` Queue binding: records what was sent; `failNext` makes the next send reject. */
+export class FakeQueue {
+  readonly sent: unknown[] = [];
+  failNext = false;
+
+  send(body: unknown): Promise<void> {
+    if (this.failNext) {
+      this.failNext = false;
+      return Promise.reject(new Error("queue unavailable"));
+    }
+    this.sent.push(body);
+    return Promise.resolve();
+  }
+
+  sendBatch(messages: Iterable<{ body: unknown }>): Promise<void> {
+    for (const message of messages) this.sent.push(message.body);
+    return Promise.resolve();
+  }
+
+  asBinding(): Queue {
+    return this as unknown as Queue;
+  }
+}

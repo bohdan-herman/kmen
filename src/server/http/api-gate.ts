@@ -2,6 +2,7 @@ import "server-only";
 
 import type { MemberContext } from "../auth/context";
 import type { Db } from "../db/client";
+import type { JobQueue } from "../jobs/producer";
 import { hasTrustedOrigin } from "../security/origin";
 import { allowAttempt } from "../security/rate-limit";
 import type { StatementStore } from "../storage/statement-store";
@@ -14,6 +15,8 @@ export interface ApiDeps {
   /** RL_INGEST: 60 requests per 10 s per user (wrangler.jsonc). */
   ingestLimit: RateLimit;
   store: StatementStore;
+  /** The jobs queue (`JOBS`): matching runs after `complete`. */
+  jobs: JobQueue;
   /** The verified session's user id, or null. */
   userId(): Promise<string | null>;
   /** The caller's membership in `orgId` read through RLS, or null. */

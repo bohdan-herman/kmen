@@ -1,21 +1,25 @@
 import "server-only";
 
+import { matchJobKey } from "@/features/matching/schemas";
 import {
   CHUNK_SIZE,
   chunkBodySchema,
   chunkIdempotencyKey,
   chunkIndexSchema,
   createImportInput,
+  type LineIdentity,
+  lineContentHash,
   type NormalisedRow,
 } from "@/features/imports/schemas";
 import { recordAudit } from "@/server/audit";
 import type { MemberContext } from "@/server/auth/context";
 import type { Db } from "@/server/db/client";
-import type { ImportStatus } from "@/server/db/generated/client";
+import type { ImportStatus, JobStatus } from "@/server/db/generated/client";
 import { type Tx, withUserTx } from "@/server/db/tx";
+import { type JobMessage, type JobProgress, jobProgressSchema } from "@/server/jobs/messages";
+import { enqueueJob } from "@/server/jobs/runs";
 import { expectedDbError, fail, type FieldErrors, ok, type Result } from "@/server/errors";
 import { type NormalizationRule, policyKey } from "@/shared/policy-key";
-import { sha256Hex } from "@/shared/sha256";
 
 /**
  * The ingest API (ADR 0008, architecture §7.2): create an import, receive
@@ -163,11 +167,15 @@ function issuesToFieldErrors(issues: readonly { path: readonly PropertyKey[]; me
   return errors;
 }
 
-/** Business fields that make two lines the same line (duplicate detection across imports, M3). */
-async function contentHash(row: NormalisedRow, key: string): Promise<string> {
-  return sha256Hex(
-    JSON.stringify([key, row.kind, row.lineDate ?? null, row.amountMinor, row.premiumBaseMinor ?? null, row.vehicleRef ?? null, row.monthsInForce ?? null]),
-  );
+function identityOf(row: NormalisedRow): LineIdentity {
+  return {
+    kind: row.kind,
+    lineDate: row.lineDate ?? null,
+    amountMinor: row.amountMinor,
+    premiumBaseMinor: row.premiumBaseMinor ?? null,
+    vehicleRef: row.vehicleRef ?? null,
+    monthsInForce: row.monthsInForce ?? null,
+  };
 }
 
 /** Line numbers of chunk `index` must be exactly `index·2000 + 1 …` in order, and the chunk full unless it is the last. */
@@ -243,7 +251,7 @@ export async function ingestChunk(db: Db, member: MemberContext, request: ChunkR
       if (emptyKey !== -1) {
         return fail("VALIDATION", { [`rows.${emptyKey}.policyNumberRaw`]: ["no_policy_key"] });
       }
-      const hashes = await Promise.all(rows.map((row, offset) => contentHash(row, keys[offset] ?? "")));
+      const hashes = await Promise.all(rows.map((row, offset) => lineContentHash(identityOf(row), keys[offset] ?? "")));
       const amountMinor = rows.reduce((total, row) => total + row.amountMinor, 0);
 
       await tx.statementLine.createMany({
@@ -291,16 +299,37 @@ export async function ingestChunk(db: Db, member: MemberContext, request: ChunkR
 }
 
 export type CompleteOutcome =
-  | { status: "received"; rowCount: number; amountTotalMinor: number }
+  | { status: "accepted"; jobId: string; message: JobMessage | null; rowCount: number; amountTotalMinor: number }
   | { status: "missing_chunks"; missingChunks: number[] }
   | { status: "totals_mismatch"; declared: { rowCount: number; amountMinor: number }; received: { rowCount: number; amountMinor: number } };
+
+/** Imports whose lines are complete; complete() only (re)queues their matching job. */
+const COMPLETE: readonly ImportStatus[] = ["received", "matching", "ready"];
+
+/**
+ * Records the matching job of a complete import in the caller's transaction
+ * (ADR 0009: `match:{importId}:{rulesVersion}`). A dead job is revived: a
+ * second `complete` is how the user retries a failed matching run.
+ */
+async function queueMatching(tx: Tx, member: MemberContext, importId: string, rulesVersion: number): Promise<{ jobId: string; message: JobMessage | null }> {
+  const job = await enqueueJob(tx, member, {
+    type: "match_import",
+    idempotencyKey: matchJobKey(importId, rulesVersion),
+    payload: { importId },
+    subjectId: importId,
+    revive: true,
+  });
+  return { jobId: job.jobId, message: job.message };
+}
 
 /**
  * `POST /api/imports/{id}/complete`, under the import's row lock. Every
  * declared chunk must be there; the row count and amount sum are taken from
  * the stored lines, not from counters or the client. A mismatch fails the
- * import and removes its lines, so a retry starts clean. M2 stops at
- * `received`; matching (M3) picks it up from there.
+ * import and removes its lines, so a retry starts clean. A complete import
+ * moves to `matching` and its matching job is recorded; the route sends the
+ * returned message after the commit and answers `202 { jobId }` (ADR 0011).
+ * Calling it again is safe: it returns the same job.
  */
 export async function completeImport(db: Db, member: MemberContext, importId: string): Promise<Result<CompleteOutcome>> {
   if (!isManager(member)) {
@@ -308,8 +337,10 @@ export async function completeImport(db: Db, member: MemberContext, importId: st
   }
   return guarded(() =>
     withUserTx(db, member, async (tx): Promise<Result<CompleteOutcome>> => {
-      const [locked] = await tx.$queryRaw<{ status: ImportStatus; declared_row_count: number; declared_chunk_count: number; declared_amount_minor: bigint }[]>`
-        SELECT status, declared_row_count, declared_chunk_count, declared_amount_minor
+      const [locked] = await tx.$queryRaw<
+        { status: ImportStatus; declared_row_count: number; declared_chunk_count: number; declared_amount_minor: bigint; rules_version: number }[]
+      >`
+        SELECT status, declared_row_count, declared_chunk_count, declared_amount_minor, rules_version
         FROM public.statement_imports
         WHERE id = ${importId}::uuid AND org_id = ${member.orgId}::uuid
         FOR UPDATE`;
@@ -318,8 +349,12 @@ export async function completeImport(db: Db, member: MemberContext, importId: st
       }
       const totals = await tx.statementLine.aggregate({ where: { importId }, _count: { _all: true }, _sum: { amountMinor: true } });
       const received = { rowCount: totals._count._all, amountMinor: Number(totals._sum.amountMinor ?? 0n) };
-      if (locked.status === "received") {
-        return ok({ status: "received", rowCount: received.rowCount, amountTotalMinor: received.amountMinor });
+      if (COMPLETE.includes(locked.status)) {
+        if (locked.status === "received") {
+          await tx.statementImport.update({ where: { id: importId }, data: { status: "matching" }, select: { id: true } });
+        }
+        const job = await queueMatching(tx, member, importId, locked.rules_version);
+        return ok({ status: "accepted", ...job, rowCount: received.rowCount, amountTotalMinor: received.amountMinor });
       }
       if (!RECEIVING.includes(locked.status)) {
         return fail("CONFLICT");
@@ -336,16 +371,32 @@ export async function completeImport(db: Db, member: MemberContext, importId: st
         await recordAudit(tx, member, { action: "import.totals_mismatch", subjectType: "statement_import", subjectId: importId });
         return ok({ status: "totals_mismatch", declared, received });
       }
-      await tx.statementImport.update({ where: { id: importId }, data: { status: "received", completedAt: new Date() }, select: { id: true } });
+      await tx.statementImport.update({ where: { id: importId }, data: { status: "matching", completedAt: new Date() }, select: { id: true } });
       await recordAudit(tx, member, {
         action: "import.complete",
         subjectType: "statement_import",
         subjectId: importId,
         detail: { rows: received.rowCount, chunks: locked.declared_chunk_count },
       });
-      return ok({ status: "received", rowCount: received.rowCount, amountTotalMinor: received.amountMinor });
+      const job = await queueMatching(tx, member, importId, locked.rules_version);
+      return ok({ status: "accepted", ...job, rowCount: received.rowCount, amountTotalMinor: received.amountMinor });
     }),
   );
+}
+
+export interface ImportJobDto {
+  jobId: string;
+  status: JobStatus;
+  /** `{ step, of }` while matching ("Párování · krok 6 z 8"); null before the first heartbeat. */
+  progress: JobProgress | null;
+}
+
+export interface ImportSummaryDto {
+  totalLines: number;
+  matchedCount: number;
+  exceptionCount: number;
+  /** Distinct inbox groups of the open exceptions (the workbench counts groups across imports). */
+  groupKeys: string[];
 }
 
 export interface ImportStatusDto {
@@ -357,6 +408,10 @@ export interface ImportStatusDto {
   receivedRowCount: number;
   skippedRowCount: number;
   amountTotalMinor: number;
+  /** The latest matching job of the import, once `complete` was called. */
+  job: ImportJobDto | null;
+  /** Set when the import is `ready`. */
+  summary: ImportSummaryDto | null;
   /** Changes whenever anything above changes; the route sends it as the ETag. */
   version: string;
 }
@@ -376,6 +431,8 @@ export async function getImportStatus(db: Db, member: MemberContext, importId: s
         receivedRowCount: true,
         skippedRowCount: true,
         amountTotalMinor: true,
+        matchedCount: true,
+        exceptionCount: true,
         updatedAt: true,
       },
     });
@@ -383,6 +440,23 @@ export async function getImportStatus(db: Db, member: MemberContext, importId: s
       return fail("NOT_FOUND");
     }
     const chunks = await receivedChunks(tx, importId);
+    const job = await tx.jobRun.findFirst({
+      where: { orgId: member.orgId, subjectId: importId, type: "match_import" },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, status: true, progress: true, attempts: true, heartbeatAt: true },
+    });
+    const groups =
+      row.status === "ready"
+        ? await tx.exception.findMany({ where: { importId, status: "open" }, distinct: ["groupKey"], select: { groupKey: true }, orderBy: { groupKey: "asc" } })
+        : [];
+    const progress = job === null ? null : jobProgressSchema.safeParse(job.progress);
+    const jobDto: ImportJobDto | null =
+      job === null ? null : { jobId: job.id, status: job.status, progress: progress?.success === true ? progress.data : null };
+    const summary: ImportSummaryDto | null =
+      row.status === "ready"
+        ? { totalLines: row.receivedRowCount, matchedCount: row.matchedCount, exceptionCount: row.exceptionCount, groupKeys: groups.map((group) => group.groupKey) }
+        : null;
+    const jobVersion = job === null ? "none" : `${job.status}-${job.attempts}-${jobDto?.progress?.step ?? 0}-${job.heartbeatAt?.getTime().toString(36) ?? ""}`;
     return ok({
       importId,
       status: row.status,
@@ -392,7 +466,9 @@ export async function getImportStatus(db: Db, member: MemberContext, importId: s
       receivedRowCount: row.receivedRowCount,
       skippedRowCount: row.skippedRowCount,
       amountTotalMinor: Number(row.amountTotalMinor),
-      version: `${row.updatedAt.getTime().toString(36)}-${row.status}-${chunks.length}`,
+      job: jobDto,
+      summary,
+      version: `${row.updatedAt.getTime().toString(36)}-${row.status}-${chunks.length}-${jobVersion}`,
     });
   });
 }

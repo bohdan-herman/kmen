@@ -13,6 +13,7 @@ export function apiDeps(): ApiDeps {
     appUrl: env.APP_URL,
     ingestLimit: env.RL_INGEST,
     store: env.STATEMENTS,
+    jobs: env.JOBS,
     userId: async () => (await getRequestContext())?.userId ?? null,
     member: getMembership,
   };

@@ -14,7 +14,7 @@ import type { ApiDeps } from "@/server/http/api-gate";
 import { policyKey } from "@/shared/policy-key";
 import { sha256Hex } from "@/shared/sha256";
 
-import { allowAll, denyAll, MemoryBucket } from "../support/bindings";
+import { allowAll, denyAll, FakeQueue, MemoryBucket } from "../support/bindings";
 import { memberCtx } from "../support/contexts";
 import { setupIsolationWorld } from "../support/isolation";
 
@@ -28,6 +28,7 @@ import { setupIsolationWorld } from "../support/isolation";
 const h = setupIsolationWorld();
 const APP_URL = "https://kmen.example.dev";
 const bucket = new MemoryBucket();
+const jobs = new FakeQueue();
 const SPEC = {
   version: 1,
   sheets: { mode: "first" },
@@ -46,6 +47,7 @@ function deps(userId: string | null, members: Record<string, MemberContext>, lim
     appUrl: APP_URL,
     ingestLimit: limit,
     store: bucket.asBinding(),
+    jobs: jobs.asBinding(),
     userId: () => Promise.resolve(userId),
     member: (orgId) => Promise.resolve(members[orgId] ?? null),
   };
@@ -225,13 +227,23 @@ describe("imports", () => {
     expect(await (await putChunk(d, importId, 1, { rows: rows(500, 2_001) })).json()).toEqual({ received: 500, duplicate: false });
 
     const done = await complete(d, importId);
-    expect(done.status).toBe(200);
-    expect(await done.json()).toEqual({ status: "received", rowCount: 2_500, amountTotalMinor: 250_000 });
+    expect(done.status).toBe(202);
+    const accepted = await done.json<{ jobId: string; rowCount: number; amountTotalMinor: number }>();
+    expect(accepted).toMatchObject({ rowCount: 2_500, amountTotalMinor: 250_000 });
+    const job = await h.owner().jobRun.findUnique({ where: { id: accepted.jobId } });
+    expect(job).toMatchObject({ type: "match_import", status: "queued", subjectId: importId, actorUserId: h.world().managerX });
+    expect(jobs.sent).toContainEqual({ jobId: accepted.jobId, type: "match_import", orgId: h.world().orgX, actorUserId: h.world().managerX });
     const line = await h.owner().statementLine.findFirst({ where: { importId, lineNo: 7 } });
     expect(line).toMatchObject({ policyNumberRaw: "P-7", policyKey: policyKey("P-7", []), amountMinor: 100n, kind: "renewal" });
 
     const status = await handleImportStatus(request("GET", `/api/imports/${importId}?orgId=${h.world().orgX}`), d, importId);
-    expect(await status.json()).toMatchObject({ status: "received", receivedChunks: [0, 1], receivedRowCount: 2_500 });
+    expect(await status.json()).toMatchObject({
+      status: "matching",
+      receivedChunks: [0, 1],
+      receivedRowCount: 2_500,
+      job: { jobId: accepted.jobId, status: "queued", progress: null },
+      summary: null,
+    });
     const etag = status.headers.get("etag") ?? "";
     const unchanged = await handleImportStatus(request("GET", `/api/imports/${importId}?orgId=${h.world().orgX}`, undefined, { "If-None-Match": etag }), d, importId);
     expect(unchanged.status).toBe(304);
@@ -280,8 +292,37 @@ describe("imports", () => {
     expect(missing.status).toBe(409);
     expect(await missing.json()).toEqual({ ok: false, code: "CHUNKS_MISSING", missingChunks: [1] });
     await putChunk(d, importId, 1, { rows: rows(1, 2_001) });
-    expect((await complete(d, importId)).status).toBe(200);
-    expect((await complete(d, importId)).status).toBe(200);
+    const first = await complete(d, importId);
+    const again = await complete(d, importId);
+    expect(first.status).toBe(202);
+    expect(again.status).toBe(202);
+    expect((await again.json<{ jobId: string }>()).jobId).toBe((await first.json<{ jobId: string }>()).jobId);
+  });
+
+  it("answers 503 when the queue refuses the job, keeps it queued, and sends it on the retry", async () => {
+    const d = managerDeps();
+    const importId = await createdImport(d, await storedFile(d), 1, 100);
+    await putChunk(d, importId, 0, { rows: rows(1) });
+    jobs.failNext = true;
+    const refused = await complete(d, importId);
+    expect(refused.status).toBe(503);
+    expect(await refused.json()).toEqual({ ok: false, code: "UNAVAILABLE" });
+    const job = await h.owner().jobRun.findFirst({ where: { subjectId: importId } });
+    expect(job?.status).toBe("queued");
+    const retried = await complete(d, importId);
+    expect(retried.status).toBe(202);
+    expect(jobs.sent).toContainEqual(expect.objectContaining({ jobId: job?.id }));
+  });
+
+  it("revives a dead matching job when the import is completed again", async () => {
+    const d = managerDeps();
+    const importId = await createdImport(d, await storedFile(d), 1, 100);
+    await putChunk(d, importId, 0, { rows: rows(1) });
+    const { jobId } = await (await complete(d, importId)).json<{ jobId: string }>();
+    await h.owner().jobRun.update({ where: { id: jobId }, data: { status: "dead", lastError: "retries_exhausted", attempts: 6 } });
+    const again = await complete(d, importId);
+    expect(again.status).toBe(202);
+    expect(await h.owner().jobRun.findUnique({ where: { id: jobId } })).toMatchObject({ status: "queued", attempts: 0, lastError: null });
   });
 
   it("fails an import whose stored sum differs from the declared one and removes its lines", async () => {
@@ -413,7 +454,7 @@ describe("library, import context and templates", () => {
     expect(library.value.months).toEqual(["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
     expect(library.value.insurers.map((insurer) => insurer.id)).toContain(h.seed().insurers.x);
     expect(library.value.insurers.map((insurer) => insurer.id)).not.toContain(h.seed().insurers.y);
-    expect(library.value.files.find((file) => file.fileId === importedId)?.latestImport).toMatchObject({ importId, status: "received", rowCount: 1 });
+    expect(library.value.files.find((file) => file.fileId === importedId)?.latestImport).toMatchObject({ importId, status: "matching", rowCount: 1 });
     expect(library.value.files.find((file) => file.fileId === waitingId)?.latestImport).toBeNull();
 
     const context = await getImportContext(h.db(), manager(), "2026-11");
