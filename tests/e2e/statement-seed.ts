@@ -1,8 +1,8 @@
 import { config as loadDotenv } from "dotenv";
 import { Client } from "pg";
 
-import { INSURERS } from "../../scripts/seed/insurers.ts";
-import { RULES, TEMPLATES } from "../../scripts/seed/templates.ts";
+import { INSURERS } from "../../src/features/demo/seed/insurers.ts";
+import { RULES, TEMPLATES } from "../../src/features/demo/seed/templates.ts";
 
 // Local runs read the owner URL from `.env.db`; CI sets it in the job.
 loadDotenv({ path: ".env.db", quiet: true });

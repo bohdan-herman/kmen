@@ -11,9 +11,9 @@ import type { CellValue, SheetData, TemplateCandidate } from "@/features/imports
 import { checkZip } from "@/features/imports/parser/zip-guard";
 import { type MappingSpec, mappingSpecSchema, MAX_RAW_CHARS } from "@/features/imports/schemas";
 
-import { encodeWindows1250 } from "../../../scripts/seed/cp1250.ts";
+import { encodeWindows1250 } from "../../../src/features/demo/seed/cp1250.ts";
 import { zipWithDeclaredSizes } from "../../../scripts/seed/edge-cases.ts";
-import { xlsxBytes } from "../../../scripts/seed/statements.ts";
+import { xlsxBytes } from "../../../src/features/demo/seed/statements.ts";
 
 function sheet(rows: CellValue[][], merges: SheetData["merges"] = [], name = "List1"): SheetData {
   return { name, rows, merges, formulaCells: new Set() };

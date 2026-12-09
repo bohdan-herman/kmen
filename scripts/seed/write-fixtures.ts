@@ -14,8 +14,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { edgeFixtures } from "./edge-cases.ts";
-import { INSURER_CODES } from "./insurers.ts";
-import { statementFor } from "./statements.ts";
+import { INSURER_CODES } from "../../src/features/demo/seed/insurers.ts";
+import { statementFor } from "../../src/features/demo/seed/statements.ts";
 
 export const FIXTURE_SEED = 20_261_101;
 export const FIXTURE_MONTH = "2026-11";

@@ -1,6 +1,6 @@
-import { statementLines } from "./book.ts";
-import { encodeWindows1250 } from "./cp1250.ts";
-import { DATES, formatAmount, xlsxBytes } from "./statements.ts";
+import { statementLines } from "../../src/features/demo/seed/book.ts";
+import { encodeWindows1250 } from "../../src/features/demo/seed/cp1250.ts";
+import { DATES, formatAmount, xlsxBytes } from "../../src/features/demo/seed/statements.ts";
 
 /**
  * Files that must not import — or must import with care (roadmap M2.1):

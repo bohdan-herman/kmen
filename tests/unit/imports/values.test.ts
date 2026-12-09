@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { decimalToMinor, excelSerialToIso, parseAmount, parseDate, parseMonths, parsePeriod } from "@/features/imports/parser/values";
 
-import { DATES, formatAmount } from "../../../scripts/seed/statements.ts";
+import { DATES, formatAmount } from "../../../src/features/demo/seed/statements.ts";
 
 const minor = fc.integer({ min: -9_999_999_999, max: 9_999_999_999 });
 

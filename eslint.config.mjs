@@ -121,8 +121,8 @@ export default defineConfig([
   },
   {
     // The one reader of SheetJS (CE 0.20.3 from cdn.sheetjs.com, checked by
-    // `npm run check:sheetjs`) and the seed's statement writer.
-    files: ["src/features/imports/parser/sheetjs-reader.ts", "scripts/seed/**/*.ts", "tests/**/*.ts"],
+    // `npm run check:sheetjs`) and the demo generator's statement writer.
+    files: ["src/features/imports/parser/sheetjs-reader.ts", "src/features/demo/seed/statements.ts", "scripts/seed/**/*.ts", "tests/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

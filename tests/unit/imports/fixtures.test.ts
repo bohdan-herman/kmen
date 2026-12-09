@@ -5,9 +5,9 @@ import { normalisedRowSchema } from "@/features/imports/schemas";
 import { policyKey } from "@/shared/policy-key";
 
 import { edgeFixtures } from "../../../scripts/seed/edge-cases.ts";
-import { INSURER_CODES, INSURERS } from "../../../scripts/seed/insurers.ts";
-import { statementFor } from "../../../scripts/seed/statements.ts";
-import { RULES, TEMPLATES } from "../../../scripts/seed/templates.ts";
+import { INSURER_CODES, INSURERS } from "../../../src/features/demo/seed/insurers.ts";
+import { statementFor } from "../../../src/features/demo/seed/statements.ts";
+import { RULES, TEMPLATES } from "../../../src/features/demo/seed/templates.ts";
 
 /**
  * The 11 fictional layouts of docs/04 §4 and the edge cases (roadmap M2.1),

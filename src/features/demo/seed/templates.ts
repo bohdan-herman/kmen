@@ -1,5 +1,5 @@
-import type { MappingSpec } from "../../src/features/imports/schemas/mapping-spec.ts";
-import type { NormalizationRule } from "../../src/shared/policy-key.ts";
+import type { MappingSpec } from "../../imports/schemas/mapping-spec.ts";
+import type { NormalizationRule } from "../../../shared/policy-key.ts";
 import type { InsurerCode } from "./insurers.ts";
 
 /**
