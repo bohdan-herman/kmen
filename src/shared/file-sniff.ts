@@ -11,6 +11,13 @@ export function isZip(bytes: Uint8Array): boolean {
   return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
 }
 
+/** OLE compound file (legacy `.xls`, `.doc`): `D0 CF 11 E0 A1 B1 1A E1`. */
+const OLE_MAGIC = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] as const;
+
+function isOle(bytes: Uint8Array): boolean {
+  return bytes.length >= OLE_MAGIC.length && OLE_MAGIC.every((byte, index) => bytes[index] === byte);
+}
+
 export function hasNulByte(bytes: Uint8Array, limit = CSV_PROBE_BYTES): boolean {
   const end = Math.min(bytes.length, limit);
   for (let i = 0; i < end; i += 1) {
@@ -28,5 +35,5 @@ export function sniff(bytes: Uint8Array): SniffResult {
   if (isZip(bytes)) {
     return "xlsx";
   }
-  return hasNulByte(bytes) ? "unsupported" : "csv";
+  return isOle(bytes) || hasNulByte(bytes) ? "unsupported" : "csv";
 }

@@ -54,14 +54,15 @@ export function headerLabels(sheet: SheetData, position: HeaderPosition): string
 /**
  * Finds the header of an unknown layout: the row in the first 30 whose
  * labels name the most fields (at least two), as one row or with the row
- * below as sub-labels.
+ * below as sub-labels (only when the row itself has labels).
  */
 export function locateHeader(sheet: SheetData): HeaderPosition | null {
   let best: { position: HeaderPosition; score: number } | null = null;
   const last = Math.min(sheet.rows.length, HEADER_SCAN_ROWS);
   for (let row = 1; row <= last; row += 1) {
     for (const rows of [1, 2] as const) {
-      if (rows === 2 && row >= sheet.rows.length) {
+      // A two-row header needs a group row: an empty row above the labels is a gap, not a header.
+      if (rows === 2 && (row >= sheet.rows.length || filledRow(sheet, row - 1).every((cell) => cell === ""))) {
         continue;
       }
       const position = { row, rows };
