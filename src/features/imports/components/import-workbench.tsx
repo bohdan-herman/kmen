@@ -141,16 +141,18 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
   }, []);
 
   /**
-   * Uploads one file and hands back the wait for its matching. Uploads run one
-   * at a time; matching runs on the queue, so the next upload does not wait
-   * for it (an 11-file month would otherwise wait out eleven batch windows in a row).
+   * Uploads one file and hands back the wait for its matching, not yet
+   * started. Matching runs on the queue, so the next upload need not wait for
+   * it (an 11-file month would otherwise wait out eleven batch windows in a
+   * row); the waits poll one import at a time, because every poll counts
+   * against the per-user `RL_INGEST` limit (architecture §9.1).
    */
   const upload = useCallback(
-    async (entry: FileEntry): Promise<{ matched: Promise<void> }> => {
+    async (entry: FileEntry): Promise<() => Promise<void>> => {
       const client = parser.current;
       const statement = entry.parsed?.statement;
       if (client === null || entry.parsed === null || statement === undefined || statement.insurerId === null) {
-        return { matched: Promise.resolve() };
+        return async () => {};
       }
       const result = await uploadStatement(
         {
@@ -184,16 +186,17 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
       );
       if (!result.ok) {
         dispatch({ type: "failed", id: entry.id, failure: result.failure });
-        return { matched: Promise.resolve() };
+        return async () => {};
       }
       dispatch({ type: "matching", id: entry.id, importId: result.importId, rowCount: result.rowCount });
       setAnnouncement(`${entry.name}: ${t("steps.uploaded")}`);
-      const matched = pollMatching(orgId, result.importId, {
-        fetch: (input, init) => fetch(input, init),
-        sleep,
-        now: () => Date.now(),
-        onProgress: (progress) => dispatch({ type: "matchProgress", id: entry.id, progress }),
-      }).then((outcome) => {
+      return async () => {
+        const outcome = await pollMatching(orgId, result.importId, {
+          fetch: (input, init) => fetch(input, init),
+          sleep,
+          now: () => Date.now(),
+          onProgress: (progress) => dispatch({ type: "matchProgress", id: entry.id, progress }),
+        });
         if (outcome.kind === "failed") {
           dispatch({ type: "failed", id: entry.id, failure: { kind: "matching" } });
           return;
@@ -201,19 +204,20 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
         const summary = outcome.kind === "ready" ? outcome.summary : null;
         dispatch({ type: "done", id: entry.id, importId: result.importId, rowCount: result.rowCount, summary });
         setAnnouncement(`${entry.name}: ${t("steps.done")}`);
-      });
-      return { matched };
+      };
     },
     [orgId, month, t],
   );
 
   const importAll = useCallback(async () => {
     setRunning(true);
-    const matching: Promise<void>[] = [];
+    const waits: (() => Promise<void>)[] = [];
     for (const entry of state.files.filter(isImportable)) {
-      matching.push((await upload(entry)).matched);
+      waits.push(await upload(entry));
     }
-    await Promise.all(matching);
+    for (const wait of waits) {
+      await wait();
+    }
     setRunning(false);
   }, [state.files, upload]);
 
@@ -319,7 +323,7 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
                     // A failed import is closed on the server; the retry is a new import with a new key.
                     const idempotencyKey = crypto.randomUUID();
                     dispatch({ type: "retry", id: entry.id, idempotencyKey });
-                    void upload({ ...entry, idempotencyKey });
+                    void upload({ ...entry, idempotencyKey }).then((wait) => wait());
                   }}
                 />
               ))}
