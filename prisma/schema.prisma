@@ -705,7 +705,7 @@ model Policy {
   /// Optimistic concurrency for inline edits.
   version            Int              @default(1)
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
   org                Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
   client             Client           @relation(fields: [orgId, clientId], references: [orgId, id], onDelete: NoAction)
   insurer            Insurer          @relation(fields: [orgId, insurerId], references: [orgId, id], onDelete: NoAction)

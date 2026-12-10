@@ -86,9 +86,7 @@ async function allPages(filter: BookFilter): Promise<string[]> {
 }
 
 describe("book keyset paging", () => {
-  // "updated" is left out: its cursor keeps milliseconds of a microsecond column, so rows updated
-  // in one statement are skipped (desc) or repeated (asc) at a page boundary — reported, not fixed here.
-  for (const sort of BOOK_SORTS.filter((item) => item !== "updated")) {
+  for (const sort of BOOK_SORTS) {
     for (const dir of ["asc", "desc"] as const) {
       it(`pages by ${sort} ${dir} through every row once`, async () => {
         const filter: BookFilter = { ...DEFAULT_BOOK_FILTER, status: null, insurer: [insurerId], sort, dir };
@@ -98,6 +96,17 @@ describe("book keyset paging", () => {
       }, 60_000);
     }
   }
+
+  it("pages by updated through rows one statement changed in the same instant", async () => {
+    // An import touches hundreds of policies at once: every row shares updated_at, so only the id
+    // breaks ties, and the cursor must carry the timestamp exactly (it is stored in milliseconds).
+    await h.owner().policy.updateMany({ where: { id: { in: ids } }, data: { vehicleCount: 1 } });
+    for (const dir of ["asc", "desc"] as const) {
+      const seen = await allPages({ ...DEFAULT_BOOK_FILTER, status: null, insurer: [insurerId], sort: "updated", dir });
+      expect(seen).toHaveLength(COUNT);
+      expect(new Set(seen)).toEqual(new Set(ids));
+    }
+  }, 60_000);
 
   it("puts policies without a notice deadline last in both directions", async () => {
     for (const dir of ["asc", "desc"] as const) {
