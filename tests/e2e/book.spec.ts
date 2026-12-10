@@ -25,7 +25,7 @@ test.describe("book (US-30)", () => {
     expect(await grid.getByRole("row").count()).toBeLessThan(80);
     await expectAccessible(page);
 
-    await page.getByRole("button", { name: "Výpověď" }).click();
+    await page.getByRole("button", { name: "Výpověď", exact: true }).click();
     await page.getByRole("menuitemradio", { name: "Výpověď ≤ 30 dní" }).click();
     await expect(page).toHaveURL(/window=30/);
     await expect(page.getByRole("button", { name: "Zrušit filtr: Výpověď ≤ 30 dní" })).toBeVisible();
@@ -83,7 +83,7 @@ test.describe("book (US-30)", () => {
     await expect(page).toHaveURL(/\/book\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { name: "LP-0012345" })).toBeVisible();
     await fill();
-    await expect(page.getByRole("alert")).toContainText("už v kmeni je");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("už v kmeni je");
     await expect(page.getByRole("link", { name: "Otevřít ji" })).toBeVisible();
   });
 });
@@ -110,8 +110,12 @@ test.describe("isolation in the UI (US-02 demo step 1:35)", () => {
     const houseOnly = policyIds.filter((_, index) => index % 2 === 0);
     const response = await advisor.goto(`/app/${orgId}/book/${houseOnly[0] ?? ""}`);
     expect(response?.status()).toBe(404);
+    // seedBook deals clients to the house and Tomáš in turn: of three, only 0001 is his.
     await advisor.goto(`/app/${orgId}/clients?q=Testov%C3%A1`);
-    await expect(advisor.getByText(/Nikdo jako|Zatím žádní klienti/)).toBeVisible();
+    const rows = advisor.getByRole("table").getByRole("rowgroup").nth(1).getByRole("row");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("Testová Klientka 0001");
+    await expect(rows.first()).toContainText("Tomáš Krejčí");
   });
 });
 
@@ -125,7 +129,7 @@ test.describe("insurers (Settings)", () => {
     await dialog.getByLabel("Kód").fill("lip");
     await dialog.getByRole("button", { name: "Uložit" }).click();
     await expect(page.getByText("Pojišťovna uložena.")).toBeVisible();
-    await expect(page.getByRole("cell", { name: "LIP" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "LIP", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Přidat pojišťovnu" }).click();
     await dialog.getByLabel("Název").fill("Jiná");
     await dialog.getByLabel("Kód").fill("LIP");

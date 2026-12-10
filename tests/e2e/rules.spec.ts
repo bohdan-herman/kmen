@@ -22,6 +22,8 @@ test("a manager sees each insurer's rules in plain words, tries a number and swi
 
   await firstRule.getByRole("button", { name: "Vypnout" }).click();
   await expect(firstRule.getByText("vypnuto")).toBeVisible();
+  // The change is optimistic: wait for the server's answer (the new rules version) before reloading.
+  await expect(skalni.getByText("Verze pravidel 2")).toBeVisible();
   await page.reload();
   await expect(skalni.getByText("Verze pravidel 2")).toBeVisible();
   await expect(skalni.getByRole("listitem").first().getByRole("button", { name: "Zapnout" })).toBeVisible();

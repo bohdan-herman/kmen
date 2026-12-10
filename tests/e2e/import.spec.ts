@@ -135,7 +135,9 @@ test.describe("statement import (US-11)", () => {
     await pick(page, [path.join(FIXTURES, "edge", "Rosnicka_chyby.csv")]);
     await expect(page.getByText(/2 řádky s chybou \(budou přeskočeny\)/)).toBeVisible();
     await expect(page.getByText(/^řádek 7 — /)).toBeVisible();
-    await page.getByRole("switch", { name: "Jen chyby" }).click();
+    // The switch's input is visually hidden inside its label; people click the label.
+    await page.getByText("Jen chyby", { exact: true }).click();
+    await expect(page.getByRole("switch", { name: "Jen chyby" })).toBeChecked();
     await expect(page.getByRole("table").last().getByRole("row")).toHaveCount(3);
     expect(requests.filter((pathname) => pathname.startsWith("/api/"))).toEqual([]);
     expect(problems).toEqual([]);
@@ -155,7 +157,10 @@ test.describe("column mapper (US-12)", () => {
 
     const choose = async (name: RegExp, option: string) => {
       await dialog.getByRole("button", { name }).click();
-      await page.getByRole("option", { name: option, exact: true }).click();
+      // The previous list may still be animating out: pick from the one that just opened.
+      const listbox = page.getByRole("listbox").last();
+      await listbox.getByRole("option", { name: option, exact: true }).click();
+      await expect(listbox).toBeHidden();
     };
     await choose(/Pojišťovna/, "ROS Rosnička pojišťovna, a.s.");
     await choose(/Sloupec Ident\./, "Číslo smlouvy");
@@ -193,6 +198,7 @@ test.describe("parse budget (architecture §11.1)", () => {
     await pick(page, STATEMENTS.map((name) => path.join(FIXTURES, "bench", name)));
     await expect(page.getByText("bez chyb")).toHaveCount(11, { timeout: 30_000 });
     const elapsed = Date.now() - started;
+    test.info().annotations.push({ type: "parse-ms", description: `11 files, 50,036 rows: ${elapsed} ms` });
 
     expect(elapsed).toBeLessThanOrEqual(3_000);
     const longTasks = await page.evaluate(() => (window as unknown as { __longTasks: number[] }).__longTasks);
