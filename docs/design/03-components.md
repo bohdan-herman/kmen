@@ -570,6 +570,12 @@ Bottom tab bar, 56 px + safe area, `bg-raised border-t border-line`, 4 items +
 Icons 20 px + label `text-xs` (always labelled), active in `accent-text`, count
 pill on Výjimky/Termíny. Hidden while the keyboard is open.
 
+*M9 review (2026-12-10):* a build with every destination in the bar (8 × 64 px)
+was rejected — at 375 px the last two items render outside the screen and
+cannot be reached. The bar is a 5-column grid (4 items + *Více*, advisors 4
+items); test: every destination is reachable in ≤ 2 taps at 375 px in both
+languages.
+
 ### 25.4 Top bar
 
 48 px: page title (`text-lg font-semibold`; on phones the title of the current
