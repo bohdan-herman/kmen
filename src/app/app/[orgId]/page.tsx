@@ -57,10 +57,10 @@ export default async function OverviewPage({ params }: PageProps<"/app/[orgId]">
             <FileSpreadsheet size={16} {...ICON} className="shrink-0" />
             {t("loadSample")}
           </button>
-          <button type="button" disabled aria-describedby="overview-coming" className={buttonClasses("secondary", "md")}>
+          <Link href={`/app/${orgId}/settings/insurers?new=1`} className={buttonClasses("secondary", "md")}>
             <Building2 size={16} {...ICON} className="shrink-0" />
             {t("addInsurer")}
-          </button>
+          </Link>
           {member.role === "owner" ? (
             <Link href={`/app/${orgId}/settings/members`} className={buttonClasses("secondary", "md")}>
               <UserPlus size={16} {...ICON} className="shrink-0" />

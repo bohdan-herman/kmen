@@ -16,3 +16,7 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 # Required: signs session cookies. Generate a local value with
 # `openssl rand -base64 48` (CI generates one per run).
 # BETTER_AUTH_SECRET=
+# Mapping suggestion (ADR 0012). Off unless set here. Locally the deterministic
+# fake model answers (no key, no spend); the fake is refused in production.
+# AI_MAPPING_ENABLED=true
+# AI_PROVIDER=fake

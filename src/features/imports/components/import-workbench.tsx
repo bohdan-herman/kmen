@@ -37,6 +37,8 @@ interface ImportWorkbenchProps {
   /** Stored originals to load from the library instead of dropping them (`?waiting=1`). */
   waiting: { fileId: string; name: string }[];
   saveTemplate: SaveTemplate;
+  /** The mapper offers *Navrhnout mapování* (ADR 0012 feature flag). */
+  aiSuggestions: boolean;
 }
 
 function waitForOnline(): Promise<void> {
@@ -62,7 +64,7 @@ function currentMapping(entry: FileEntry): ChosenMapping | null {
  * nothing is uploaded until the manager has seen the preview and pressed
  * Import. Uploads resume after a dropped connection (ADR 0008).
  */
-export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, importsHref, insurers, templates: initialTemplates, waiting, saveTemplate }: ImportWorkbenchProps) {
+export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, importsHref, insurers, templates: initialTemplates, waiting, saveTemplate, aiSuggestions }: ImportWorkbenchProps) {
   const t = useTranslations("Import");
   const locale = useLocale();
   const [state, dispatch] = useReducer(importReducer, initialImportState);
@@ -351,6 +353,7 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
             return client === null ? { ok: false, code: "internal" } : client.remap(mappingEntry.id, chosen, null);
           }}
           save={(insurerId, name, spec) => saveMapping(mappingEntry, insurerId, name, spec)}
+          {...(aiSuggestions ? { suggestFor: { orgId } } : {})}
         />
       )}
     </div>

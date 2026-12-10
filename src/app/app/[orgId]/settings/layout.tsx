@@ -11,6 +11,7 @@ export default async function SettingsLayout({ children, params }: LayoutProps<"
   const base = `/app/${orgId}/settings`;
   const sections = [
     ...(member.role === "owner" ? [{ href: `${base}/members`, label: t("members") }] : []),
+    ...(member.role === "advisor" ? [] : [{ href: `${base}/insurers`, label: t("insurers") }]),
     ...(member.role === "advisor" ? [] : [{ href: `${base}/rules`, label: t("rules") }]),
     ...(member.role === "advisor" ? [] : [{ href: `${base}/splits`, label: t("splits") }]),
     { href: `${base}/profile`, label: t("profile") },

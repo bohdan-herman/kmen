@@ -29,6 +29,12 @@ const ALLOWED_FIELDS = [
   "errorName",
   "digest",
   "routeType",
+  // AI usage (ADR 0012): model id, token counts, cost and stop reason — never prompt or answer text.
+  "model",
+  "inputTokens",
+  "outputTokens",
+  "costMicroUsd",
+  "stopReason",
 ] as const;
 
 type AllowedField = (typeof ALLOWED_FIELDS)[number];

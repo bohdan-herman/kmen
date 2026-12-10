@@ -293,15 +293,16 @@ axe; visual snapshot.
 
 **Goal:** a fast, editable 7,000-row table with validated forms.
 
-- [ ] M5.1 Grid on TanStack Table v9 + Virtual: server sort/filter, keyset with
+- [x] M5.1 Grid on TanStack Table v9 + Virtual: server sort/filter, keyset with
       HMAC cursor, total count, column chooser, saved views (private/shared).
-- [ ] M5.2 Policy form (cross-field rules, Czech number input), create/edit,
+- [x] M5.2 Policy form (cross-field rules, Czech number input), create/edit,
       inline edit (premium, advisor) with version conflict UI; notice deadline
       and send-by recomputed.
-- [ ] M5.3 Clients list/detail, trigram search, IČO checksum validator.
-- [ ] M5.4 Bulk "assign advisor" (managers).
+- [x] M5.3 Clients list/detail, trigram search, IČO checksum validator.
+- [x] M5.4 Bulk "assign advisor" (managers).
 - [ ] M5.5 *(first to cut if late)* Book CSV import through the parser with a row error report.
-- [ ] M5.6 Advisor experience: own book only; phone layout as cards.
+      **Cut (2026-12-09)** — the user's decision; US-33 stays out of the MVP.
+- [x] M5.6 Advisor experience: own book only; phone layout as cards.
 
 **Acceptance:** US-30…32 (US-33 if M5.5 lands); an advisor cannot reassign a
 policy (UI and RLS).
@@ -311,6 +312,8 @@ inline, phone cards).
 **Closes:** T-IN-05 (policies), T-DOS-01, T-DB-05 (book UI path).
 **Perf checks:** book page DB ≤ 25 ms; filter response p95 ≤ 300 ms (demo);
 ≤ 60 DOM rows; no long task > 50 ms while scrolling 7,000 rows; book JS ≤ 200 KB.
+**Status (code phase):** written with tests (unit, component, integration, e2e);
+typecheck and lint green; tests and perf checks run in M9.
 
 ## M6 — Ledger: periods, payouts, adjustments
 
@@ -352,7 +355,7 @@ e2e close period.
 
 **Goal:** the deadlines screen, a living demo, and self-serve sandboxes.
 
-- [ ] M7.1 Deadlines query (renewal windows, statements overdue, clawbacks
+- [x] M7.1 Deadlines query (renewal windows, statements overdue, clawbacks
       expected, payout day) + `deadline_actions` (assign, done, snooze, note),
       grouped by week; filters; phone layout.
 - [ ] M7.2 Cron handlers: daily roll-over per org as owner (maintenance
@@ -364,7 +367,14 @@ e2e close period.
       progress UI).
 - [ ] M7.4 Overview page (statements waiting, open exceptions, deadlines this
       week, missing commission found) with designed empty states.
-- [ ] M7.5 Legal rule display with sources and "not legal advice".
+- [x] M7.5 Legal rule display with sources and "not legal advice".
+
+**Status (code phase):** M7.1 and M7.5 written with tests (unit grouping and
+snooze, component, integration with RLS, e2e advisor on a phone); deadlines are
+computed per request and only actions are stored. Clawbacks are expected 60 days
+after a non-expiry end when no clawback line has arrived; statements count as
+overdue three days after the insurer's day, as in the statement library.
+M7.2–M7.4 are not started.
 
 **Acceptance:** US-03, US-04, US-50, US-51; Cron handlers tested locally via
 `/cdn-cgi/local/scheduled`.
@@ -382,7 +392,7 @@ the next to cut after M5.5 if time runs out.
 
 **Goal:** "Suggest mapping" for unseen layouts, safely and within budget.
 
-- [ ] M8.1 Invoke the `claude-api` skill first. Browser-side masking; route with
+- [x] M8.1 Invoke the `claude-api` skill first. Browser-side masking; route with
       zod; `@anthropic-ai/sdk` via AI Gateway (authenticated); structured output
       with the `MappingSpec` schema; refusal handling; `ai_usage`; RL_AI;
       per-org daily and global monthly caps; feature flag.
@@ -390,6 +400,13 @@ the next to cut after M5.5 if time runs out.
       prompt-injection fixture; payload test proving no unmasked text leaves the
       browser; golden-set eval over the 11 layouts + `UNSEEN_LAYOUT.xlsx` (runs
       only when the user asks — costs money).
+
+**Status (code phase):** M8.1 written; M8.2 tests written with a mocked SDK
+and a fake model (success, refusal, max_tokens retry, 429, timeout, injection
+fixture, masked payload). The golden-set eval is not built: it calls Claude and
+costs money, so its inputs, grading and budget wait for the user's go-ahead.
+Locally and in e2e `AI_PROVIDER=fake` answers deterministically; production
+refuses the fake and requires the authenticated AI Gateway.
 
 **Acceptance:** US-13; budget exhaustion disables the button with an explanation.
 **Closes:** T-AI-01…06.

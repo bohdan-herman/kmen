@@ -25,6 +25,10 @@ export const ERROR_CODES = [
   "UNSUPPORTED_FILE",
   "HASH_MISMATCH",
   "CHUNK_MISMATCH",
+  // Book and deadlines (M5, M7): an edit based on an older version of the row
+  "VERSION_CONFLICT",
+  // AI mapping suggestion (M8, ADR 0012): the daily or monthly budget is used up
+  "AI_BUDGET",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -62,6 +66,8 @@ export const HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   UNSUPPORTED_FILE: 415,
   HASH_MISMATCH: 422,
   CHUNK_MISMATCH: 409,
+  VERSION_CONFLICT: 409,
+  AI_BUDGET: 429,
 };
 
 const PASSWORD_RESET_REFUSALS: readonly (readonly [string, ErrorCode])[] = [

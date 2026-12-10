@@ -87,7 +87,10 @@
     "statements": "Výpisy",
     "exceptions": "Výjimky",
     "periods": "Období a výplaty",
-    "payouts": "Výplaty"
+    "payouts": "Výplaty",
+    "book": "Kmen",
+    "clients": "Klienti",
+    "deadlines": "Termíny"
   },
   "Overview": {
     "title": "Přehled",
@@ -99,7 +102,7 @@
     "loadSample": "Načíst ukázkovou kancelář",
     "addInsurer": "Přidat pojišťovnu",
     "sandboxNote": "Ukázka se vytvoří jako samostatná organizace a za 7 dní se smaže.",
-    "comingSoon": "Ukázková kancelář a správa pojišťoven přibudou v dalších verzích.",
+    "comingSoon": "Ukázková kancelář přibude v další verzi.",
     "inviteLink": "Pozvat kolegy",
     "advisorWelcome": "Vítejte v Kmeni.",
     "advisorBody": "Až manažer nahraje první výpisy, uvidíte tu své termíny a výplaty."
@@ -123,7 +126,8 @@
     "organization": "Organizace",
     "ownerOnly": "Tuto část vidí jen vlastník organizace. Požádejte ho o změnu role.",
     "rules": "Pravidla",
-    "splits": "Podíly poradců"
+    "splits": "Podíly poradců",
+    "insurers": "Pojišťovny"
   },
   "Members": {
     "title": "Členové",
@@ -447,7 +451,27 @@
     "summaryFile": "Soubor",
     "summaryMatchedShare": "Spárováno",
     "summaryExceptions": "Výjimky",
-    "exceptions": "{count, plural, one {# výjimka} few {# výjimky} other {# výjimek}}"
+    "exceptions": "{count, plural, one {# výjimka} few {# výjimky} other {# výjimek}}",
+    "suggest": {
+      "button": "Navrhnout mapování",
+      "working": "Navrhuji…",
+      "cancel": "Zrušit návrh",
+      "helper": "Odešle záhlaví a 10 anonymizovaných řádků (jména a čísla smluv se nahradí maskou).",
+      "whatIsSent": "Co se odešle?",
+      "slow": "Obvykle do 5 s.",
+      "suggested": "Návrh je vyplněný ve formuláři. Zkontrolujte ho v náhledu; uloží se až tlačítkem Uložit šablonu.",
+      "unavailable": "Návrh teď není k dispozici. Namapujte sloupce ručně — zabere to asi 2 minuty.",
+      "failed": "Návrh se nepodařilo získat (vypršel čas).",
+      "retry": "Zkusit znovu",
+      "budgetMonth": "Měsíční limit návrhů je vyčerpán. Obnoví se {date}.",
+      "budgetDay": "Dnešní limit návrhů je vyčerpán. Zkuste to zítra, nebo namapujte sloupce ručně.",
+      "check": "Zkontrolujte",
+      "confidence": {
+        "high": "Vysoká",
+        "medium": "Střední",
+        "low": "Nízká"
+      }
+    }
   },
   "Lines": {
     "metaTitle": "Import výpisu",
@@ -924,5 +948,457 @@
         "failed": "Podíl se nepodařilo uložit. Zkuste to znovu."
       }
     }
+  },
+  "Legal": {
+    "labels": {
+      "CZ-OZ-2807": "§ 2807 OZ",
+      "CZ-OZ-2803-2": "§ 2803 odst. 2 OZ"
+    },
+    "rules": {
+      "CZ-OZ-2807": "Výpověď musí dojít pojistiteli alespoň {weeks, plural, one {# týden} few {# týdny} other {# týdnů}} před koncem pojistného období.",
+      "CZ-OZ-2803-2": "Smlouva na dobu určitou s automatickým prodloužením: výpověď musí dojít alespoň {weeks, plural, one {# týden} few {# týdny} other {# týdnů}} před koncem období."
+    },
+    "computation": "Vypočteno z konce období {periodEnd} → {deadline} · odeslat do {sendBy} ({days, plural, one {# pracovní den} few {# pracovní dny} other {# pracovních dní}}).",
+    "holidays": "{count, plural, one {Svátek} other {Svátky}} {days} se nepočítá.",
+    "notAdvice": "Nejde o právní radu.",
+    "source": "Zdroj: e-Sbírka",
+    "newWindow": "(otevře se v novém okně)",
+    "verified": "ověřeno {date}",
+    "missingRule": "Termín nelze spočítat: pro rok {year} chybí pravidlo § 2807. Napište nám.",
+    "showRule": "Zobrazit pravidlo {code}"
+  },
+  "Book": {
+    "title": "Kmen",
+    "newPolicy": "Nová smlouva",
+    "search": "Hledat",
+    "searchPlaceholder": "Číslo smlouvy nebo klient",
+    "filters": "Filtry",
+    "filtersCount": "Filtry ({count})",
+    "filterInsurer": "Pojišťovna",
+    "filterAdvisor": "Poradce",
+    "filterProduct": "Produkt",
+    "filterStatus": "Stav",
+    "filterWindow": "Výpověď",
+    "anyValue": "Vše",
+    "statusFilter": {
+      "active": "Aktivní",
+      "ended": "Ukončené",
+      "all": "Všechny"
+    },
+    "windowOption": "Výpověď ≤ {days} dní",
+    "clearFilter": "Zrušit filtr: {name}",
+    "clearFilters": "Zrušit filtry",
+    "count": "{shown} z {total, plural, one {# smlouvy} few {# smluv} other {# smluv}}",
+    "countUnknown": "— smluv",
+    "countRetry": "Načíst počet znovu",
+    "footer": "{count, plural, one {# smlouva} few {# smlouvy} other {# smluv}} · pojistné celkem {premium}",
+    "density": "Hustota řádků",
+    "densities": {
+      "compact": "Kompaktní",
+      "comfortable": "Pohodlné"
+    },
+    "columnsMenu": "Sloupce",
+    "sortBy": "Řadit podle {column}",
+    "views": {
+      "label": "Uložené pohledy",
+      "none": "Všechny smlouvy",
+      "save": "Uložit pohled…",
+      "saveTitle": "Uložit pohled",
+      "name": "Název pohledu",
+      "nameHint": "Stejný název přepíše váš dřívější pohled.",
+      "shared": "Sdílet s celou kanceláří",
+      "submit": "Uložit",
+      "saved": "Pohled uložen.",
+      "remove": "Smazat pohled {name}",
+      "removed": "Pohled smazán.",
+      "failed": "Pohled se nepodařilo uložit.",
+      "sharedMarker": "sdílený"
+    },
+    "columns": {
+      "number": "Číslo smlouvy",
+      "client": "Klient",
+      "insurer": "Pojišťovna",
+      "product": "Produkt",
+      "advisor": "Poradce",
+      "premium": "Pojistné/rok",
+      "notice": "Výpověď do",
+      "sendBy": "Odeslat do",
+      "status": "Stav"
+    },
+    "products": {
+      "motor_liability": "Povinné ručení",
+      "motor_hull": "Havarijní pojištění",
+      "household": "Domácnost",
+      "property": "Nemovitost",
+      "liability": "Odpovědnost",
+      "business": "Podnikatelské pojištění",
+      "travel": "Cestovní pojištění",
+      "life": "Životní pojištění",
+      "accident": "Úrazové pojištění"
+    },
+    "statuses": {
+      "active": "Aktivní",
+      "ended": "Ukončená"
+    },
+    "termKinds": {
+      "indefinite": "Na dobu neurčitou",
+      "fixed_auto_renew": "Na dobu určitou s prodloužením",
+      "fixed": "Na dobu určitou"
+    },
+    "frequencies": {
+      "monthly": "Měsíčně",
+      "quarterly": "Čtvrtletně",
+      "semiannual": "Pololetně",
+      "annual": "Ročně",
+      "single": "Jednorázově"
+    },
+    "endReasons": {
+      "notice_client": "výpověď klienta",
+      "notice_insurer": "výpověď pojišťovny",
+      "non_payment": "neplacení",
+      "ownership_change": "změna vlastníka",
+      "vehicle_deregistered": "vyřazení vozidla",
+      "expiry": "uplynutí doby",
+      "insured_event": "pojistná událost",
+      "other": "jiný důvod"
+    },
+    "exceptionKinds": {
+      "unknown_policy": "neznámá smlouva",
+      "suggested_match": "návrh spárování",
+      "amount_mismatch": "jiná částka",
+      "unexpected_clawback": "nečekané storno",
+      "missing_payment": "chybějící platba",
+      "duplicate_line": "duplicitní řádek"
+    },
+    "fleet": "Flotila · {count, plural, one {# vozidlo} few {# vozidla} other {# vozidel}}",
+    "endedShort": "Ukončena {date}",
+    "endedOn": "Ukončena {date} ({reason})",
+    "selectLoaded": "Vybrat všechny načtené smlouvy",
+    "selectRow": "Vybrat smlouvu {number}",
+    "loadingMore": "Načítám dalších {count}…",
+    "loadMoreFailed": "Další smlouvy se nepodařilo načíst.",
+    "retry": "Zkusit znovu",
+    "tableError": "Smlouvy se nepodařilo načíst. Filtry zůstávají.",
+    "offlineEdit": "Bez připojení nejde upravovat.",
+    "inline": {
+      "chooseAdvisor": "Vybrat poradce",
+      "saved": "Smlouva uložena.",
+      "failed": "Změnu se nepodařilo uložit."
+    },
+    "conflict": {
+      "title": "Mezitím to změnil někdo jiný",
+      "body": "{name} mezitím nastavil(a) {value}.",
+      "bodyAnonymous": "Mezitím tu někdo nastavil {value}.",
+      "keepTheirs": "Ponechat jejich",
+      "overwrite": "Přepsat mým ({value})"
+    },
+    "bulk": {
+      "label": "Hromadné akce",
+      "selected": "{count, plural, one {# smlouva vybrána} few {# smlouvy vybrány} other {# smluv vybráno}}",
+      "assign": "Přiřadit poradci",
+      "clear": "Zrušit výběr",
+      "done": "{count, plural, one {# smlouva přiřazena} few {# smlouvy přiřazeny} other {# smluv přiřazeno}} poradci {name}.",
+      "failed": "Smlouvy se nepodařilo přiřadit.",
+      "tooMany": "Najednou jde přiřadit nejvýš {max} smluv.",
+      "undo": "Zpět"
+    },
+    "detail": {
+      "panel": "Detail smlouvy",
+      "openPage": "Otevřít jako stránku",
+      "edit": "Upravit",
+      "period": "Pojistné období",
+      "history": "Provize za posledních 12 měsíců",
+      "noHistory": "Za posledních 12 měsíců žádná provize.",
+      "month": "Měsíc",
+      "expected": "Očekáváno",
+      "received": "Přijato",
+      "openExceptions": "Otevřené výjimky ({count})",
+      "changes": "Změny",
+      "someone": "někdo",
+      "actions": {
+        "create": "Smlouvu založil(a) {name} {date}",
+        "premium": "Pojistné změnil(a) {name} {date}",
+        "advisor": "Poradce změnil(a) {name} {date}",
+        "update": "Smlouvu upravil(a) {name} {date}"
+      },
+      "fixedTerm": "Smlouva na dobu určitou — výpovědní lhůta se nepočítá, skončí sama.",
+      "loadFailed": "Detail se nepodařilo načíst.",
+      "notFound": "Smlouva nenalezena.",
+      "back": "Zpět do kmene"
+    },
+    "empty": {
+      "title": "Kmen je prázdný.",
+      "body": "Přidejte první smlouvu, nebo načtěte ukázkovou kancelář s 1 500 smlouvami.",
+      "loadSample": "Načíst ukázku",
+      "sampleLater": "Ukázková kancelář přijde s ukázkovými účty."
+    },
+    "noResults": {
+      "title": "Žádná smlouva neodpovídá filtrům: {filters}.",
+      "hint": "Zkuste hledat podle jména klienta — hledání toleruje překlepy."
+    },
+    "form": {
+      "titleNew": "Nová smlouva",
+      "titleEdit": "Upravit smlouvu {number}",
+      "sections": {
+        "policy": "Smlouva",
+        "client": "Klient",
+        "premium": "Pojistné a provize",
+        "advisor": "Poradce"
+      },
+      "clientExisting": "Stávající klient",
+      "clientNew": "Nový klient",
+      "clientSearch": "Hledat klienta",
+      "clientSearchHint": "Napište aspoň 2 znaky jména.",
+      "clientNone": "Nikoho takového nenacházím. Založte nového klienta.",
+      "clientOf": "{name} · poradce {advisor}",
+      "save": "Uložit smlouvu",
+      "saving": "Ukládám…",
+      "saved": "Smlouva uložena.",
+      "cancel": "Zrušit",
+      "numberHint": "{insurer} obvykle používá tvar {shape} (např. {example}). Číslo vypadá jinak — zkontrolujte ho.",
+      "noticePreview": "Výpověď do {deadline} · odeslat do {sendBy}",
+      "noticeNone": "Pro smlouvu na dobu určitou se výpovědní lhůta nepočítá.",
+      "errorSummary": "Formulář má {count, plural, one {# chybu} few {# chyby} other {# chyb}}. Opravte {count, plural, one {ji} other {je}} a uložte znovu.",
+      "duplicate": "Smlouva {number} u pojišťovny {insurer} už v kmeni je.",
+      "openDuplicate": "Otevřít ji",
+      "versionConflict": "Smlouvu mezitím změnil někdo jiný. Otevřete ji znovu a změny zopakujte.",
+      "failed": "Smlouvu se nepodařilo uložit. Zkuste to znovu.",
+      "noInsurers": "Nejdřív přidejte pojišťovnu v Nastavení › Pojišťovny."
+    },
+    "fields": {
+      "policyNumber": "Číslo smlouvy",
+      "insurer": "Pojišťovna",
+      "productLine": "Produkt",
+      "termKind": "Doba trvání",
+      "startDate": "Počátek pojištění",
+      "currentPeriodStart": "Začátek pojistného období",
+      "currentPeriodEnd": "Konec pojistného období",
+      "endDate": "Konec pojištění",
+      "status": "Stav",
+      "endReason": "Důvod ukončení",
+      "premiumAnnual": "Pojistné za rok (Kč)",
+      "paymentFrequency": "Frekvence placení",
+      "vehicleCount": "Počet vozidel",
+      "advisor": "Poradce",
+      "note": "Poznámka",
+      "chooseOption": "Vyberte…"
+    },
+    "errors": {
+      "number_required": "Vyplňte číslo smlouvy, např. LP-0012345.",
+      "number_too_long": "Číslo smlouvy může mít nejvýš 60 znaků.",
+      "number_invalid": "Číslo smlouvy musí obsahovat aspoň jedno písmeno nebo číslici.",
+      "insurer_required": "Vyberte pojišťovnu.",
+      "advisor_required": "Vyberte poradce.",
+      "advisor_own": "Smlouvu můžete vést jen ve svém kmeni.",
+      "client_required": "Vyberte klienta, nebo založte nového.",
+      "start_after_period": "Začátek pojištění musí být nejpozději v den začátku pojistného období.",
+      "period_end_before_start": "Konec období musí být po jeho začátku.",
+      "term_end_required": "Smlouva na dobu určitou potřebuje konec pojištění po jeho začátku.",
+      "ended_needs_reason": "Ukončená smlouva potřebuje datum a důvod ukončení.",
+      "active_has_reason": "Aktivní smlouva nemá důvod ukončení.",
+      "premium_positive": "Pojistné musí být větší než 0 Kč.",
+      "premium_invalid": "Zadejte pojistné jako číslo, např. 4 812,50.",
+      "premium_too_large": "Pojistné je příliš vysoké.",
+      "date_invalid": "Zadejte platné datum.",
+      "invalid": "Zkontrolujte tuto hodnotu.",
+      "required": "Vyplňte jméno nebo název klienta.",
+      "too_long": "Nejvýš 160 znaků.",
+      "ico_checksum": "IČO nemá platný kontrolní součet.",
+      "ico_person": "IČO se vyplňuje jen u firem.",
+      "email_invalid": "Zadejte e-mail ve tvaru jmeno@domena.cz.",
+      "phone_invalid": "Zadejte telefon číslicemi, např. +420 601 123 456."
+    },
+    "clientKinds": {
+      "person": "Osoba",
+      "company": "Firma"
+    },
+    "clientFields": {
+      "displayName": "Jméno nebo název klienta",
+      "ico": "IČO",
+      "email": "E-mail",
+      "phone": "Telefon"
+    },
+    "clientKindLabel": "Typ klienta"
+  },
+  "Clients": {
+    "title": "Klienti",
+    "newClient": "Nový klient",
+    "search": "Hledat klienta",
+    "searchNote": "Hledání toleruje překlepy a diakritiku.",
+    "columns": {
+      "name": "Klient",
+      "kind": "Typ",
+      "ico": "IČO",
+      "advisor": "Poradce",
+      "policies": "Smluv",
+      "premium": "Pojistné/rok",
+      "nextNotice": "Nejbližší výpověď"
+    },
+    "kinds": {
+      "person": "Osoba",
+      "company": "Firma"
+    },
+    "policyCount": "{active} z {total} aktivních",
+    "empty": "Zatím žádní klienti. Klienti vznikají s první smlouvou.",
+    "noResults": "Nikdo jako „{q}“.",
+    "nearest": "Nejpodobnější: {names}.",
+    "loadMore": "Načíst další",
+    "loadMoreFailed": "Další klienty se nepodařilo načíst.",
+    "listError": "Klienty se nepodařilo načíst.",
+    "searchLimit": "Zobrazuji 100 nejpodobnějších.",
+    "detail": {
+      "policies": "Smlouvy klienta",
+      "noPolicies": "Klient teď nemá žádnou smlouvu.",
+      "contact": "Kontakt",
+      "edit": "Upravit klienta",
+      "openPage": "Otevřít jako stránku",
+      "notFound": "Klient nenalezen.",
+      "back": "Zpět na klienty"
+    },
+    "form": {
+      "titleNew": "Nový klient",
+      "titleEdit": "Upravit klienta",
+      "kind": "Typ klienta",
+      "displayName": "Jméno nebo název",
+      "displayNameHint": "Osoby příjmením napřed: Kučerová Hana.",
+      "ico": "IČO",
+      "email": "E-mail",
+      "phone": "Telefon",
+      "advisor": "Poradce",
+      "save": "Uložit klienta",
+      "saving": "Ukládám…",
+      "saved": "Klient uložen.",
+      "failed": "Klienta se nepodařilo uložit.",
+      "versionConflict": "Klienta mezitím změnil někdo jiný. Zavřete formulář a otevřete ho znovu."
+    },
+    "errors": {
+      "required": "Vyplňte jméno nebo název.",
+      "too_long": "Nejvýš 160 znaků.",
+      "ico_checksum": "IČO nemá platný kontrolní součet.",
+      "ico_person": "IČO se vyplňuje jen u firem.",
+      "email_invalid": "Zadejte e-mail ve tvaru jmeno@domena.cz.",
+      "phone_invalid": "Zadejte telefon číslicemi, např. +420 601 123 456.",
+      "advisor_own": "Klienta můžete vést jen ve svém kmeni.",
+      "advisor_required": "Vyberte poradce.",
+      "invalid": "Zkontrolujte tuto hodnotu."
+    },
+    "newPolicy": "Nová smlouva"
+  },
+  "Insurers": {
+    "title": "Pojišťovny",
+    "lead": "Pojišťovny, se kterými kancelář spolupracuje. Den výpisu určuje, kdy je výpis po termínu.",
+    "add": "Přidat pojišťovnu",
+    "columns": {
+      "code": "Kód",
+      "name": "Název",
+      "day": "Den výpisu",
+      "policies": "Smluv",
+      "active": "Stav"
+    },
+    "active": "aktivní",
+    "inactive": "neaktivní",
+    "edit": "Upravit {name}",
+    "empty": "Zatím žádná pojišťovna. Přidejte první — bez ní nejde nahrát výpis ani založit smlouvu.",
+    "form": {
+      "titleNew": "Přidat pojišťovnu",
+      "titleEdit": "Upravit pojišťovnu",
+      "name": "Název",
+      "shortCode": "Kód",
+      "shortCodeHint": "Tři velká písmena, např. LIP. Zobrazuje se místo barvy.",
+      "statementDay": "Den výpisu v měsíci",
+      "statementDayHint": "1–28. Výpis za měsíc chodí v tento den následujícího měsíce.",
+      "active": "Aktivní",
+      "save": "Uložit",
+      "saving": "Ukládám…",
+      "saved": "Pojišťovna uložena.",
+      "failed": "Pojišťovnu se nepodařilo uložit."
+    },
+    "errors": {
+      "name_required": "Vyplňte název pojišťovny.",
+      "name_too_long": "Název může mít nejvýš 120 znaků.",
+      "code_invalid": "Kód jsou tři písmena A–Z.",
+      "code_taken": "Tento kód už má jiná pojišťovna.",
+      "day_invalid": "Zadejte den 1–28.",
+      "invalid": "Zkontrolujte tuto hodnotu."
+    },
+    "managersOnly": "Pojišťovny spravují manažeři a vlastník."
+  },
+  "Deadlines": {
+    "title": "Termíny",
+    "scope": "Zobrazit",
+    "scopes": {
+      "all": "Vše",
+      "mine": "Moje"
+    },
+    "kind": "Druh",
+    "anyKind": "Všechny druhy",
+    "advisor": "Poradce",
+    "anyAdvisor": "Všichni poradci",
+    "kinds": {
+      "renewal_notice": "Výpovědi",
+      "statement_overdue": "Výpisy",
+      "clawback_expected": "Storna",
+      "payout_due": "Výplaty"
+    },
+    "sections": {
+      "overdue": "Po termínu",
+      "thisWeek": "Tento týden · {from} – {to}",
+      "nextWeek": "Příští týden",
+      "later": "Později",
+      "snoozed": "Odložené",
+      "done": "Hotové tento měsíc"
+    },
+    "relative": {
+      "today": "dnes",
+      "tomorrow": "zítra",
+      "inDays": "za {count, plural, one {# den} few {# dny} other {# dní}}",
+      "overdue": "po termínu {count, plural, one {# den} few {# dny} other {# dní}}"
+    },
+    "sentences": {
+      "renewal": "Odeslat výpověď: {client}",
+      "statementDue": "Výpis {insurer} za {month} má přijít do {date}",
+      "statementLate": "Výpis {insurer} za {month} měl přijít do {date}",
+      "clawback": "Čekáme storno: {client}",
+      "payout": "Výplata poradcům za {month}"
+    },
+    "mustArrive": "výpověď musí dorazit do {date}",
+    "clawbackHint": "smlouva skončila, storno ve výpisu zatím není",
+    "assignedTo": "přiřazeno: {name}",
+    "snoozedUntil": "odloženo do {date}",
+    "done": "Hotovo",
+    "reopen": "Vrátit mezi otevřené",
+    "snooze": "Odložit",
+    "snoozeTomorrow": "Zítra",
+    "snoozeWeek": "Za týden",
+    "snoozeCustom": "Vlastní datum…",
+    "snoozeUntil": "Odložit do",
+    "more": "Další akce: {what}",
+    "moreLabel": "Další akce",
+    "assign": "Přiřadit…",
+    "assignee": "Kdo to vyřídí",
+    "nobody": "Nikdo",
+    "note": "Poznámka…",
+    "openPolicy": "Otevřít smlouvu",
+    "save": "Uložit",
+    "dialogs": {
+      "snooze": "Odložit termín",
+      "assign": "Přiřadit termín",
+      "note": "Poznámka k termínu"
+    },
+    "doneToast": "Označeno jako hotové.",
+    "reopened": "Termín je znovu otevřený.",
+    "snoozedToast": "Odloženo do {date}.",
+    "assignedToast": "Přiřazení uloženo.",
+    "noteSaved": "Poznámka uložena.",
+    "undo": "Zpět",
+    "conflict": "Termín mezitím změnil někdo jiný. Načetl jsem aktuální stav.",
+    "failed": "Změnu se nepodařilo uložit. Zkuste to znovu.",
+    "offline": "Jste offline: termíny jen čtete, Hotovo a Odložit počkají na připojení.",
+    "empty": "Termíny se počítají ze smluv v kmeni a z dnů, kdy pojišťovny posílají výpisy. Zatím tu nic není.",
+    "addPolicy": "Přidat smlouvu",
+    "noResults": "Žádný termín neodpovídá filtrům.",
+    "nothingThisWeek": "Tento týden nic.",
+    "nothingThisWeekNearest": "Tento týden nic. Nejbližší: {date} — {what}.",
+    "loadFailed": "Termíny se nepodařilo načíst."
   }
 }

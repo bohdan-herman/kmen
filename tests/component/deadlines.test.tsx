@@ -1,0 +1,122 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
+import { describe, expect, it, vi } from "vitest";
+
+import { DeadlinesScreen } from "@/features/deadlines/components/deadlines-screen";
+import type { DeadlineItemDto, DeadlinesDto } from "@/features/deadlines/server/deadlines";
+import cs from "@/i18n/messages/cs.json";
+
+const action = vi.fn();
+vi.mock("@/features/deadlines/server/actions", () => ({ deadlineAction: (...args: unknown[]) => action(...args) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => "/app/o/deadlines" }));
+
+/** The deadlines screen (04-screens §10): sections, the legal citation inline, optimistic done with undo, rollback. */
+
+const ORG = "00000000-0000-4000-8000-000000000001";
+
+function renewal(extra: Partial<DeadlineItemDto> = {}): DeadlineItemDto {
+  return {
+    key: "renewal_notice|policy:p1:2027-01-24",
+    kind: "renewal_notice",
+    subjectKey: "policy:00000000-0000-4000-8000-0000000000p1:2027-01-24",
+    dueOn: "2026-12-10",
+    status: "open",
+    snoozedUntil: null,
+    note: null,
+    assigneeId: null,
+    assigneeName: null,
+    version: null,
+    advisorId: "a",
+    advisorName: "Tomáš Krejčí",
+    policyId: "00000000-0000-4000-8000-0000000000a1",
+    policyNumber: "LP-0012345",
+    clientName: "Kučerová Hana",
+    insurerCode: "LIP",
+    insurerName: "Lipová",
+    productLine: "motor_liability",
+    noticeDeadline: "2026-12-17",
+    month: null,
+    citation: {
+      rule: {
+        code: "CZ-OZ-2807",
+        titleCs: "Výpověď",
+        titleEn: "Notice",
+        summaryEn: "Six weeks.",
+        noticeWeeks: 6,
+        effectiveFrom: "2014-01-01",
+        effectiveTo: null,
+        sourceUrl: "https://www.e-sbirka.cz/sb/2012/89",
+        verifiedOn: "2026-12-08",
+      },
+      periodEnd: "2027-01-28",
+      noticeDeadline: "2026-12-17",
+      sendByDate: "2026-12-10",
+      marginDays: 5,
+      holidaysSkipped: [],
+    },
+    missingRule: false,
+    canAct: true,
+    ...extra,
+  };
+}
+
+function screenWith(items: DeadlineItemDto[], role: "manager" | "advisor" = "advisor") {
+  const data: DeadlinesDto = { today: "2026-12-09", items, assignees: [], advisors: [] };
+  render(
+    <NextIntlClientProvider locale="cs" messages={cs}>
+      <DeadlinesScreen orgId={ORG} data={data} filter={{ mine: false, kind: null, advisor: null }} role={role} />
+    </NextIntlClientProvider>,
+  );
+}
+
+describe("DeadlinesScreen", () => {
+  it("lists the renewal this week with its sentence, relative due and the rule on demand", async () => {
+    const user = userEvent.setup();
+    screenWith([renewal()]);
+    expect(screen.getByRole("heading", { name: /Tento týden · 7. 12. 2026 – 13. 12. 2026/ })).toBeInTheDocument();
+    expect(screen.getByText("Odeslat výpověď: Kučerová Hana")).toBeInTheDocument();
+    expect(screen.getByText("zítra")).toBeInTheDocument();
+    expect(screen.getByText(/výpověď musí dorazit do 17. 12. 2026/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "§ 2807 OZ" }));
+    expect(screen.getByText(/Nejde o právní radu/)).toBeInTheDocument();
+  });
+
+  it("marks done optimistically and offers undo", async () => {
+    const user = userEvent.setup();
+    action.mockResolvedValueOnce({ ok: true, value: { version: 1 } });
+    screenWith([renewal()]);
+    await user.click(screen.getByRole("button", { name: "Hotovo" }));
+    expect(await screen.findByText("Označeno jako hotové.")).toBeInTheDocument();
+    const done = screen.getByRole("heading", { name: /Hotové tento měsíc/ }).parentElement;
+    expect(done === null ? null : within(done).getByText("Odeslat výpověď: Kučerová Hana")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zpět" })).toBeInTheDocument();
+    expect(action).toHaveBeenCalledWith(ORG, expect.objectContaining({ version: null, action: { op: "done" } }));
+  });
+
+  it("rolls back when saving fails", async () => {
+    const user = userEvent.setup();
+    action.mockResolvedValueOnce({ ok: false, code: "UNAVAILABLE" });
+    screenWith([renewal()]);
+    await user.click(screen.getByRole("button", { name: "Hotovo" }));
+    expect(await screen.findByText("Změnu se nepodařilo uložit. Zkuste to znovu.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Hotové tento měsíc/ })).toBeNull();
+  });
+
+  it("disables actions on items the user may not act on (an advisor and the payout day)", () => {
+    screenWith([renewal({ key: "payout_due|payout:2026-11", kind: "payout_due", subjectKey: "payout:2026-11", policyId: null, citation: null, month: "2026-11", canAct: false })]);
+    expect(screen.getByText(/Výplata poradcům za listopad 2026/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hotovo" })).toBeDisabled();
+  });
+
+  it("says when this week is empty and names the nearest deadline", () => {
+    screenWith([renewal({ dueOn: "2026-12-15" })]);
+    expect(screen.getByText(/Tento týden nic. Nejbližší: 15. 12. 2026 — Kučerová Hana./)).toBeInTheDocument();
+  });
+
+  it("shows the first-run empty state", () => {
+    screenWith([]);
+    expect(screen.getByText(/Termíny se počítají ze smluv v kmeni/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Přidat smlouvu" })).toBeInTheDocument();
+  });
+});

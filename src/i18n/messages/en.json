@@ -87,7 +87,10 @@
     "statements": "Statements",
     "exceptions": "Exceptions",
     "periods": "Periods and payouts",
-    "payouts": "Payouts"
+    "payouts": "Payouts",
+    "book": "Book",
+    "clients": "Clients",
+    "deadlines": "Deadlines"
   },
   "Overview": {
     "title": "Overview",
@@ -99,7 +102,7 @@
     "loadSample": "Load sample brokerage",
     "addInsurer": "Add insurer",
     "sandboxNote": "The sample is created as a separate organisation and deleted after 7 days.",
-    "comingSoon": "The sample brokerage and insurer settings arrive in upcoming releases.",
+    "comingSoon": "The sample office arrives in a later version.",
     "inviteLink": "Invite colleagues",
     "advisorWelcome": "Welcome to Kmen.",
     "advisorBody": "Once a manager imports the first statements, your deadlines and payouts appear here."
@@ -123,7 +126,8 @@
     "organization": "Organisation",
     "ownerOnly": "Only the organisation's owner can see this part. Ask them to change your role.",
     "rules": "Rules",
-    "splits": "Advisor splits"
+    "splits": "Advisor splits",
+    "insurers": "Insurers"
   },
   "Members": {
     "title": "Members",
@@ -447,7 +451,27 @@
     "summaryFile": "File",
     "summaryMatchedShare": "Matched",
     "summaryExceptions": "Exceptions",
-    "exceptions": "{count, plural, one {# exception} other {# exceptions}}"
+    "exceptions": "{count, plural, one {# exception} other {# exceptions}}",
+    "suggest": {
+      "button": "Suggest mapping",
+      "working": "Suggesting…",
+      "cancel": "Cancel suggestion",
+      "helper": "Sends the header and 10 anonymised rows (names and policy numbers are replaced by a mask).",
+      "whatIsSent": "What is sent?",
+      "slow": "Usually within 5 s.",
+      "suggested": "The suggestion is filled into the form. Check it in the preview; nothing is saved until Save template.",
+      "unavailable": "A suggestion is not available right now. Map the columns by hand — it takes about 2 minutes.",
+      "failed": "The suggestion could not be fetched (timed out).",
+      "retry": "Try again",
+      "budgetMonth": "The monthly suggestion limit is used up. It resets on {date}.",
+      "budgetDay": "Today's suggestion limit is used up. Try tomorrow or map the columns by hand.",
+      "check": "Check",
+      "confidence": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      }
+    }
   },
   "Lines": {
     "metaTitle": "Statement import",
@@ -924,5 +948,457 @@
         "failed": "The split could not be saved. Try again."
       }
     }
+  },
+  "Legal": {
+    "labels": {
+      "CZ-OZ-2807": "§ 2807 Civil Code",
+      "CZ-OZ-2803-2": "§ 2803(2) Civil Code"
+    },
+    "rules": {
+      "CZ-OZ-2807": "Notice must reach the insurer at least {weeks, plural, one {# week} other {# weeks}} before the end of the insurance period.",
+      "CZ-OZ-2803-2": "Fixed term with automatic renewal: notice must arrive at least {weeks, plural, one {# week} other {# weeks}} before the period ends."
+    },
+    "computation": "Computed from the period end {periodEnd} → {deadline} · send by {sendBy} ({days, plural, one {# working day} other {# working days}}).",
+    "holidays": "{count, plural, one {Public holiday} other {Public holidays}} {days} not counted.",
+    "notAdvice": "Not legal advice.",
+    "source": "Source: e-Sbírka",
+    "newWindow": "(opens in a new window)",
+    "verified": "verified {date}",
+    "missingRule": "Cannot compute the deadline: the § 2807 rule for {year} is missing. Please let us know.",
+    "showRule": "Show rule {code}"
+  },
+  "Book": {
+    "title": "Book",
+    "newPolicy": "New policy",
+    "search": "Search",
+    "searchPlaceholder": "Policy number or client",
+    "filters": "Filters",
+    "filtersCount": "Filters ({count})",
+    "filterInsurer": "Insurer",
+    "filterAdvisor": "Advisor",
+    "filterProduct": "Product",
+    "filterStatus": "Status",
+    "filterWindow": "Notice",
+    "anyValue": "All",
+    "statusFilter": {
+      "active": "Active",
+      "ended": "Ended",
+      "all": "All"
+    },
+    "windowOption": "Notice ≤ {days} days",
+    "clearFilter": "Clear filter: {name}",
+    "clearFilters": "Clear filters",
+    "count": "{shown} of {total, plural, one {# policy} other {# policies}}",
+    "countUnknown": "— policies",
+    "countRetry": "Load the count again",
+    "footer": "{count, plural, one {# policy} other {# policies}} · total premium {premium}",
+    "density": "Row density",
+    "densities": {
+      "compact": "Compact",
+      "comfortable": "Comfortable"
+    },
+    "columnsMenu": "Columns",
+    "sortBy": "Sort by {column}",
+    "views": {
+      "label": "Saved views",
+      "none": "All policies",
+      "save": "Save view…",
+      "saveTitle": "Save view",
+      "name": "View name",
+      "nameHint": "The same name replaces your earlier view.",
+      "shared": "Share with the whole office",
+      "submit": "Save",
+      "saved": "View saved.",
+      "remove": "Delete view {name}",
+      "removed": "View deleted.",
+      "failed": "The view could not be saved.",
+      "sharedMarker": "shared"
+    },
+    "columns": {
+      "number": "Policy number",
+      "client": "Client",
+      "insurer": "Insurer",
+      "product": "Product",
+      "advisor": "Advisor",
+      "premium": "Premium/yr",
+      "notice": "Notice by",
+      "sendBy": "Send by",
+      "status": "Status"
+    },
+    "products": {
+      "motor_liability": "Motor liability",
+      "motor_hull": "Motor hull",
+      "household": "Household",
+      "property": "Property",
+      "liability": "Liability",
+      "business": "Business",
+      "travel": "Travel",
+      "life": "Life",
+      "accident": "Accident"
+    },
+    "statuses": {
+      "active": "Active",
+      "ended": "Ended"
+    },
+    "termKinds": {
+      "indefinite": "Indefinite",
+      "fixed_auto_renew": "Fixed, auto-renewing",
+      "fixed": "Fixed term"
+    },
+    "frequencies": {
+      "monthly": "Monthly",
+      "quarterly": "Quarterly",
+      "semiannual": "Half-yearly",
+      "annual": "Annually",
+      "single": "Single premium"
+    },
+    "endReasons": {
+      "notice_client": "client's notice",
+      "notice_insurer": "insurer's notice",
+      "non_payment": "non-payment",
+      "ownership_change": "change of owner",
+      "vehicle_deregistered": "vehicle deregistered",
+      "expiry": "expiry",
+      "insured_event": "insured event",
+      "other": "other reason"
+    },
+    "exceptionKinds": {
+      "unknown_policy": "unknown policy",
+      "suggested_match": "suggested match",
+      "amount_mismatch": "amount mismatch",
+      "unexpected_clawback": "unexpected clawback",
+      "missing_payment": "missing payment",
+      "duplicate_line": "duplicate line"
+    },
+    "fleet": "Fleet · {count, plural, one {# vehicle} other {# vehicles}}",
+    "endedShort": "Ended {date}",
+    "endedOn": "Ended {date} ({reason})",
+    "selectLoaded": "Select all loaded policies",
+    "selectRow": "Select policy {number}",
+    "loadingMore": "Loading {count} more…",
+    "loadMoreFailed": "More policies could not be loaded.",
+    "retry": "Try again",
+    "tableError": "Policies could not be loaded. Your filters stay.",
+    "offlineEdit": "Editing needs a connection.",
+    "inline": {
+      "chooseAdvisor": "Choose advisor",
+      "saved": "Policy saved.",
+      "failed": "The change could not be saved."
+    },
+    "conflict": {
+      "title": "Someone else changed this",
+      "body": "{name} has meanwhile set {value}.",
+      "bodyAnonymous": "Someone has meanwhile set {value}.",
+      "keepTheirs": "Keep theirs",
+      "overwrite": "Overwrite with mine ({value})"
+    },
+    "bulk": {
+      "label": "Bulk actions",
+      "selected": "{count, plural, one {# policy selected} other {# policies selected}}",
+      "assign": "Assign to advisor",
+      "clear": "Clear selection",
+      "done": "{count, plural, one {# policy} other {# policies}} assigned to {name}.",
+      "failed": "The policies could not be assigned.",
+      "tooMany": "You can assign at most {max} policies at once.",
+      "undo": "Undo"
+    },
+    "detail": {
+      "panel": "Policy detail",
+      "openPage": "Open as a page",
+      "edit": "Edit",
+      "period": "Insurance period",
+      "history": "Commission, last 12 months",
+      "noHistory": "No commission in the last 12 months.",
+      "month": "Month",
+      "expected": "Expected",
+      "received": "Received",
+      "openExceptions": "Open exceptions ({count})",
+      "changes": "Changes",
+      "someone": "someone",
+      "actions": {
+        "create": "Created by {name} on {date}",
+        "premium": "Premium changed by {name} on {date}",
+        "advisor": "Advisor changed by {name} on {date}",
+        "update": "Edited by {name} on {date}"
+      },
+      "fixedTerm": "Fixed-term policy — no notice period; it ends by itself.",
+      "loadFailed": "The detail could not be loaded.",
+      "notFound": "Policy not found.",
+      "back": "Back to the book"
+    },
+    "empty": {
+      "title": "The book is empty.",
+      "body": "Add your first policy, or load the sample office with 1,500 policies.",
+      "loadSample": "Load the sample",
+      "sampleLater": "The sample office arrives with the demo accounts."
+    },
+    "noResults": {
+      "title": "No policy matches the filters: {filters}.",
+      "hint": "Try searching by the client's name — search tolerates typos."
+    },
+    "form": {
+      "titleNew": "New policy",
+      "titleEdit": "Edit policy {number}",
+      "sections": {
+        "policy": "Policy",
+        "client": "Client",
+        "premium": "Premium and commission",
+        "advisor": "Advisor"
+      },
+      "clientExisting": "Existing client",
+      "clientNew": "New client",
+      "clientSearch": "Search clients",
+      "clientSearchHint": "Type at least 2 characters of the name.",
+      "clientNone": "No one like that. Create a new client.",
+      "clientOf": "{name} · advisor {advisor}",
+      "save": "Save policy",
+      "saving": "Saving…",
+      "saved": "Policy saved.",
+      "cancel": "Cancel",
+      "numberHint": "{insurer} usually uses the shape {shape} (e.g. {example}). This one looks different — check it.",
+      "noticePreview": "Notice by {deadline} · send by {sendBy}",
+      "noticeNone": "A fixed-term policy has no notice period.",
+      "errorSummary": "The form has {count, plural, one {# error} other {# errors}}. Fix {count, plural, one {it} other {them}} and save again.",
+      "duplicate": "Policy {number} at {insurer} is already in the book.",
+      "openDuplicate": "Open it",
+      "versionConflict": "Someone else changed this policy meanwhile. Open it again and repeat your changes.",
+      "failed": "The policy could not be saved. Try again.",
+      "noInsurers": "Add an insurer first in Settings › Insurers."
+    },
+    "fields": {
+      "policyNumber": "Policy number",
+      "insurer": "Insurer",
+      "productLine": "Product",
+      "termKind": "Term",
+      "startDate": "Policy start",
+      "currentPeriodStart": "Insurance period start",
+      "currentPeriodEnd": "Insurance period end",
+      "endDate": "Policy end",
+      "status": "Status",
+      "endReason": "End reason",
+      "premiumAnnual": "Annual premium (CZK)",
+      "paymentFrequency": "Payment frequency",
+      "vehicleCount": "Vehicles",
+      "advisor": "Advisor",
+      "note": "Note",
+      "chooseOption": "Choose…"
+    },
+    "errors": {
+      "number_required": "Enter the policy number, e.g. LP-0012345.",
+      "number_too_long": "The policy number can have at most 60 characters.",
+      "number_invalid": "The policy number needs at least one letter or digit.",
+      "insurer_required": "Choose the insurer.",
+      "advisor_required": "Choose the advisor.",
+      "advisor_own": "You can keep policies only in your own book.",
+      "client_required": "Choose a client or create a new one.",
+      "start_after_period": "The policy start must be on or before the period start.",
+      "period_end_before_start": "The period must end after it starts.",
+      "term_end_required": "A fixed-term policy needs an end after its start.",
+      "ended_needs_reason": "An ended policy needs an end date and reason.",
+      "active_has_reason": "An active policy has no end reason.",
+      "premium_positive": "The premium must be more than CZK 0.",
+      "premium_invalid": "Enter the premium as a number, e.g. 4,812.50.",
+      "premium_too_large": "The premium is too large.",
+      "date_invalid": "Enter a valid date.",
+      "invalid": "Check this value.",
+      "required": "Enter the client's name.",
+      "too_long": "At most 160 characters.",
+      "ico_checksum": "This company ID has an invalid checksum.",
+      "ico_person": "Only companies have a company ID.",
+      "email_invalid": "Enter an e-mail like name@domain.com.",
+      "phone_invalid": "Enter the phone in digits, e.g. +420 601 123 456."
+    },
+    "clientKinds": {
+      "person": "Person",
+      "company": "Company"
+    },
+    "clientFields": {
+      "displayName": "Client name",
+      "ico": "Company ID (IČO)",
+      "email": "E-mail",
+      "phone": "Phone"
+    },
+    "clientKindLabel": "Client type"
+  },
+  "Clients": {
+    "title": "Clients",
+    "newClient": "New client",
+    "search": "Search clients",
+    "searchNote": "Search tolerates typos and missing diacritics.",
+    "columns": {
+      "name": "Client",
+      "kind": "Type",
+      "ico": "Company ID",
+      "advisor": "Advisor",
+      "policies": "Policies",
+      "premium": "Premium/yr",
+      "nextNotice": "Next notice"
+    },
+    "kinds": {
+      "person": "Person",
+      "company": "Company"
+    },
+    "policyCount": "{active} of {total} active",
+    "empty": "No clients yet. Clients are created with their first policy.",
+    "noResults": "No one like “{q}”.",
+    "nearest": "Closest: {names}.",
+    "loadMore": "Load more",
+    "loadMoreFailed": "More clients could not be loaded.",
+    "listError": "Clients could not be loaded.",
+    "searchLimit": "Showing the 100 closest matches.",
+    "detail": {
+      "policies": "Client's policies",
+      "noPolicies": "The client has no policy now.",
+      "contact": "Contact",
+      "edit": "Edit client",
+      "openPage": "Open as a page",
+      "notFound": "Client not found.",
+      "back": "Back to clients"
+    },
+    "form": {
+      "titleNew": "New client",
+      "titleEdit": "Edit client",
+      "kind": "Client type",
+      "displayName": "Name",
+      "displayNameHint": "People surname first: Kučerová Hana.",
+      "ico": "Company ID (IČO)",
+      "email": "E-mail",
+      "phone": "Phone",
+      "advisor": "Advisor",
+      "save": "Save client",
+      "saving": "Saving…",
+      "saved": "Client saved.",
+      "failed": "The client could not be saved.",
+      "versionConflict": "Someone else changed this client meanwhile. Close the form and open it again."
+    },
+    "errors": {
+      "required": "Enter the name.",
+      "too_long": "At most 160 characters.",
+      "ico_checksum": "This company ID has an invalid checksum.",
+      "ico_person": "Only companies have a company ID.",
+      "email_invalid": "Enter an e-mail like name@domain.com.",
+      "phone_invalid": "Enter the phone in digits, e.g. +420 601 123 456.",
+      "advisor_own": "You can keep clients only in your own book.",
+      "advisor_required": "Choose the advisor.",
+      "invalid": "Check this value."
+    },
+    "newPolicy": "New policy"
+  },
+  "Insurers": {
+    "title": "Insurers",
+    "lead": "Insurers the office works with. The statement day decides when a statement is overdue.",
+    "add": "Add an insurer",
+    "columns": {
+      "code": "Code",
+      "name": "Name",
+      "day": "Statement day",
+      "policies": "Policies",
+      "active": "Status"
+    },
+    "active": "active",
+    "inactive": "inactive",
+    "edit": "Edit {name}",
+    "empty": "No insurer yet. Add the first one — statements and policies need it.",
+    "form": {
+      "titleNew": "Add an insurer",
+      "titleEdit": "Edit insurer",
+      "name": "Name",
+      "shortCode": "Code",
+      "shortCodeHint": "Three capital letters, e.g. LIP. Shown instead of a colour.",
+      "statementDay": "Statement day of the month",
+      "statementDayHint": "1–28. The statement for a month arrives on this day of the next month.",
+      "active": "Active",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Insurer saved.",
+      "failed": "The insurer could not be saved."
+    },
+    "errors": {
+      "name_required": "Enter the insurer's name.",
+      "name_too_long": "The name can have at most 120 characters.",
+      "code_invalid": "The code is three letters A–Z.",
+      "code_taken": "Another insurer already has this code.",
+      "day_invalid": "Enter a day from 1 to 28.",
+      "invalid": "Check this value."
+    },
+    "managersOnly": "Insurers are managed by managers and the owner."
+  },
+  "Deadlines": {
+    "title": "Deadlines",
+    "scope": "Show",
+    "scopes": {
+      "all": "All",
+      "mine": "Mine"
+    },
+    "kind": "Kind",
+    "anyKind": "All kinds",
+    "advisor": "Advisor",
+    "anyAdvisor": "All advisors",
+    "kinds": {
+      "renewal_notice": "Notices",
+      "statement_overdue": "Statements",
+      "clawback_expected": "Clawbacks",
+      "payout_due": "Payouts"
+    },
+    "sections": {
+      "overdue": "Overdue",
+      "thisWeek": "This week · {from} – {to}",
+      "nextWeek": "Next week",
+      "later": "Later",
+      "snoozed": "Snoozed",
+      "done": "Done this month"
+    },
+    "relative": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "inDays": "in {count, plural, one {# day} other {# days}}",
+      "overdue": "overdue by {count, plural, one {# day} other {# days}}"
+    },
+    "sentences": {
+      "renewal": "Send notice: {client}",
+      "statementDue": "{insurer} statement for {month} is due by {date}",
+      "statementLate": "{insurer} statement for {month} was due by {date}",
+      "clawback": "Clawback expected: {client}",
+      "payout": "Advisor payout for {month}"
+    },
+    "mustArrive": "notice must arrive by {date}",
+    "clawbackHint": "the policy ended; no clawback in a statement yet",
+    "assignedTo": "assigned: {name}",
+    "snoozedUntil": "snoozed until {date}",
+    "done": "Done",
+    "reopen": "Reopen",
+    "snooze": "Snooze",
+    "snoozeTomorrow": "Tomorrow",
+    "snoozeWeek": "In a week",
+    "snoozeCustom": "Pick a date…",
+    "snoozeUntil": "Snooze until",
+    "more": "More actions: {what}",
+    "moreLabel": "More actions",
+    "assign": "Assign…",
+    "assignee": "Who handles it",
+    "nobody": "Nobody",
+    "note": "Note…",
+    "openPolicy": "Open policy",
+    "save": "Save",
+    "dialogs": {
+      "snooze": "Snooze deadline",
+      "assign": "Assign deadline",
+      "note": "Note on the deadline"
+    },
+    "doneToast": "Marked as done.",
+    "reopened": "The deadline is open again.",
+    "snoozedToast": "Snoozed until {date}.",
+    "assignedToast": "Assignment saved.",
+    "noteSaved": "Note saved.",
+    "undo": "Undo",
+    "conflict": "Someone else changed this deadline meanwhile. The current state is loaded.",
+    "failed": "The change could not be saved. Try again.",
+    "offline": "You are offline: deadlines are read-only; Done and Snooze wait for the connection.",
+    "empty": "Deadlines come from the policies in the book and the days insurers send statements. Nothing here yet.",
+    "addPolicy": "Add a policy",
+    "noResults": "No deadline matches the filters.",
+    "nothingThisWeek": "Nothing this week.",
+    "nothingThisWeekNearest": "Nothing this week. Next: {date} — {what}.",
+    "loadFailed": "Deadlines could not be loaded."
   }
 }
