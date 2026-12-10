@@ -170,7 +170,7 @@ describe("book: cursors of larger filters", () => {
     expect(next.ok && next.value.rows).toHaveLength(30);
   });
 
-  it("QA-02: the next page loads for a long search text", async () => {
+  it("the next page loads for a long search text", async () => {
     const insurer = await qaInsurer(h.owner(), h.world().orgX);
     const name = `Vavřinec Přemysl Ondřejovský-Krkonošský ${"x".repeat(40)}`;
     await qaPolicies(h.owner(), h.world().orgX, insurer, times(105, () => ({ advisorId: h.world().advisorIdA, clientName: name })));
@@ -400,6 +400,16 @@ describe("book: saved views", () => {
     // The same view, opened by advisor A, shows only A's matching row.
     const asA = (await allPages(h.actors().advisorA, viewFilter)).rows;
     expect(asA.map((row) => row.advisorId)).toEqual([w.advisorIdA]);
+  });
+
+  it("lists the views by name, mine and shared together, each once", async () => {
+    const a = h.actors();
+    const tag = randomUUID().slice(0, 6);
+    await saveBookView(h.db(), a.advisorB, { name: `${tag} Beta`, isShared: false, state });
+    await saveBookView(h.db(), a.manager, { name: `${tag} Alfa`, isShared: true, state });
+    await saveBookView(h.db(), a.manager, { name: `${tag} Gama`, isShared: false, state });
+    const names = (await listBookViews(h.db(), a.advisorB)).map((view) => view.name).filter((name) => name.startsWith(tag));
+    expect(names).toEqual([`${tag} Alfa`, `${tag} Beta`]);
   });
 
   it("rejects an empty or over-long name and a state that does not parse", async () => {
