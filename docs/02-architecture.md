@@ -59,8 +59,8 @@ flowchart TB
     edge["Edge: TLS, WAF,<br/>Turnstile, Rate Limiting"]
     subgraph W["Worker 'kmen' (OpenNext + custom entry)"]
       fetch["fetch(): pages, server actions,<br/>route handlers, Better Auth"]
-      queue["queue(): jobs<br/>(match, rematch, seed, reset, delete)"]
-      cron["scheduled(): daily/monthly"]
+      queue["queue(): jobs<br/>(match, rematch, seed)"]
+      cron["scheduled(): daily + nightly"]
     end
     hd["Hyperdrive<br/>(pooling, caching DISABLED)"]
     r2[("R2 bucket<br/>kmen-statements (EU)")]
@@ -630,7 +630,7 @@ the deep health check reports `db: down`, the app shows the "out of capacity" sy
 | `TURNSTILE_SECRET_KEY` | secret | `wrangler secret put` / `.dev.vars` | **yes** | siteverify |
 | `BETTER_AUTH_SECRET` | secret | `wrangler secret put` / `.dev.vars` (generated locally; CI generates one per run) | **yes** | session signing |
 | `HEALTH_CHECK_TOKEN` | secret, optional | generated per deploy by the deploy workflow (`openssl rand -hex 32` → `wrangler secret put`); `.dev.vars` locally; unset = deep check disabled | **yes** (short-lived) | enables the deep `/api/health` check; nobody stores it — the next deploy replaces it |
-| `DEMO_ACCOUNT_PASSWORD` | secret | `wrangler secret put` / `.dev.vars` | not sensitive (shown on the sign-in page) but kept out of git so secret scanners stay meaningful | demo seed and sign-in panel |
+| `DEMO_ACCOUNT_PASSWORD` | secret, optional | `wrangler secret put` / `.dev.vars` (CI generates one per run) | low (shared demo accounts only), never shown: the sign-in page's demo buttons sign in server-side (ADR 0019) | nightly demo reset (sets the demo accounts' password), `/api/demo/sign-in`; unset = no demo panel and no reset |
 | `AI_MAPPING_ENABLED`, `AI_MONTHLY_BUDGET_USD`, `AI_MODEL` | vars | `wrangler.jsonc` | no | feature flag, budget, model id |
 | `AI_PROVIDER` | var | `.dev.vars` (unset in `wrangler.jsonc`, so deployments use the default) | no | `anthropic` (default) or `fake` — a deterministic local model for development and e2e; `fake` is rejected when `APP_ENV=production` (`src/server/ai/env.ts`) |
 | `AI_GATEWAY_BASE_URL` | var | `wrangler.jsonc` | no | `https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/anthropic` |

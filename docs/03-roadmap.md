@@ -358,14 +358,14 @@ e2e close period.
 - [x] M7.1 Deadlines query (renewal windows, statements overdue, clawbacks
       expected, payout day) + `deadline_actions` (assign, done, snooze, note),
       grouped by week; filters; phone layout.
-- [ ] M7.2 Cron handlers: daily roll-over per org as owner (maintenance
+- [x] M7.2 Cron handlers: daily roll-over per org as owner (maintenance
       discovery), stale jobs, discarded files, expired invitations/sessions,
       self-check; nightly demo reset; monthly demo regeneration; org-deletion
       file cleanup.
-- [ ] M7.3 Demo manager + demo advisor accounts with a sign-in panel and a
+- [x] M7.3 Demo manager + demo advisor accounts with a sign-in panel and a
       "shared, reset nightly" banner; sandbox creation (cap 25, 7-day expiry,
       progress UI).
-- [ ] M7.4 Overview page (statements waiting, open exceptions, deadlines this
+- [x] M7.4 Overview page (statements waiting, open exceptions, deadlines this
       week, missing commission found) with designed empty states.
 - [x] M7.5 Legal rule display with sources and "not legal advice".
 
@@ -374,7 +374,13 @@ snooze, component, integration with RLS, e2e advisor on a phone); deadlines are
 computed per request and only actions are stored. Clawbacks are expected 60 days
 after a non-expiry end when no clawback line has arrived; statements count as
 overdue three days after the insurer's day, as in the statement library.
-M7.2–M7.4 are not started.
+M7.2–M7.4 written with tests (unit: scheduled runner, roll-over dates, next
+step, deadline summary, demo sign-in; integration: maintenance discovery and
+tasks, sandboxes and the cap, demo reset and its guards, overview figures;
+e2e: demo sign-in, first-run overview). Two Cron triggers instead of three: the
+nightly reset rebuilds the demo relative to the current month, so the monthly
+regeneration is gone; deleted organisations' files go with a nightly R2 sweep
+instead of a job (ADR 0019).
 
 **Acceptance:** US-03, US-04, US-50, US-51; Cron handlers tested locally via
 `/cdn-cgi/local/scheduled`.

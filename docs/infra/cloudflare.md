@@ -155,9 +155,8 @@ Hyperdrive).
 
 | Cron (UTC) | Handler work |
 |---|---|
-| `15 1 * * *` | roll policy periods per org (as owner), re-enqueue stale jobs, delete discarded files > 7 days, purge expired invitations and sessions, self-check (DLQ, dead jobs, Neon `53000`) |
-| `30 1 * * *` | enqueue `reset_demo`; enqueue deletion of expired sandboxes |
-| `0 2 1 * *` | regenerate the demo organisation for the new month |
+| `15 1 * * *` | re-enqueue stale jobs, roll policy periods per org (as owner), delete discarded files > 7 days, purge expired invitations, sessions, verifications and rate-limit counters, self-check (dead jobs in 24 h, jobs without a heartbeat for an hour) |
+| `30 1 * * *` | reset the shared demo (`app.demo_reset()` + the seed job, relative to the current month — this also replaces the monthly regeneration, ADR 0019); delete expired sandboxes as their owner; delete R2 prefixes of organisations that no longer exist |
 
 Each run wakes Neon once for seconds; CU impact is negligible. Local testing
 (verified in M0 against the custom `worker.ts` entry, after `npm run cf:build`):

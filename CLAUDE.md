@@ -45,14 +45,17 @@ Node 24 (`.nvmrc`), npm. Local Postgres runs in Docker on port **57432**.
 | Design contrast check | `npm run design:contrast` |
 | Mapping suggestion locally (fake model, no key) | `AI_MAPPING_ENABLED=true` + `AI_PROVIDER=fake` in `.dev.vars`; the golden-set eval against Claude is not built yet and costs money (ask first) |
 | Parse benchmark | _M2_ |
-| Seed demo data | job `seed_sandbox` (`queueDemoSeed()` in `src/features/demo/server/jobs.ts`; generator in `src/features/demo/seed`, manifest via `buildDemo()`); sandbox creation UI _M7_ |
+| Seed demo data | job `seed_sandbox` (`queueDemoSeed()` in `src/features/demo/server/jobs.ts`; generator in `src/features/demo/seed`, manifest via `buildDemo()`); a sandbox from the empty overview (*Načíst ukázkovou kancelář*); the shared demo from the nightly Cron below |
+| Cron locally (against `npm run preview`) | daily maintenance: `curl "http://localhost:3000/cdn-cgi/local/scheduled?cron=15+1+*+*+*"`; demo reset + sandbox expiry + orphaned files: `…?cron=30+1+*+*+*` (needs `DEMO_ACCOUNT_PASSWORD` in `.dev.vars`) |
 | Deploy preview | CI workflow `deploy-preview.yml` on push to `main` (enabled by repo variable `DEPLOY_PREVIEW=true`) |
 
 Local files (gitignored, copy from the examples): `.env.db` (tooling DB URLs —
 never `.env`, which Next/OpenNext/Wrangler would bundle into the Worker) and
 `.dev.vars` (Worker vars and secrets). `.dev.vars` needs `BETTER_AUTH_SECRET`
 (`openssl rand -base64 48`) and, for the deep health check in e2e,
-`HEALTH_CHECK_TOKEN` (`openssl rand -hex 32`); the Turnstile keys in the
+`HEALTH_CHECK_TOKEN` (`openssl rand -hex 32`) and, for the shared demo and its
+e2e journey, `DEMO_ACCOUNT_PASSWORD` (`openssl rand -base64 18`; never
+committed); the Turnstile keys in the
 example are Cloudflare's documented **test** keys (always pass, invisible) —
 never put real keys there. E2E needs internet for one journey (Cloudflare's
 real Turnstile widget) and for siteverify; the other journeys stub the widget.
@@ -67,7 +70,8 @@ real Turnstile widget) and for siteverify; the other journeys stub the widget.
   0004 RLS-enforced Prisma · 0005 migrations · 0006 Better Auth · 0007 R2 · 0008 browser parsing ·
   0009 matching · 0010 money/ledger · 0011 jobs · 0012 AI · 0013 legal rules · 0014 grid/UI ·
   0015 CSP nonces (every page dynamic) · 0016 auth pages: native controls, fetch to Better Auth,
-  copy as props · 0017 owner-issued password reset links · 0018 matching details and staged demo seed
+  copy as props · 0017 owner-issued password reset links · 0018 matching details and staged demo seed ·
+  0019 demo reset and Cron maintenance tasks
 - `docs/security/threat-model.md` — threats T-xx mapped to roadmap tasks
 - `docs/infra/cloudflare.md` + `wrangler.jsonc` — resources, bootstrap, limits
 - `prisma/schema.prisma` (every table), `prisma/migrations/` (DDL + roles, RLS, triggers,
@@ -212,6 +216,17 @@ the milestone recorded · threat items of the milestone closed in
   `app.fold_czech(query)`, never translate() at query time.
 - E2E inbox journeys seed the demo book as the owner (`tests/e2e/demo-brokerage.ts`)
   and import the generated statements through the UI; they take minutes.
+- Cron tasks are registered in `worker.ts` (`createScheduledHandler`); discovery
+  goes through `app.maintenance_*()` as `kmen_app`, every write per org as its
+  current owner (`ownerContext`). Tests call the per-org functions, never a
+  whole task that would touch other test files' tenants.
+- The shared demo is rebuilt only by `app.demo_reset()` (kmen_app, definer) +
+  the seed job; RLS refuses deleting a demo org to everyone. Demo profiles
+  (`is_demo`) get `DEMO_LOCKED` for new orgs, sandboxes and invitations.
+  Running `tests/integration/demo-reset.test.ts` replaces the local demo and
+  its password — run the `30 1 * * *` Cron again afterwards.
+- Only `tests/integration/sandbox.test.ts` creates live sandboxes (the cap of 25
+  counts across all tenants, so another file doing it would race).
 - E2E: give each test its own `cf-connecting-ip` (`asDistinctClient`) or the
   per-IP auth limits (3 sign-ins per 10 s) trip; server actions that redirect
   navigate client-side (no `load` event) — assert with `toHaveURL`.
