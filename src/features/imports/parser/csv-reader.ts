@@ -8,11 +8,21 @@ import type { CellValue, SheetData } from "./types";
 export const CSV_SHEET = "CSV";
 
 const GUESSABLE_DELIMITERS = [";", ",", "\t"];
+const GUESS_ROWS = 20;
 
 export interface CsvSheet {
   sheet: SheetData;
   /** The delimiter used: the requested one, or Papa Parse's guess. */
   delimiter: string;
+}
+
+/**
+ * Papa Parse's guess over the first rows, blank lines left out: a blank
+ * separator line among them (one field whatever the delimiter) would make
+ * `;` look inconsistent and the decimal commas of `1 301,51 Kč` win.
+ */
+function guessDelimiter(text: string): string {
+  return Papa.parse<string[]>(text, { delimiter: "", delimitersToGuess: GUESSABLE_DELIMITERS, skipEmptyLines: "greedy", preview: GUESS_ROWS }).meta.delimiter;
 }
 
 /**
@@ -24,8 +34,7 @@ export interface CsvSheet {
  */
 export function readCsv(text: string, delimiter: string | undefined, maxRows: number): CsvSheet {
   const result = Papa.parse<string[]>(text, {
-    delimiter: delimiter ?? "",
-    delimitersToGuess: GUESSABLE_DELIMITERS,
+    delimiter: delimiter ?? guessDelimiter(text),
     header: false,
     dynamicTyping: false,
     skipEmptyLines: false,

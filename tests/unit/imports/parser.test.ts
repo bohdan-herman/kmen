@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
+import { readCsv } from "@/features/imports/parser/csv-reader";
 import { decodeText } from "@/features/imports/parser/decode";
 import { detectTemplate, insurerFromFileName } from "@/features/imports/parser/detect";
 import { guessHeader, headerLabels, locateHeader } from "@/features/imports/parser/header";
@@ -93,6 +94,26 @@ describe("checkZip (T-IN-10)", () => {
         expect(checkZip(bytes).ok).toBe(false);
       }),
     );
+  });
+});
+
+describe("readCsv", () => {
+  it("guesses `;` when amounts carry decimal commas, even with a blank line among the first rows", () => {
+    // Mlýnská's layout: a blank separator line had made `,` look like the more consistent delimiter.
+    const text = ["Číslo smlouvy;Pojistník;Provize", "512-328-280;Zelenka Tomáš;1 301,51 Kč", "", "920-227-730;Zipetrans a.s.;64,74 Kč", "368-980-692;Marek Jiří;913,51 Kč"].join("\r\n");
+    const csv = readCsv(text, undefined, 100);
+    expect(csv.delimiter).toBe(";");
+    expect(csv.sheet.rows).toEqual([
+      ["Číslo smlouvy", "Pojistník", "Provize"],
+      ["512-328-280", "Zelenka Tomáš", "1 301,51 Kč"],
+      [null],
+      ["920-227-730", "Zipetrans a.s.", "64,74 Kč"],
+      ["368-980-692", "Marek Jiří", "913,51 Kč"],
+    ]);
+  });
+
+  it("keeps a delimiter the template names", () => {
+    expect(readCsv("a,b;c\n1,2;3", ";", 10).sheet.rows).toEqual([["a,b", "c"], ["1,2", "3"]]);
   });
 });
 

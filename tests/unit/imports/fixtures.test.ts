@@ -6,7 +6,9 @@ import { policyKey } from "@/shared/policy-key";
 
 import { edgeFixtures } from "../../../scripts/seed/edge-cases.ts";
 import { INSURER_CODES, INSURERS } from "../../../src/features/demo/seed/insurers.ts";
-import { statementFor } from "../../../src/features/demo/seed/statements.ts";
+import { DEMO_SEED } from "../../../src/features/demo/seed/brokerage.ts";
+import { buildDemo, statementLinesFor } from "../../../src/features/demo/seed/demo.ts";
+import { renderStatement, statementFor } from "../../../src/features/demo/seed/statements.ts";
 import { RULES, TEMPLATES } from "../../../src/features/demo/seed/templates.ts";
 
 /**
@@ -188,4 +190,18 @@ describe("edge cases (roadmap M2.1)", () => {
     expect(outcome.statement.labels).toEqual(["Ident.", "Osoba", "Suma", "Druh řádku", "Den", "Poznámka"]);
     expect(outcome.statement.samples[0]?.rows.length).toBe(30);
   });
+});
+
+describe("demo brokerage statements", () => {
+  it("are recognised by their template in every month the demo imports", () => {
+    const demo = buildDemo({ seed: DEMO_SEED, size: "demo", anchor: MONTH, zdpzCapMonths: 60 });
+    const unrecognised = [...demo.book.history, MONTH].flatMap((month) =>
+      INSURER_CODES.flatMap((code) => {
+        const statement = renderStatement(code, month, statementLinesFor(demo, code, month));
+        const outcome = parseStatement({ bytes: statement.bytes, fileName: statement.fileName, templates, insurers });
+        return outcome.ok && outcome.statement.status === "ready" ? [] : [statement.fileName];
+      }),
+    );
+    expect(unrecognised).toEqual([]);
+  }, 30_000);
 });
