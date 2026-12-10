@@ -88,7 +88,11 @@ describe("checkZip (T-IN-10)", () => {
   it("refuses truncated or random bytes", () => {
     const good = xlsxBytes([{ name: "A", rows: [["x"]] }]);
     expect(checkZip(good.slice(0, good.length - 30))).toEqual({ ok: false, code: "zip_invalid" });
-    fc.assert(fc.property(fc.uint8Array({ maxLength: 512 }), (bytes) => expect(checkZip(bytes).ok).toBe(false)));
+    fc.assert(
+      fc.property(fc.uint8Array({ maxLength: 512 }), (bytes) => {
+        expect(checkZip(bytes).ok).toBe(false);
+      }),
+    );
   });
 });
 

@@ -9,8 +9,12 @@ import { MAX_FILE_BYTES } from "@/features/imports/schemas";
 
 const csv = new TextEncoder().encode("Číslo smlouvy;Klient;Provize\nP-1;Novák;100,50\nP-2;Dvořák;-20,00\n");
 
+/** An unknown layout yields no rows until mapped, so read it with the spec the parser suggests. */
 function parsedFile(overrides: Partial<ParsedFile["statement"]> = {}): ParsedFile {
-  const outcome = parseStatement({ bytes: csv, fileName: "vypis.csv", templates: [], insurers: [] });
+  const detected = parseStatement({ bytes: csv, fileName: "vypis.csv", templates: [], insurers: [] });
+  if (!detected.ok || detected.statement.spec === null) throw new Error("csv fixture not recognised");
+  const mapping = { templateId: null, insurerId: "ins-1", spec: detected.statement.spec };
+  const outcome = parseStatement({ bytes: csv, fileName: "vypis.csv", mapping, templates: [], insurers: [] });
   if (!outcome.ok) throw new Error(outcome.code);
   return { fileSha256: "f".repeat(64), sizeBytes: csv.byteLength, statement: { ...outcome.statement, status: "ready", insurerId: "ins-1", ...overrides } };
 }

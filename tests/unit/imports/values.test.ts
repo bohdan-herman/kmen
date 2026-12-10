@@ -53,7 +53,11 @@ describe("amounts (ADR 0008)", () => {
     expect(parseAmount(1.005, ",")).toEqual({ ok: true, value: 101 });
     expect(parseAmount(-1.005, ",")).toEqual({ ok: true, value: -101 });
     expect(parseAmount(337.8, ",")).toEqual({ ok: true, value: 33_780 });
-    fc.assert(fc.property(minor, (value) => expect(parseAmount(value / 100, ",")).toEqual({ ok: true, value })));
+    fc.assert(
+      fc.property(minor, (value) => {
+        expect(parseAmount(value / 100, ",")).toEqual({ ok: true, value });
+      }),
+    );
   });
 
   it("separates empty, invalid and out-of-range cells", () => {
@@ -84,7 +88,11 @@ describe("dates", () => {
   it("reads two-digit years as 20yy", () => {
     expect(parseDate("01.02.26", "d.m.yy")).toEqual({ ok: true, value: "2026-02-01" });
     expect(parseDate("01.02.2026", "d.m.yy")).toEqual({ ok: false, code: "invalid" });
-    fc.assert(fc.property(isoDate.filter((iso) => iso >= "2000-01-01"), (iso) => expect(parseDate(DATES.dmyShort(iso), "d.m.yy")).toEqual({ ok: true, value: iso })));
+    fc.assert(
+      fc.property(isoDate.filter((iso) => iso >= "2000-01-01"), (iso) => {
+        expect(parseDate(DATES.dmyShort(iso), "d.m.yy")).toEqual({ ok: true, value: iso });
+      }),
+    );
   });
 
   it.each([

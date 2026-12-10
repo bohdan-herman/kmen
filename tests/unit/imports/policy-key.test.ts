@@ -58,6 +58,10 @@ describe("policyKey with insurer rules", () => {
   });
 
   it("without rules equals the canonical key", () => {
-    fc.assert(fc.property(fc.string({ maxLength: 60 }), (raw) => expect(policyKey(raw, [])).toBe(canonicalKey(raw.trim()))));
+    fc.assert(
+      fc.property(fc.string({ maxLength: 60 }), (raw) => {
+        expect(policyKey(raw, [])).toBe(canonicalKey(raw.trim()));
+      }),
+    );
   });
 });
