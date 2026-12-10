@@ -140,12 +140,17 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
     }
   }, []);
 
+  /**
+   * Uploads one file and hands back the wait for its matching. Uploads run one
+   * at a time; matching runs on the queue, so the next upload does not wait
+   * for it (an 11-file month would otherwise wait out eleven batch windows in a row).
+   */
   const upload = useCallback(
-    async (entry: FileEntry) => {
+    async (entry: FileEntry): Promise<{ matched: Promise<void> }> => {
       const client = parser.current;
       const statement = entry.parsed?.statement;
       if (client === null || entry.parsed === null || statement === undefined || statement.insurerId === null) {
-        return;
+        return { matched: Promise.resolve() };
       }
       const result = await uploadStatement(
         {
@@ -179,32 +184,36 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
       );
       if (!result.ok) {
         dispatch({ type: "failed", id: entry.id, failure: result.failure });
-        return;
+        return { matched: Promise.resolve() };
       }
       dispatch({ type: "matching", id: entry.id, importId: result.importId, rowCount: result.rowCount });
       setAnnouncement(`${entry.name}: ${t("steps.uploaded")}`);
-      const outcome = await pollMatching(orgId, result.importId, {
+      const matched = pollMatching(orgId, result.importId, {
         fetch: (input, init) => fetch(input, init),
         sleep,
         now: () => Date.now(),
         onProgress: (progress) => dispatch({ type: "matchProgress", id: entry.id, progress }),
+      }).then((outcome) => {
+        if (outcome.kind === "failed") {
+          dispatch({ type: "failed", id: entry.id, failure: { kind: "matching" } });
+          return;
+        }
+        const summary = outcome.kind === "ready" ? outcome.summary : null;
+        dispatch({ type: "done", id: entry.id, importId: result.importId, rowCount: result.rowCount, summary });
+        setAnnouncement(`${entry.name}: ${t("steps.done")}`);
       });
-      if (outcome.kind === "failed") {
-        dispatch({ type: "failed", id: entry.id, failure: { kind: "matching" } });
-        return;
-      }
-      const summary = outcome.kind === "ready" ? outcome.summary : null;
-      dispatch({ type: "done", id: entry.id, importId: result.importId, rowCount: result.rowCount, summary });
-      setAnnouncement(`${entry.name}: ${t("steps.done")}`);
+      return { matched };
     },
     [orgId, month, t],
   );
 
   const importAll = useCallback(async () => {
     setRunning(true);
+    const matching: Promise<void>[] = [];
     for (const entry of state.files.filter(isImportable)) {
-      await upload(entry);
+      matching.push((await upload(entry)).matched);
     }
+    await Promise.all(matching);
     setRunning(false);
   }, [state.files, upload]);
 
