@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type * as EnvModule from "@/server/env";
 import { parseServerEnv } from "@/server/env";
 
-import { MemoryBucket } from "../support/bindings";
+import { FakeQueue, MemoryBucket } from "../support/bindings";
 import { appDatabaseUrl, createAppDb, createOwnerDb } from "../support/db";
 
 /*
@@ -39,6 +39,7 @@ vi.mock("@/server/env", async (importOriginal) => {
     RL_AUTH: { limit: () => Promise.resolve({ success: true }) },
     RL_INGEST: { limit: () => Promise.resolve({ success: true }) },
     STATEMENTS: { put: vi.fn(), get: vi.fn(), head: vi.fn(), delete: vi.fn(), list: vi.fn() },
+    JOBS: { send: vi.fn(), sendBatch: vi.fn() },
   });
   return { ...original, getServerEnv: () => env };
 });
@@ -69,6 +70,7 @@ beforeAll(async () => {
     RL_AUTH: { limit: () => Promise.resolve({ success: true }) },
     RL_INGEST: { limit: () => Promise.resolve({ success: true }) },
     STATEMENTS: new MemoryBucket().asBinding(),
+    JOBS: new FakeQueue().asBinding(),
   });
   const auth = createAuth(appDb, env);
   const response = await auth.api.signUpEmail({ body: { name: "Kontext", email, password: "kůň skáče přes 3 ploty" }, asResponse: true });

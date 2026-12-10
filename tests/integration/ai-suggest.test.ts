@@ -83,7 +83,7 @@ describe("suggest-mapping route", () => {
     let called = false;
     const spy: MappingModel = { name: MODEL, complete: () => ((called = true), Promise.reject(new Error("must not be called"))) };
     const leaked = await handleSuggestMapping(post(payload({ rows: [["LP-0012345", "Novák Jan", "1 234,50"]] })), deps({ model: () => spy }));
-    expect(leaked.status).toBe(400);
+    expect(leaked.status).toBe(422);
     expect(await leaked.json()).toMatchObject({ ok: false, code: "VALIDATION" });
     const huge = await handleSuggestMapping(post(payload({ headers: ["A".repeat(17_000)] })), deps({ model: () => spy }));
     expect(huge.status).toBe(413);
@@ -133,7 +133,8 @@ describe("suggest-mapping route", () => {
   it("keeps usage rows to managers of their own organisation (RLS)", async () => {
     const { orgX, orgY, advisorX, ownerY } = h.world();
     expect(await usageCount(memberCtx(advisorX, orgX, "advisor"))).toBe(0);
-    expect(await usageCount(memberCtx(ownerY, orgY, "owner"))).toBe(0);
+    // Org Y has usage of its own (the seeded world); none of org X's reaches it.
+    expect(await withUserTx(h.db(), memberCtx(ownerY, orgY, "owner"), (tx) => tx.aiUsage.count({ where: { orgId: orgX } }))).toBe(0);
     expect(await usageCount(memberCtx(h.world().managerX, orgY, "owner"))).toBe(0);
   });
 });

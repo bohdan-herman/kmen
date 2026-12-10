@@ -7,7 +7,7 @@ import { handleAuthRequest } from "@/server/auth/handler";
 import type { PrismaClient } from "@/server/db/generated/client";
 import { parseServerEnv } from "@/server/env";
 
-import { MemoryBucket } from "../support/bindings";
+import { FakeQueue, MemoryBucket } from "../support/bindings";
 import { appDatabaseUrl, createAppDb, createOwnerDb } from "../support/db";
 
 /**
@@ -31,6 +31,7 @@ function envFor(appUrl: string) {
     RL_AUTH: { limit: () => Promise.resolve({ success: true }) },
     RL_INGEST: { limit: () => Promise.resolve({ success: true }) },
     STATEMENTS: new MemoryBucket().asBinding(),
+    JOBS: new FakeQueue().asBinding(),
   });
 }
 

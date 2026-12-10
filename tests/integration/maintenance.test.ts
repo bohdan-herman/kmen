@@ -161,6 +161,8 @@ describe("expired invitations", () => {
             tokenHash: createHash("sha256").update(randomUUID()).digest("hex"),
             role: "manager",
             createdById: ownerX,
+            // invitations_expiry_chk: a link expires after it was created.
+            createdAt: new Date(expiresAt.getTime() - 7 * DAY_MS),
             expiresAt,
             acceptedById,
             acceptedAt: acceptedById === null ? null : new Date(expiresAt.getTime() - DAY_MS),
