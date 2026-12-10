@@ -632,6 +632,7 @@ the deep health check reports `db: down`, the app shows the "out of capacity" sy
 | `HEALTH_CHECK_TOKEN` | secret, optional | generated per deploy by the deploy workflow (`openssl rand -hex 32` → `wrangler secret put`); `.dev.vars` locally; unset = deep check disabled | **yes** (short-lived) | enables the deep `/api/health` check; nobody stores it — the next deploy replaces it |
 | `DEMO_ACCOUNT_PASSWORD` | secret | `wrangler secret put` / `.dev.vars` | not sensitive (shown on the sign-in page) but kept out of git so secret scanners stay meaningful | demo seed and sign-in panel |
 | `AI_MAPPING_ENABLED`, `AI_MONTHLY_BUDGET_USD`, `AI_MODEL` | vars | `wrangler.jsonc` | no | feature flag, budget, model id |
+| `AI_PROVIDER` | var | `.dev.vars` (unset in `wrangler.jsonc`, so deployments use the default) | no | `anthropic` (default) or `fake` — a deterministic local model for development and e2e; `fake` is rejected when `APP_ENV=production` (`src/server/ai/env.ts`) |
 | `AI_GATEWAY_BASE_URL` | var | `wrangler.jsonc` | no | `https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/anthropic` |
 | `AI_GATEWAY_TOKEN` | secret | `wrangler secret put` | **yes** | `cf-aig-authorization` |
 | `ANTHROPIC_API_KEY` | secret | `wrangler secret put` | **yes** | Claude API (M8) |
