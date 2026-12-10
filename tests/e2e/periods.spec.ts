@@ -26,22 +26,24 @@ test("a manager closes the month into payouts and exports them", async ({ page, 
   await expectAccessible(page);
   await page.getByRole("link", { name: "Uzavřít listopad 2026" }).click();
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Listopad 2026 · otevřené/);
-  await expect(page.getByText(/Řádky 5\s712 · spárováno 96,9\s% · otevřené výjimky 247/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Listopad\s2026 · otevřené/);
+  // Only the waiting month is imported (closing needs no earlier open month), so the 12 lines Přístav
+  // re-sends from October have nothing to duplicate and match: 247 − 12 open, 5,547 of 5,712 matched.
+  await expect(page.getByText(/Řádky 5\s712 · spárováno 97,1\s% · otevřené výjimky 235/)).toBeVisible();
   const preview = page.getByTestId("advisor-payouts");
   await expect(preview.getByRole("row")).toHaveCount(5 + 2);
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "Uzavřít období" }).click();
   const dialog = page.getByRole("alertdialog", { name: "Uzavřít listopad 2026?" });
-  await expect(dialog).toContainText(/Zbývá 247 otevřených výjimek/);
+  await expect(dialog).toContainText(/Zbývá 235 otevřených výjimek/);
   await expect(dialog.getByRole("button", { name: "Uzavřít listopad 2026" })).toBeDisabled();
   await expectAccessible(page);
   await dialog.getByRole("radio", { name: "Odepsat je a uzavřít" }).check();
   await dialog.getByRole("button", { name: "Uzavřít listopad 2026" }).click();
   await expect(page.getByText("Listopad 2026 uzavřen. Výplaty uloženy.")).toBeVisible({ timeout: 60_000 });
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Listopad 2026 · uzavřené/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Listopad\s2026 · uzavřené/);
   await expect(page.getByText(/^Uzavřeno .* · Petra Dvořáková · výplaty jsou neměnné\.$/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Uzavřít období" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Vytvořit úpravu" })).toHaveCount(0);
