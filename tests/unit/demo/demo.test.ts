@@ -139,5 +139,7 @@ describe("helpers", () => {
   it("picks the month whose statements arrive now", () => {
     expect(demoAnchor(new Date("2026-12-09T10:00:00Z"))).toBe("2026-11");
     expect(demoAnchor(new Date("2027-01-03T00:00:00Z"))).toBe("2026-12");
+    // 00:30 on 1 December in Prague: already December there, so November is waiting.
+    expect(demoAnchor(new Date("2026-11-30T23:30:00Z"))).toBe("2026-11");
   });
 });

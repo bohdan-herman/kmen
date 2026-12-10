@@ -84,6 +84,10 @@ export async function updateMemberRole(db: Db, member: MemberContext, raw: unkno
   if (member.role !== "owner") {
     return fail("FORBIDDEN");
   }
+  // The shared demo keeps its two accounts until the nightly reset (T-DEMO-02).
+  if (member.orgKind === "demo") {
+    return fail("DEMO_LOCKED");
+  }
   const { membershipId, role } = input.data;
   try {
     const outcome = await withUserTx(db, member, async (tx) => {
@@ -124,6 +128,10 @@ export async function removeMember(db: Db, member: MemberContext, raw: unknown):
   }
   if (member.role !== "owner") {
     return fail("FORBIDDEN");
+  }
+  // The shared demo keeps its two accounts until the nightly reset (T-DEMO-02).
+  if (member.orgKind === "demo") {
+    return fail("DEMO_LOCKED");
   }
   try {
     const removed = await withUserTx(db, member, async (tx) => {

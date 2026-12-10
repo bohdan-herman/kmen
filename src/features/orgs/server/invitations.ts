@@ -9,6 +9,7 @@ import { expectedDbError, fail, ok, type Result } from "@/server/errors";
 import { randomToken, sha256Hex } from "@/server/security/tokens";
 
 import { createInvitationInput, type CreateInvitationInput, invitationIdInput, invitationTokenSchema } from "../schemas";
+import { isDemoProfile } from "./organizations";
 
 /** Invitation links work for 7 days and once (US-02, T-AUTH-05). */
 export const INVITATION_TTL_DAYS = 7;
@@ -73,6 +74,10 @@ export async function createInvitation(
   if (member.role !== "owner") {
     return fail("FORBIDDEN");
   }
+  // The shared demo keeps its two accounts until the nightly reset (T-DEMO-02).
+  if (member.orgKind === "demo") {
+    return fail("DEMO_LOCKED");
+  }
   const token = randomToken();
   const tokenHash = await sha256Hex(token);
   const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000);
@@ -130,6 +135,10 @@ export async function revokeInvitation(db: Db, member: MemberContext, raw: unkno
   }
   if (member.role !== "owner") {
     return fail("FORBIDDEN");
+  }
+  // The shared demo keeps its two accounts until the nightly reset (T-DEMO-02).
+  if (member.orgKind === "demo") {
+    return fail("DEMO_LOCKED");
   }
   const revoked = await withUserTx(db, member, async (tx) => {
     const { count } = await tx.invitation.deleteMany({
@@ -192,9 +201,16 @@ export async function acceptInvitation(db: Db, user: UserContext, token: string)
   const tokenHash = await sha256Hex(token);
   try {
     const orgId = await withUserTx(db, { ...user, orgId: null }, async (tx) => {
+      // Demo accounts stay in the demo: a real membership would stop the nightly reset (ADR 0019).
+      if (await isDemoProfile(tx, user.userId)) {
+        return "DEMO_LOCKED" as const;
+      }
       const [row] = await tx.$queryRaw<{ org: string }[]>`SELECT app.accept_invitation(${tokenHash}) AS org`;
       return row?.org;
     });
+    if (orgId === "DEMO_LOCKED") {
+      return fail("DEMO_LOCKED");
+    }
     return orgId === undefined ? fail("INVITATION_INVALID") : ok({ orgId });
   } catch (error) {
     const code = expectedDbError(error);

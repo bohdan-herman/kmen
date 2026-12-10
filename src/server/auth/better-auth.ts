@@ -7,6 +7,7 @@ import { nextCookies } from "better-auth/next-js";
 import { captcha } from "better-auth/plugins/captcha";
 
 import { isBreachedPassword, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/shared/auth/password-policy";
+import { isDemoEmail } from "@/shared/demo-accounts";
 
 import type { Db } from "../db/client";
 import { withUserTx } from "../db/tx";
@@ -45,7 +46,7 @@ const DISABLED_PATHS = [
   "/verify-password",
 ];
 
-function passwordFromBody(body: unknown, field: "password" | "newPassword"): string | undefined {
+function stringFromBody(body: unknown, field: "email" | "password" | "newPassword"): string | undefined {
   if (typeof body === "object" && body !== null && field in body) {
     const value = (body as Record<string, unknown>)[field];
     return typeof value === "string" ? value : undefined;
@@ -111,11 +112,15 @@ export function createAuth(db: Db, env: ServerEnv) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/sign-up/email" && isBreachedPassword(passwordFromBody(ctx.body, "password") ?? "")) {
+        if (ctx.path === "/sign-up/email" && isBreachedPassword(stringFromBody(ctx.body, "password") ?? "")) {
           throw APIError.from("BAD_REQUEST", { code: "PASSWORD_COMPROMISED", message: "Password appears in a breach" });
         }
+        // The demo addresses belong to the nightly demo (ADR 0019); answered like any taken address.
+        if (ctx.path === "/sign-up/email" && isDemoEmail(stringFromBody(ctx.body, "email") ?? "")) {
+          throw APIError.from("UNPROCESSABLE_ENTITY", { code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", message: "User already exists" });
+        }
         if (ctx.path === "/change-password") {
-          if (isBreachedPassword(passwordFromBody(ctx.body, "newPassword") ?? "")) {
+          if (isBreachedPassword(stringFromBody(ctx.body, "newPassword") ?? "")) {
             throw APIError.from("BAD_REQUEST", { code: "PASSWORD_COMPROMISED", message: "Password appears in a breach" });
           }
           // The shared demo account keeps its published password (T-DEMO-01).

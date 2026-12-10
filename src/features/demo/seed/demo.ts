@@ -1,4 +1,5 @@
 import { commissionMinor, instalmentMinor, instalmentsPerYear, monthsBetween, toleranceMinor } from "../../../shared/commission.ts";
+import { todayInPrague } from "../../../shared/calendar-day.ts";
 import { policyKey } from "../../../shared/policy-key.ts";
 import type { SeedLine } from "./book.ts";
 import {
@@ -467,7 +468,11 @@ export function buildDemo(options: DemoOptions): Demo {
   return { book, waiting, manifest: manifestOf({ book, waiting }) };
 }
 
-/** The waiting month for a demo created on `today`: the month whose statements arrive now. */
-export function demoAnchor(today: Date): string {
-  return addMonths(today.toISOString().slice(0, 7), -1);
+/**
+ * The waiting month for a demo created at `now`: last month in Prague, whose
+ * statements arrive now. On 10 December the November statements are waiting
+ * (docs/04 §3); the nightly reset on the 1st moves the demo on by a month.
+ */
+export function demoAnchor(now: Date): string {
+  return addMonths(todayInPrague(now).slice(0, 7), -1);
 }

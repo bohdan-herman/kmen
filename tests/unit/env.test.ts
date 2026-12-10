@@ -14,7 +14,7 @@ const valid = {
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
   RL_AUTH: rateLimit,
   RL_INGEST: rateLimit,
-  STATEMENTS: { put: noop, get: noop, head: noop, delete: noop },
+  STATEMENTS: { put: noop, get: noop, head: noop, delete: noop, list: noop },
   JOBS: { send: noop, sendBatch: noop },
 };
 
@@ -45,6 +45,11 @@ describe("parseServerEnv", () => {
     const token = "a".repeat(64);
     expect(parseServerEnv({ ...valid, HEALTH_CHECK_TOKEN: token }).HEALTH_CHECK_TOKEN).toBe(token);
     expect(() => parseServerEnv({ ...valid, HEALTH_CHECK_TOKEN: "short" })).toThrow(/^Invalid server configuration: HEALTH_CHECK_TOKEN$/);
+  });
+
+  it("accepts an optional demo password of at least 12 characters", () => {
+    expect(parseServerEnv({ ...valid, DEMO_ACCOUNT_PASSWORD: "demo-password-123" }).DEMO_ACCOUNT_PASSWORD).toBe("demo-password-123");
+    expect(() => parseServerEnv({ ...valid, DEMO_ACCOUNT_PASSWORD: "short" })).toThrow(/^Invalid server configuration: DEMO_ACCOUNT_PASSWORD$/);
   });
 
   it.each([

@@ -9,6 +9,7 @@ import { type JobRun, PermanentJobError } from "@/server/jobs/consumer";
 import type { JobMessage } from "@/server/jobs/messages";
 import { sendJob } from "@/server/jobs/producer";
 import { enqueueJob } from "@/server/jobs/runs";
+import { type IsoMonth, monthStart } from "@/shared/period";
 
 import { SEED_STAGES, type SeedSandboxPayload, seedJobKey, seedSandboxPayloadSchema } from "../schemas";
 import { DEMO_SEED } from "../seed/brokerage";
@@ -157,6 +158,10 @@ export async function runSeedSandboxJob(run: JobRun): Promise<{ step: number; of
   } else {
     const insurers = await demoInsurers(run.db, run.ctx);
     const month = payload.stage === "month" ? payload.month : payload.anchor;
+    if (payload.stage === "waiting") {
+      // The waiting month is the open period the overview shows before anything is imported.
+      await withUserTx(run.db, member, (tx) => tx.period.createMany({ data: [{ orgId: member.orgId, month: monthStart(payload.anchor as IsoMonth) }], skipDuplicates: true }));
+    }
     for (const [index, { code }] of INSURERS.entries()) {
       const insurer = insurers.get(code);
       if (insurer === undefined) {

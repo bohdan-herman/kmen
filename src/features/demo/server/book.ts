@@ -12,8 +12,9 @@ import { RULES, TEMPLATES } from "../seed/templates";
 /**
  * Writes the demo book (brokerage.ts) into the caller's organisation, as the
  * job's actor under RLS: insurers with their mapping templates and rules,
- * agreements, advisors with their payout splits, clients and policies with
- * their current insurance period and notice dates (legal_rules). Returns
+ * agreements, advisors (reusing those that already exist by name) with their
+ * payout splits, clients and policies with their current insurance period and
+ * notice dates (legal_rules). Returns
  * false when the organisation already has insurers — a redelivered stage
  * never seeds twice.
  */
@@ -85,9 +86,15 @@ export async function insertBook(tx: Tx, member: MemberContext, book: DemoBook):
     })),
   });
 
-  const advisorIds = book.advisors.map(() => crypto.randomUUID());
+  // The shared demo starts with the advisors its accounts are bound to (app.demo_reset): reuse them by name.
+  const existing = new Map(
+    (await tx.advisor.findMany({ where: { orgId, displayName: { in: book.advisors.map((advisor) => advisor.name) } }, select: { id: true, displayName: true } })).map((row) => [row.displayName, row.id]),
+  );
+  const advisorIds = book.advisors.map((advisor) => existing.get(advisor.name) ?? crypto.randomUUID());
   await tx.advisor.createMany({
-    data: book.advisors.map((advisor, index) => ({ id: advisorIds[index] ?? "", orgId, displayName: advisor.name, isHouse: advisor.isHouse })),
+    data: book.advisors.flatMap((advisor, index) =>
+      existing.has(advisor.name) ? [] : [{ id: advisorIds[index] ?? "", orgId, displayName: advisor.name, isHouse: advisor.isHouse }],
+    ),
   });
   await tx.advisorSplit.createMany({
     data: book.advisors.flatMap((advisor, index) => {

@@ -3,7 +3,7 @@ import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { z } from "zod";
 
-import { appEnvSchema, hyperdriveBinding, queueBinding, r2Binding, rateLimitBinding } from "./bindings";
+import { appEnvSchema, demoPasswordSchema, hyperdriveBinding, queueBinding, r2Binding, rateLimitBinding } from "./bindings";
 
 /**
  * Runtime configuration of the Worker: bindings and vars from wrangler.jsonc,
@@ -31,6 +31,8 @@ export const serverEnvSchema = z
     STATEMENTS: r2Binding,
     /** Producer of the background job queue (ADR 0011). */
     JOBS: queueBinding,
+    /** The demo accounts' password (US-03); unset = no demo panel on the sign-in page. */
+    DEMO_ACCOUNT_PASSWORD: demoPasswordSchema.optional(),
   })
   .refine((env) => env.APP_ENV === "local" || env.APP_URL.startsWith("https://"), {
     message: "APP_URL must use https outside local development",

@@ -20,3 +20,8 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 # fake model answers (no key, no spend); the fake is refused in production.
 # AI_MAPPING_ENABLED=true
 # AI_PROVIDER=fake
+# Shared demo (US-03, ADR 0019): the password of petra@example.com and
+# tomas@example.com, set by the nightly reset and used by the sign-in page's
+# demo buttons. Unset = no demo panel and no demo reset. 12–128 characters;
+# generate a local value with `openssl rand -base64 18`.
+# DEMO_ACCOUNT_PASSWORD=

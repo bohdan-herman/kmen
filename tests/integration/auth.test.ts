@@ -163,6 +163,15 @@ describe("sign-up", () => {
     expect(again.status).toBe(422);
   });
 
+  it("answers the shared demo's addresses like any taken address (ADR 0019)", async () => {
+    stubSiteverify(true);
+    const response = await call(auth, "/sign-up/email", {
+      body: { name: "Petra", email: "Petra@Example.com", password: "jiné dlouhé heslo 42" },
+      captcha: "XXXX.DUMMY.TOKEN.XXXX",
+    });
+    expect(response).toMatchObject({ status: 422, json: { code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" } });
+  });
+
   it("uses __Secure- cookies over HTTPS", async () => {
     const secureAuth = createAuth(app, envFor("https://kmen.example.dev"));
     const email = `auth-${randomUUID()}@example.com`;

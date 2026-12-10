@@ -10,6 +10,8 @@
 import openNextWorker from "./.open-next/worker.js";
 import { rolloverTask } from "./src/features/book/server/rollover";
 import { runSeedSandboxJob } from "./src/features/demo/server/jobs";
+import { demoResetTask } from "./src/features/demo/server/reset";
+import { expiredSandboxesTask } from "./src/features/demo/server/sandbox";
 import { runMatchImportJob, runRematchInsurerJob } from "./src/features/matching/server/jobs";
 import { expiredInvitationsTask } from "./src/features/orgs/server/maintenance";
 import { purgeDiscardedFilesTask } from "./src/features/statements/server/purge";
@@ -30,7 +32,8 @@ const queue = createQueueHandler({
 const scheduled = createScheduledHandler({
   // The self-check runs last so it sees what the other tasks left behind.
   [DAILY_MAINTENANCE_CRON]: [staleJobsTask, rolloverTask, purgeDiscardedFilesTask, expiredInvitationsTask, expiredSessionsTask, selfCheckTask],
-  [NIGHTLY_DEMO_CRON]: [orphanedOrgFilesTask],
+  // Sandboxes go before the sweep so their files go the same night.
+  [NIGHTLY_DEMO_CRON]: [demoResetTask, expiredSandboxesTask, orphanedOrgFilesTask],
 });
 
 export default {

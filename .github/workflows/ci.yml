@@ -114,6 +114,7 @@ jobs:
           cp .dev.vars.example .dev.vars
           echo "HEALTH_CHECK_TOKEN=$(openssl rand -hex 32)" >> .dev.vars
           echo "BETTER_AUTH_SECRET=$(openssl rand -base64 48 | tr -d '\n')" >> .dev.vars
+          echo "DEMO_ACCOUNT_PASSWORD=$(openssl rand -base64 18)" >> .dev.vars
           npx playwright install --with-deps chromium
           npm run test:e2e
       - if: failure()

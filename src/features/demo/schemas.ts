@@ -24,3 +24,24 @@ export const SEED_STAGES = 15;
 export function seedJobKey(orgId: string, payload: SeedSandboxPayload): string {
   return `seed:${orgId}:${payload.anchor}:${payload.stage === "month" ? payload.month : payload.stage}`;
 }
+
+const demoSignInProblemSchema = z.enum(["rate_limited", "unavailable"]);
+export type DemoSignInProblem = z.infer<typeof demoSignInProblemSchema>;
+
+/** The `?demo=` reason the demo sign-in returned with; anything else is ignored. */
+export function demoSignInProblem(value: unknown): DemoSignInProblem | null {
+  return demoSignInProblemSchema.safeParse(value).data ?? null;
+}
+
+export type SeedStageName = "book" | "history" | "statements" | "close";
+
+/** What step `step` of the seed does, for the progress sentence (04-screens §2). */
+export function seedStageOf(step: number): SeedStageName {
+  if (step <= 1) {
+    return "book";
+  }
+  if (step >= SEED_STAGES) {
+    return "close";
+  }
+  return step === SEED_STAGES - 1 ? "statements" : "history";
+}

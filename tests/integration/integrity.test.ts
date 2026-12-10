@@ -168,24 +168,8 @@ describe("app.create_organization()", () => {
     expect(!outcome.ok && sqlStateOf(outcome.error)).toBe(state);
   });
 
-  it("caps live sandboxes at 25 across all tenants", async () => {
-    const { outsider } = h.world();
-    const owner = h.owner();
-    const live = await owner.organization.count({ where: { kind: "sandbox", expiresAt: { gt: new Date() } } });
-    const filler = Array.from({ length: Math.max(0, 25 - live) }, (_, i) => ({
-      name: `Sandbox ${i}`,
-      kind: "sandbox" as const,
-      createdById: outsider,
-      expiresAt: new Date(Date.now() + 86_400_000),
-    }));
-    await owner.organization.createMany({ data: filler });
-    try {
-      const outcome = await h.attempt(outsider, null, (tx) => tx.$queryRaw`SELECT app.create_organization(${"Ukázka"}, 'sandbox')`);
-      expect(!outcome.ok && sqlStateOf(outcome.error)).toBe("53400");
-    } finally {
-      await owner.organization.deleteMany({ where: { createdById: outsider, kind: "sandbox" } });
-    }
-  });
+  // The cap (25 live sandboxes) is tested with the sandbox flow in sandbox.test.ts:
+  // only that file creates live sandboxes, so the count never races another file.
 });
 
 describe("invitations (T-AUTH-05)", () => {

@@ -3,11 +3,17 @@ import "server-only";
 import type { MemberContext, UserContext } from "@/server/auth/context";
 import type { Db } from "@/server/db/client";
 import type { MemberRole, OrgKind } from "@/server/db/generated/client";
-import { withUserTx } from "@/server/db/tx";
+import { type Tx, withUserTx } from "@/server/db/tx";
 import { expectedDbError, fail, ok, type Result } from "@/server/errors";
 import { log } from "@/server/log";
 
 import { createOrganizationInput, deleteOrganizationInput } from "../schemas";
+
+/** The shared demo's accounts (profiles.is_demo) may not join or create real organisations. */
+export async function isDemoProfile(tx: Tx, userId: string): Promise<boolean> {
+  const profile = await tx.profile.findUnique({ where: { id: userId }, select: { isDemo: true } });
+  return profile?.isDemo === true;
+}
 
 export interface OrganizationSummary {
   id: string;
@@ -62,9 +68,16 @@ export async function createOrganization(db: Db, user: UserContext, raw: unknown
   }
   try {
     const orgId = await withUserTx(db, { ...user, orgId: null }, async (tx) => {
+      // Demo accounts stay in the demo: a real organisation would stop the nightly reset (ADR 0019).
+      if (await isDemoProfile(tx, user.userId)) {
+        return "DEMO_LOCKED" as const;
+      }
       const [row] = await tx.$queryRaw<{ id: string }[]>`SELECT app.create_organization(${input.data.name}) AS id`;
       return row?.id;
     });
+    if (orgId === "DEMO_LOCKED") {
+      return fail("DEMO_LOCKED");
+    }
     if (orgId === undefined) {
       throw new Error("app.create_organization returned no id");
     }
@@ -96,8 +109,7 @@ export async function deleteOrganization(db: Db, member: MemberContext, raw: unk
     return fail("VALIDATION", { confirmName: ["mismatch"] });
   }
   const outcome = await withUserTx(db, member, async (tx) => {
-    const profile = await tx.profile.findUnique({ where: { id: member.userId }, select: { isDemo: true } });
-    if (profile?.isDemo === true || member.orgKind === "demo") {
+    if (member.orgKind === "demo" || (await isDemoProfile(tx, member.userId))) {
       return "DEMO_LOCKED" as const;
     }
     const { count } = await tx.organization.deleteMany({ where: { id: member.orgId } });
