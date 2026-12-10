@@ -153,7 +153,8 @@ describe("edge cases (roadmap M2.1)", () => {
     if (fixture.expect.rowCount !== undefined) expect(outcome.statement.rowCount).toBe(fixture.expect.rowCount);
     if (fixture.expect.errorCount !== undefined) expect(outcome.statement.errorCount).toBe(fixture.expect.errorCount);
     if (fixture.expect.formulaCells !== undefined) expect(outcome.statement.formulaCells).toBe(fixture.expect.formulaCells);
-  });
+    // The row-limit fixtures parse 100 000 rows: seconds, more under coverage.
+  }, 30_000);
 
   it("reports both broken rows of the prototype with their source row and field", () => {
     const fixture = edgeFixtures(SEED, MONTH).find((item) => item.fileName === "Rosnicka_chyby.csv");

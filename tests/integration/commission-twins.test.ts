@@ -47,7 +47,8 @@ describe("SQL and TypeScript commission twins", () => {
       ),
       { numRuns: 200 },
     );
-  });
+    // 200 transactions, each on a fresh socket like the Worker: seconds, more under load.
+  }, 60_000);
 
   it("agree on months in force, first-year instalments and clawbacks", async () => {
     await fc.assert(
@@ -72,5 +73,6 @@ describe("SQL and TypeScript commission twins", () => {
       }),
       { numRuns: 200 },
     );
-  });
+    // 200 transactions, each on a fresh socket like the Worker: seconds, more under load.
+  }, 60_000);
 });

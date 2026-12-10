@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
@@ -217,7 +217,8 @@ describe("InboxScreen", () => {
     expect(given.resolve).toHaveBeenCalledOnce();
     expect(await screen.findByText(/mezitím změnil\(a\) Lenka Marková/)).toBeVisible();
     // The server data was not refreshed in this test, so both rows return; the conflicting one stays selected.
-    expect(rowElement(2)).toHaveAttribute("aria-selected", "true");
+    // The toast is shown inside the transition; the optimistic rows come back when it ends.
+    await waitFor(() => expect(rowElement(2)).toHaveAttribute("aria-selected", "true"));
     expect(rowElement(1)).toHaveAttribute("aria-selected", "false");
   });
 
@@ -226,7 +227,7 @@ describe("InboxScreen", () => {
     const user = userEvent.setup();
     await user.keyboard("c");
     expect(await screen.findByText("Chyba: období je uzavřené.")).toBeVisible();
-    expect(rowElement(1)).toBeInTheDocument();
+    await waitFor(() => expect(rowElement(1)).toBeInTheDocument());
   });
 
   it("resolves with e and a digit", async () => {

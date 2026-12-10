@@ -66,6 +66,10 @@ export default defineConfig({
         test: {
           name: "integration",
           environment: "node",
+          // One Postgres serves every file: run after the CPU-bound projects and
+          // with fewer workers, so transactions do not time out waiting for it.
+          sequence: { groupOrder: 1 },
+          maxWorkers: 6,
           include: ["tests/integration/**/*.test.ts", "tests/isolation/**/*.test.ts"],
           setupFiles: ["tests/support/integration-setup.ts"],
           testTimeout: 20_000,
