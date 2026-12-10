@@ -89,6 +89,8 @@ export default defineConfig([
     "src/server/db/generated/**",
     // Static design prototypes and their tooling (owned by design).
     "docs/design/**",
+    // Local agent state, including other git worktrees of this repository.
+    ".claude/**",
   ]),
   {
     files: ["**/*.{ts,tsx,mts}"],
