@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/shared/zod";
 
 /**
  * How to read one insurer's statement layout (ADR 0008). Stored per insurer

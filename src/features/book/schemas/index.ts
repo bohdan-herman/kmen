@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/shared/zod";
 
 import { clientFieldsSchema } from "@/features/clients/schemas";
 import { isIsoDay } from "@/shared/calendar-day";

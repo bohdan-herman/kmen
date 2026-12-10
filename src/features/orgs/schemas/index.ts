@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/shared/zod";
 
 /** Organisation names: 2–120 characters after trimming (checked again by the database). */
 export const orgNameSchema = z.string().trim().min(2).max(120);

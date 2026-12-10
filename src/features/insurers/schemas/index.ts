@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/shared/zod";
 
 /**
  * An insurer the brokerage works with (Settings › Pojišťovny, 04-screens §11).

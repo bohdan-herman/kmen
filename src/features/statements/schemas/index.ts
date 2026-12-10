@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/shared/zod";
 
 /** Discard a statement file uploaded by mistake (its import and lines go with it). */
 export const discardStatementInput = z.strictObject({

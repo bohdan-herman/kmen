@@ -128,6 +128,23 @@ export default defineConfig([
     },
   },
   {
+    // Browser-reachable modules take the jitless zod (src/shared/zod.ts): the
+    // CSP refuses the eval probe of the default build.
+    files: ["src/features/*/schemas/**/*.ts", "src/features/*/schemas.ts", "src/features/legal/citation.ts", "src/shared/**/*.{ts,tsx}"],
+    ignores: ["src/shared/zod.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            { name: "zod", allowTypeImports: true, message: "Import z from @/shared/zod: it is configured for the CSP." },
+            { name: "@prisma/client", message: "Import the generated client from src/server/db (ADR 0003)." },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // The one reader of SheetJS (CE 0.20.3 from cdn.sheetjs.com, checked by
     // `npm run check:sheetjs`) and the demo generator's statement writer.
     files: ["src/features/imports/parser/sheetjs-reader.ts", "src/features/demo/seed/statements.ts", "scripts/seed/**/*.ts", "tests/**/*.ts"],
