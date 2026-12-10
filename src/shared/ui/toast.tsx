@@ -36,6 +36,11 @@ export function closeToast(key: string): void {
   queue.close(key);
 }
 
+/** Closes every toast. The queue is module state, so it outlives a page's region (and a test). */
+export function clearToasts(): void {
+  queue.clear();
+}
+
 export function AppToastRegion({ label, closeLabel }: { label: string; closeLabel: string }) {
   return (
     <ToastRegion

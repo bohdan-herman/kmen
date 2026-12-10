@@ -28,8 +28,17 @@ function wrap(children: ReactNode) {
   );
 }
 
+/**
+ * An unknown layout has no rows until it is read with a mapping, so a file
+ * that should be `ready` is read again with the spec the parser suggests.
+ */
 function parsed(text: string, overrides: Partial<ParsedStatement> = {}): ParsedFile {
-  const outcome = parseStatement({ bytes: new TextEncoder().encode(text), fileName: "vypis.csv", templates: [], insurers: [] });
+  const bytes = new TextEncoder().encode(text);
+  const detected = parseStatement({ bytes, fileName: "vypis.csv", templates: [], insurers: [] });
+  if (!detected.ok) throw new Error(detected.code);
+  const spec = detected.statement.spec;
+  const mapping = overrides.status === "ready" && spec !== null ? { templateId: null, insurerId: overrides.insurerId ?? INSURERS[0]?.id ?? "", spec } : undefined;
+  const outcome = mapping === undefined ? detected : parseStatement({ bytes, fileName: "vypis.csv", mapping, templates: [], insurers: [] });
   if (!outcome.ok) throw new Error(outcome.code);
   return { fileSha256: "f".repeat(64), sizeBytes: text.length, statement: { ...outcome.statement, ...overrides } };
 }

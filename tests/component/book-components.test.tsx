@@ -83,6 +83,11 @@ function table(overrides: Partial<Parameters<typeof BookTable>[0]> = {}) {
   return props;
 }
 
+/** Money is formatted with non-breaking spaces (02-design-system), so compare with plain ones. */
+function premiumCell(): HTMLElement | undefined {
+  return screen.getAllByRole("gridcell").find((element) => element.textContent?.replace(/\s/g, " ").includes("4 812,00"));
+}
+
 describe("BookTable", () => {
   it("renders a labelled grid with sortable headers and formatted cells", () => {
     table();
@@ -102,7 +107,7 @@ describe("BookTable", () => {
   it("edits the premium with Czech input and commits on Enter", async () => {
     const user = userEvent.setup();
     const props = table({ selectable: false });
-    const cell = screen.getAllByRole("gridcell").find((element) => element.textContent?.includes("4 812,00"));
+    const cell = premiumCell();
     if (cell === undefined) {
       throw new Error("premium cell missing");
     }
@@ -116,10 +121,11 @@ describe("BookTable", () => {
   it("does not open an editor offline", async () => {
     const user = userEvent.setup();
     table({ selectable: false, canEdit: false });
-    const cell = screen.getAllByRole("gridcell").find((element) => element.textContent?.includes("4 812,00"));
-    if (cell !== undefined) {
-      await user.dblClick(cell);
+    const cell = premiumCell();
+    if (cell === undefined) {
+      throw new Error("premium cell missing");
     }
+    await user.dblClick(cell);
     expect(screen.queryByRole("textbox", { name: "Pojistné/rok" })).toBeNull();
   });
 

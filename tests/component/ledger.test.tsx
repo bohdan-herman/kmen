@@ -50,19 +50,22 @@ function closeProps(overrides: Partial<ClosePeriodProps> = {}): ClosePeriodProps
   };
 }
 
+// Months and money carry non-breaking spaces (02-design-system), which
+// accessible names keep: names with them are matched as `\s`.
 describe("ClosePeriod", () => {
   it("restates the totals, closes with the version it was rendered with and confirms without undo", async () => {
     const user = userEvent.setup();
     const props = closeProps();
     render(wrap(<ClosePeriod {...props} />));
     await user.click(screen.getByRole("button", { name: "Uzavřít období" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Uzavřít listopad 2026?" });
+    const dialog = screen.getByRole("alertdialog", { name: /^Uzavřít listopad\s2026\?$/ });
     expect(dialog).toHaveTextContent("Uložíte výplaty 4 poradců v celkové výši 486 214,00 Kč.");
-    await user.click(screen.getByRole("button", { name: "Uzavřít listopad 2026" }));
+    await user.click(screen.getByRole("button", { name: /^Uzavřít listopad\s2026$/ }));
     expect(props.close).toHaveBeenCalledWith({ orgId: ORG, periodId: PERIOD, expectedVersion: 4, writeOffOpen: false });
     expect(await screen.findByText("Listopad 2026 uzavřen. Výplaty uloženy.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Zpět|Vrátit/ })).toBeNull();
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    // The toast is an alertdialog too: wait for the confirmation by its name.
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: /^Uzavřít listopad\s2026\?$/ })).toBeNull());
   });
 
   it("with open exceptions defaults to resolving them first and closes only after choosing the write-off", async () => {
@@ -70,10 +73,10 @@ describe("ClosePeriod", () => {
     const props = closeProps({ openExceptions: 3, openExceptionsMinor: 124_000 });
     render(wrap(<ClosePeriod {...props} />));
     await user.click(screen.getByRole("button", { name: "Uzavřít období" }));
-    expect(screen.getByRole("group", { name: "Zbývá 3 otevřené výjimky (1 240,00 Kč)." })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /^Zbývá 3 otevřené výjimky \(1\s240,00\sKč\)\.$/ })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Nejdřív je vyřešit/ })).toBeChecked();
     expect(screen.getByRole("link", { name: "Otevřít výjimky období" })).toHaveAttribute("href", `/app/${ORG}/exceptions?period=2026-11`);
-    const confirm = screen.getByRole("button", { name: "Uzavřít listopad 2026" });
+    const confirm = screen.getByRole("button", { name: /^Uzavřít listopad\s2026$/ });
     expect(confirm).toBeDisabled();
     await user.click(screen.getByRole("radio", { name: "Odepsat je a uzavřít" }));
     await user.click(confirm);
@@ -89,9 +92,9 @@ describe("ClosePeriod", () => {
     const props = closeProps({ close: vi.fn().mockResolvedValue(result) });
     render(wrap(<ClosePeriod {...props} />));
     await user.click(screen.getByRole("button", { name: "Uzavřít období" }));
-    await user.click(screen.getByRole("button", { name: "Uzavřít listopad 2026" }));
+    await user.click(screen.getByRole("button", { name: /^Uzavřít listopad\s2026$/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: /^Uzavřít listopad\s2026\?$/ })).toBeInTheDocument();
   });
 
   it("cannot be opened while an earlier period is open, matching runs or the browser is offline", async () => {

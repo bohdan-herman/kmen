@@ -74,7 +74,7 @@ describe("DeadlinesScreen", () => {
   it("lists the renewal this week with its sentence, relative due and the rule on demand", async () => {
     const user = userEvent.setup();
     screenWith([renewal()]);
-    expect(screen.getByRole("heading", { name: /Tento týden · 7. 12. 2026 – 13. 12. 2026/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Tento týden · 7\.\s12\.\s2026 – 13\.\s12\.\s2026/ })).toBeInTheDocument();
     expect(screen.getByText("Odeslat výpověď: Kučerová Hana")).toBeInTheDocument();
     expect(screen.getByText("zítra")).toBeInTheDocument();
     expect(screen.getByText(/výpověď musí dorazit do 17. 12. 2026/)).toBeInTheDocument();

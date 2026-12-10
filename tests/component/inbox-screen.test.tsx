@@ -251,7 +251,13 @@ describe("InboxScreen", () => {
 
   it("tells advisors who decides items not assigned to them", async () => {
     const advisorRows = MISSING.map((item) => ({ ...item, canDecide: false }));
-    const given = renderInbox(inbox([group("missing_payment", advisorRows)], { isManager: false }));
+    // The detail is what the server says about the row: it must agree with the list.
+    const detail = vi.fn(async (input: unknown) => {
+      const wanted = advisorRows.find((item) => item.id === (input as { id: string }).id);
+      if (wanted === undefined) throw new Error("fixtures");
+      return { ok: true as const, value: detailOf(wanted) };
+    });
+    const given = renderInbox(inbox([group("missing_payment", advisorRows)], { isManager: false }), actions({ detail }));
     expect(await screen.findByText("O této výjimce rozhoduje manažer.")).toBeVisible();
     await userEvent.setup().keyboard("c");
     expect(given.resolve).not.toHaveBeenCalled();
@@ -264,7 +270,8 @@ describe("InboxScreen", () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /Vytvořit pravidlo/ }));
-    const dialog = await screen.findByRole("alertdialog");
+    // By name: toasts are alertdialogs too.
+    const dialog = await screen.findByRole("alertdialog", { name: "Vytvořit pravidlo" });
     expect(dialog).toHaveTextContent("Pravidlo by spárovalo 140 z 140 řádků. Bude platit i pro další výpisy pojišťovny Lipová.");
     await user.click(within(dialog).getByRole("button", { name: "Vytvořit pravidlo" }));
     expect(given.createRule).toHaveBeenCalledWith({ orgId: ORG, groupKey: "unknown_policy:rule:x", expectedCount: 140 });
