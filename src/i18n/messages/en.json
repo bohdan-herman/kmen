@@ -110,10 +110,91 @@
     "loadSample": "Load sample brokerage",
     "addInsurer": "Add insurer",
     "sandboxNote": "The sample is created as a separate organisation and deleted after 7 days.",
-    "comingSoon": "The sample office arrives in a later version.",
     "inviteLink": "Invite colleagues",
     "advisorWelcome": "Welcome to Kmen.",
-    "advisorBody": "Once a manager imports the first statements, your deadlines and payouts appear here."
+    "advisorBody": "Once a manager imports the first statements, your deadlines and payouts appear here.",
+    "loadingSample": "Creating the sample…",
+    "sandboxCap": "25 samples are running right now, we can't run more at once. Try again in an hour, or look around the shared demo.",
+    "openSharedDemo": "Open the shared demo",
+    "sandboxRateLimited": "Too many attempts. Try again in a minute.",
+    "sandboxDemoLocked": "The shared demo cannot create another organisation.",
+    "sandboxFailed": "The sample could not be created. Try again.",
+    "seed": {
+      "running": "Creating the sample brokerage · step {step} of {of} ({stage})",
+      "stages": {
+        "book": "book and clients",
+        "history": "statement history",
+        "statements": "statements to import",
+        "close": "closing periods"
+      },
+      "progressLabel": "Creating the sample brokerage",
+      "leave": "You can leave; the sample finishes on its own.",
+      "failed": "The sample could not be finished. Delete the organisation in settings and create a new one."
+    },
+    "next": {
+      "import": "{files, plural, one {# statement} other {# statements}} for {month} arrived. Importing and matching takes about a minute.",
+      "importAction": "{files, plural, one {Import # statement} other {Import # statements}}",
+      "exceptions": "{count, plural, one {# exception needs} other {# exceptions need}} a decision.",
+      "exceptionsAction": "Open exceptions",
+      "missingStatements": "{missing, plural, one {# statement} other {# statements}} for {month} still missing.",
+      "missingStatementsAction": "Open statements",
+      "close": "All exceptions are resolved. You can close {month}.",
+      "closeAction": "Close {month}",
+      "upload": "Upload this month's insurer statements.",
+      "uploadAction": "Open statements"
+    },
+    "figures": {
+      "label": "Summary",
+      "statements": "Statements",
+      "statementsWaiting": "{count} waiting for import",
+      "statementsImported": "{count} imported",
+      "exceptions": "Exceptions",
+      "exceptionsOpen": "open",
+      "afterImport": "after import",
+      "deadlines": "Deadlines this week",
+      "noneThisWeek": "nothing overdue",
+      "missing": "Missing commission found",
+      "missingPeriod": "for {month}",
+      "failed": "could not load",
+      "retry": "try again"
+    },
+    "kindCounts": {
+      "renewal_notice": "{count, plural, one {# notice} other {# notices}}",
+      "statement_overdue": "{count, plural, one {# statement} other {# statements}}",
+      "clawback_expected": "{count, plural, one {# clawback} other {# clawbacks}}",
+      "payout_due": "{count, plural, one {# payout} other {# payouts}}"
+    },
+    "thisWeek": "This week",
+    "noDeadlines": "No deadlines this week.",
+    "nearest": "Next: {date} ({kind})",
+    "allDeadlines": "All deadlines",
+    "deadlinesFailed": "Deadlines could not be loaded.",
+    "period": "Period {month}",
+    "periodStatus": {
+      "open": "Open",
+      "closing": "Closing",
+      "closed": "Closed"
+    },
+    "matchedShare": "{percent} matched",
+    "periodStatements": "Statements {received} / {expected}",
+    "periodExceptions": "Exceptions {count}",
+    "openPeriod": "Open period",
+    "noOpenPeriod": "Every period is closed.",
+    "nextDeadline": "Next deadline",
+    "noUpcoming": "No deadlines in the next 8 weeks.",
+    "payout": "Payout for {month}",
+    "payoutEstimate": "{amount} (estimate)",
+    "noPayout": "Every period is closed.",
+    "myExceptions": "My exceptions",
+    "deadlinesThisWeek": "Deadlines this week",
+    "periodFailed": "The period could not be loaded.",
+    "periodHeading": "Period",
+    "kindNames": {
+      "renewal_notice": "notice",
+      "statement_overdue": "statement",
+      "clawback_expected": "clawback",
+      "payout_due": "payout"
+    }
   },
   "NewOrganization": {
     "title": "New organisation",

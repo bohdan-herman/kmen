@@ -13,7 +13,8 @@ test.describe("sign-up (US-01) with Cloudflare's real Turnstile widget", () => {
     expect(orgId).toMatch(/^[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: "Vítejte v Kmeni." })).toBeVisible();
     await expect(page.getByText("Javor & Partneři s.r.o.").filter({ visible: true }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Načíst ukázkovou kancelář" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Načíst ukázkovou kancelář" })).toBeEnabled();
+    await expect(page.getByText("Ukázka se vytvoří jako samostatná organizace a za 7 dní se smaže.")).toBeVisible();
     await expectAccessible(page);
     expect(problems).toEqual([]);
   });

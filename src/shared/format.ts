@@ -32,6 +32,12 @@ export function formatCount(value: number, locale: UiLocale): string {
   return new Intl.NumberFormat(FORMAT_LOCALE[locale]).format(value);
 }
 
+/** `96,9 %` (cs) · `96.9%` (en) for a share between 0 and 1; whole numbers without decimals. */
+export function formatPercent(share: number, locale: UiLocale): string {
+  const digits = Number.isInteger(share * 100) ? 0 : 1;
+  return new Intl.NumberFormat(FORMAT_LOCALE[locale], { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: 1 }).format(share);
+}
+
 /** `15,0 MB` (cs) · `15.0 MB` (en); decimal megabytes, as file managers show them. */
 export function formatFileSize(bytes: number, locale: UiLocale): string {
   if (bytes < 1_000_000) {

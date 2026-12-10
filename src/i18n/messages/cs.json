@@ -110,10 +110,91 @@
     "loadSample": "Načíst ukázkovou kancelář",
     "addInsurer": "Přidat pojišťovnu",
     "sandboxNote": "Ukázka se vytvoří jako samostatná organizace a za 7 dní se smaže.",
-    "comingSoon": "Ukázková kancelář přibude v další verzi.",
     "inviteLink": "Pozvat kolegy",
     "advisorWelcome": "Vítejte v Kmeni.",
-    "advisorBody": "Až manažer nahraje první výpisy, uvidíte tu své termíny a výplaty."
+    "advisorBody": "Až manažer nahraje první výpisy, uvidíte tu své termíny a výplaty.",
+    "loadingSample": "Vytvářím ukázku…",
+    "sandboxCap": "Právě běží 25 ukázek, víc najednou neumíme. Zkuste to za hodinu, nebo si projděte sdílenou ukázku.",
+    "openSharedDemo": "Otevřít sdílenou ukázku",
+    "sandboxRateLimited": "Příliš mnoho pokusů. Zkuste to za minutu.",
+    "sandboxDemoLocked": "Ve sdílené ukázce nejde vytvořit další organizaci.",
+    "sandboxFailed": "Ukázku se nepodařilo vytvořit. Zkuste to znovu.",
+    "seed": {
+      "running": "Vytvářím ukázkovou kancelář · krok {step} z {of} ({stage})",
+      "stages": {
+        "book": "kmen a klienti",
+        "history": "historie výpisů",
+        "statements": "výpisy k importu",
+        "close": "uzavírání období"
+      },
+      "progressLabel": "Vytváření ukázkové kanceláře",
+      "leave": "Můžete odejít, ukázka se dokončí sama.",
+      "failed": "Ukázku se nepodařilo dokončit. Smažte organizaci v nastavení a vytvořte novou."
+    },
+    "next": {
+      "import": "{files, plural, one {Přišel # výpis} few {Přišly # výpisy} other {Přišlo # výpisů}} za {month}. Import a párování trvá asi minutu.",
+      "importAction": "{files, plural, one {Importovat # výpis} few {Importovat # výpisy} other {Importovat # výpisů}}",
+      "exceptions": "{count, plural, one {# výjimka čeká} few {# výjimky čekají} other {# výjimek čeká}} na rozhodnutí.",
+      "exceptionsAction": "Otevřít výjimky",
+      "missingStatements": "{missing, plural, one {Chybí ještě # výpis} few {Chybí ještě # výpisy} other {Chybí ještě # výpisů}} za {month}.",
+      "missingStatementsAction": "Otevřít výpisy",
+      "close": "Všechny výjimky jsou vyřešené. Můžete uzavřít {month}.",
+      "closeAction": "Uzavřít {month}",
+      "upload": "Nahrajte výpisy pojišťoven za tento měsíc.",
+      "uploadAction": "Otevřít výpisy"
+    },
+    "figures": {
+      "label": "Souhrn",
+      "statements": "Výpisy",
+      "statementsWaiting": "{count, plural, one {# čeká na import} few {# čekají na import} other {# čeká na import}}",
+      "statementsImported": "{count} importováno",
+      "exceptions": "Výjimky",
+      "exceptionsOpen": "otevřené",
+      "afterImport": "po importu",
+      "deadlines": "Termíny tento týden",
+      "noneThisWeek": "nic po termínu",
+      "missing": "Chybějící provize",
+      "missingPeriod": "za {month}",
+      "failed": "nepodařilo se načíst",
+      "retry": "zkusit znovu"
+    },
+    "kindCounts": {
+      "renewal_notice": "{count, plural, one {# výpověď} few {# výpovědi} other {# výpovědí}}",
+      "statement_overdue": "{count, plural, one {# výpis} few {# výpisy} other {# výpisů}}",
+      "clawback_expected": "{count, plural, one {# storno} few {# storna} other {# storen}}",
+      "payout_due": "{count, plural, one {# výplata} few {# výplaty} other {# výplat}}"
+    },
+    "thisWeek": "Tento týden",
+    "noDeadlines": "Tento týden žádné termíny.",
+    "nearest": "Nejbližší: {date} ({kind})",
+    "allDeadlines": "Všechny termíny",
+    "deadlinesFailed": "Termíny se nepodařilo načíst.",
+    "period": "Období {month}",
+    "periodStatus": {
+      "open": "Otevřené",
+      "closing": "Uzavírá se",
+      "closed": "Uzavřené"
+    },
+    "matchedShare": "{percent} spárováno",
+    "periodStatements": "Výpisy {received} / {expected}",
+    "periodExceptions": "Výjimky {count}",
+    "openPeriod": "Otevřít období",
+    "noOpenPeriod": "Všechna období jsou uzavřená.",
+    "nextDeadline": "Nejbližší termín",
+    "noUpcoming": "V příštích 8 týdnech žádné termíny.",
+    "payout": "Výplata za {month}",
+    "payoutEstimate": "{amount} (odhad)",
+    "noPayout": "Všechna období jsou uzavřená.",
+    "myExceptions": "Moje výjimky",
+    "deadlinesThisWeek": "Termíny tento týden",
+    "periodFailed": "Období se nepodařilo načíst.",
+    "periodHeading": "Období",
+    "kindNames": {
+      "renewal_notice": "výpověď",
+      "statement_overdue": "výpis",
+      "clawback_expected": "storno",
+      "payout_due": "výplata"
+    }
   },
   "NewOrganization": {
     "title": "Nová organizace",
