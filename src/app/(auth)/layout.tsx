@@ -5,7 +5,8 @@ import { OfflineBanner } from "@/shared/ui/offline-banner";
 
 /**
  * Sign-in, sign-up, invitations and the first organisation (04-screens §1):
- * one column, no hero, no cards. No i18n provider: client components get
+ * one column (`max-w-dialog-sm`, set by each page; sign-in adds the demo
+ * panel beside it), no hero, no cards. No i18n provider: client components get
  * their copy as props rendered on the server. Links are plain `<a>`: these
  * entry pages gain nothing from client-side navigation, and next/link with its
  * prefetching would push them over their 160 KiB JavaScript ceiling
@@ -21,7 +22,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
       </header>
       <OfflineBanner message={t("offline")} />
       <main id="main" className="flex-1 px-4 pt-8 pb-12 md:px-6 md:pt-16 xl:px-24">
-        <div className="flex max-w-dialog-sm flex-col gap-6">{children}</div>
+        {children}
       </main>
     </div>
   );

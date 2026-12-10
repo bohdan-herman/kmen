@@ -67,7 +67,15 @@
     "verifying": "Ověřuji, že nejste robot…",
     "passwordCounter": "{count, plural, one {Aspoň 12 znaků · ještě # znak} few {Aspoň 12 znaků · ještě # znaky} other {Aspoň 12 znaků · ještě # znaků}}",
     "passwordTooShort": "Heslo musí mít aspoň 12 znaků, chybí ještě {count}.",
-    "errorSummary": "{count, plural, one {Opravte # pole:} few {Opravte # pole:} other {Opravte # polí:}}"
+    "errorSummary": "{count, plural, one {Opravte # pole:} few {Opravte # pole:} other {Opravte # polí:}}",
+    "demoTitle": "Vyzkoušejte ukázku",
+    "demoManager": "Petra · manažerka",
+    "enterAsManager": "Vstoupit jako manažerka",
+    "demoAdvisor": "Tomáš · poradce",
+    "enterAsAdvisor": "Vstoupit jako poradce",
+    "demoNote": "Sdílená data, každou noc se obnoví.",
+    "demoRateLimited": "Příliš mnoho pokusů. Zkuste to znovu za 60 s.",
+    "demoUnavailable": "Ukázka se obnovuje. Za pár minut bude zpátky s čerstvými daty."
   },
   "Shell": {
     "nav": "Hlavní navigace",

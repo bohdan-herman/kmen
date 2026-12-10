@@ -23,7 +23,7 @@ export default async function SignUpPage({ searchParams }: PageProps<"/sign-up">
   }
   const [t, intl] = await Promise.all([getTranslations("Auth"), requestIntl()]);
   return (
-    <>
+    <div className="flex max-w-dialog-sm flex-col gap-6">
       <h1 className="text-3xl font-semibold">{t("headline")}</h1>
       <section aria-labelledby="sign-up-title" className="flex flex-col gap-4">
         <h2 id="sign-up-title" className="text-lg font-semibold">
@@ -43,6 +43,6 @@ export default async function SignUpPage({ searchParams }: PageProps<"/sign-up">
           {t("goToSignIn")}
         </a>
       </p>
-    </>
+    </div>
   );
 }

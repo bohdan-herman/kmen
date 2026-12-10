@@ -18,9 +18,9 @@ export async function generateMetadata() {
 export default async function ResetPasswordPage() {
   const [t, intl] = await Promise.all([getTranslations("Reset"), requestIntl()]);
   return (
-    <>
+    <div className="flex max-w-dialog-sm flex-col gap-6">
       <h1 className="text-xl font-semibold">{t("title")}</h1>
       <ResetPasswordForm copy={resetPasswordCopy(intl)} preview={previewPasswordResetAction} reset={resetPasswordAction} />
-    </>
+    </div>
   );
 }

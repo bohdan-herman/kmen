@@ -67,7 +67,15 @@
     "verifying": "Checking you're not a robot…",
     "passwordCounter": "{count, plural, one {At least 12 characters · # more} other {At least 12 characters · # more}}",
     "passwordTooShort": "The password needs at least 12 characters; {count} more to go.",
-    "errorSummary": "{count, plural, one {Fix # field:} other {Fix # fields:}}"
+    "errorSummary": "{count, plural, one {Fix # field:} other {Fix # fields:}}",
+    "demoTitle": "Try the demo",
+    "demoManager": "Petra · manager",
+    "enterAsManager": "Enter as manager",
+    "demoAdvisor": "Tomáš · advisor",
+    "enterAsAdvisor": "Enter as advisor",
+    "demoNote": "Shared data, reset every night.",
+    "demoRateLimited": "Too many attempts. Try again in 60 s.",
+    "demoUnavailable": "The demo is resetting. It will be back in a few minutes with fresh data."
   },
   "Shell": {
     "nav": "Main navigation",

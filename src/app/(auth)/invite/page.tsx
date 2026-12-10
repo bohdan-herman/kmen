@@ -31,7 +31,7 @@ export default async function InvitePage() {
   ]);
 
   return (
-    <>
+    <div className="flex max-w-dialog-sm flex-col gap-6">
       <h1 className="text-xl font-semibold">{t("title")}</h1>
       <InvitationGate
         copy={invitationGateCopy(intl, user !== null)}
@@ -66,6 +66,6 @@ export default async function InvitePage() {
           )
         }
       />
-    </>
+    </div>
   );
 }
