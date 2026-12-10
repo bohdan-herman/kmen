@@ -11,8 +11,8 @@ import { sendJob } from "@/server/jobs/producer";
 import { enqueueJob } from "@/server/jobs/runs";
 import { type IsoMonth, monthStart } from "@/shared/period";
 
-import { SEED_STAGES, type SeedSandboxPayload, seedJobKey, seedSandboxPayloadSchema } from "../schemas";
-import { DEMO_SEED } from "../seed/brokerage";
+import { type SeedSandboxPayload, seedJobKey, seedSandboxPayloadSchema } from "../schemas";
+import { DEMO_SEED, DEMO_SIZES, type DemoSize } from "../seed/brokerage";
 import { buildDemo, type Demo, statementLinesFor } from "../seed/demo";
 import { INSURERS } from "../seed/insurers";
 import { renderStatement } from "../seed/statements";
@@ -21,13 +21,24 @@ import { type DemoInsurer, importDemoStatement, markSample, storeDemoStatement }
 
 /**
  * `seed_sandbox` (roadmap M3.7): generates the demo brokerage in the job's
- * organisation through the real services — the book, then twelve months of
+ * organisation through the real services — the book (the full one for the
+ * shared demo, the reduced one for a sandbox), then the history months'
  * statements imported and matched like a broker's uploads, then the
  * waiting month's eleven files stored in R2 as samples, then the history
  * months closed into payout snapshots (docs/04 §3). One stage per
  * delivery; each stage queues the next in its transaction and sends it after
  * the commit (the stale-job sweep re-sends a lost one).
  */
+
+/** A sandbox gets the reduced brokerage (docs/04 §5); the shared demo and anything else the full one. */
+export function demoSizeOf(orgKind: MemberContext["orgKind"]): DemoSize {
+  return orgKind === "sandbox" ? "sandbox" : "demo";
+}
+
+/** Book, the history months, the waiting month, closing the history. */
+export function seedStages(size: DemoSize): number {
+  return DEMO_SIZES[size].historyMonths + 3;
+}
 
 /** Records the first stage; the caller sends the returned message after its commit. */
 export async function queueDemoSeed(tx: Tx, ctx: UserContext & { orgId: string }, anchor: string): Promise<{ jobId: string; message: JobMessage | null }> {
@@ -62,12 +73,12 @@ async function actorMember(db: Db, ctx: UserContext & { orgId: string }, request
   };
 }
 
-async function demoFor(db: Db, ctx: UserContext & { orgId: string }, anchor: string): Promise<Demo> {
-  const cap = await withUserTx(db, ctx, (tx) => clawbackCapMonths(tx, `${anchor}-01`));
+async function demoFor(db: Db, member: MemberContext, anchor: string): Promise<Demo> {
+  const cap = await withUserTx(db, member, (tx) => clawbackCapMonths(tx, `${anchor}-01`));
   if (cap === null) {
     throw new PermanentJobError("seed_no_clawback_rule");
   }
-  return buildDemo({ seed: DEMO_SEED, anchor, zdpzCapMonths: cap });
+  return buildDemo({ seed: DEMO_SEED, size: demoSizeOf(member.orgKind), anchor, zdpzCapMonths: cap });
 }
 
 async function demoInsurers(db: Db, ctx: UserContext & { orgId: string }): Promise<Map<string, DemoInsurer>> {
@@ -104,13 +115,14 @@ function nextStage(demo: Demo, payload: SeedSandboxPayload): SeedSandboxPayload 
 }
 
 function stageNumber(demo: Demo, payload: SeedSandboxPayload): number {
+  const stages = seedStages(demo.book.options.size);
   if (payload.stage === "book") {
     return 1;
   }
   if (payload.stage === "month") {
     return demo.book.history.indexOf(payload.month) + 2;
   }
-  return payload.stage === "waiting" ? SEED_STAGES - 1 : SEED_STAGES;
+  return payload.stage === "waiting" ? stages - 1 : stages;
 }
 
 /**
@@ -144,12 +156,13 @@ export async function runSeedSandboxJob(run: JobRun): Promise<{ step: number; of
   }
   const payload = parsed.data;
   const member = await actorMember(run.db, run.ctx, run.jobId);
-  const demo = await demoFor(run.db, run.ctx, payload.anchor);
+  const demo = await demoFor(run.db, member, payload.anchor);
+  const stages = seedStages(demo.book.options.size);
   if (payload.stage === "month" && !demo.book.history.includes(payload.month)) {
     throw new PermanentJobError("invalid_payload");
   }
   const step = stageNumber(demo, payload);
-  await run.progress({ step, of: SEED_STAGES });
+  await run.progress({ step, of: stages });
 
   if (payload.stage === "book") {
     await withUserTx(run.db, member, (tx) => insertBook(tx, member, demo.book), JOB_TX_LIMITS);
@@ -174,7 +187,7 @@ export async function runSeedSandboxJob(run: JobRun): Promise<{ step: number; of
         const { fileId } = await storeDemoStatement(run.db, run.env.STATEMENTS, member, insurer, month, fixture);
         await markSample(run.db, member, fileId);
       }
-      await run.progress({ step, of: SEED_STAGES, done: index + 1, total: INSURERS.length });
+      await run.progress({ step, of: stages, done: index + 1, total: INSURERS.length });
     }
   }
 
@@ -183,5 +196,5 @@ export async function runSeedSandboxJob(run: JobRun): Promise<{ step: number; of
     const queued = await withUserTx(run.db, run.ctx, (tx) => queueStage(tx, run.ctx, next));
     await sendJob(run.env.JOBS, queued.message);
   }
-  return { step, of: SEED_STAGES };
+  return { step, of: stages };
 }

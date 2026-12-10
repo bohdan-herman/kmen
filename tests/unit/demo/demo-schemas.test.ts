@@ -1,20 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { demoSignInProblem, SEED_STAGES, seedStageOf } from "@/features/demo/schemas";
+import { demoSignInProblem, seedStageOf } from "@/features/demo/schemas";
 import { DEMO_ACCOUNTS, isDemoEmail } from "@/shared/demo-accounts";
 
 describe("seedStageOf", () => {
-  it("names the book, the twelve history months, the waiting statements and the close", () => {
-    expect(SEED_STAGES).toBe(15);
-    expect(seedStageOf(1)).toBe("book");
-    expect(seedStageOf(2)).toBe("history");
-    expect(seedStageOf(13)).toBe("history");
-    expect(seedStageOf(14)).toBe("statements");
-    expect(seedStageOf(15)).toBe("close");
+  it("names the book, the history months, the waiting statements and the close of the shared demo", () => {
+    expect(seedStageOf(1, 15)).toBe("book");
+    expect(seedStageOf(2, 15)).toBe("history");
+    expect(seedStageOf(13, 15)).toBe("history");
+    expect(seedStageOf(14, 15)).toBe("statements");
+    expect(seedStageOf(15, 15)).toBe("close");
+  });
+
+  it("follows a sandbox's shorter history", () => {
+    expect(seedStageOf(4, 6)).toBe("history");
+    expect(seedStageOf(5, 6)).toBe("statements");
+    expect(seedStageOf(6, 6)).toBe("close");
   });
 
   it("treats a step not yet recorded as the first", () => {
-    expect(seedStageOf(0)).toBe("book");
+    expect(seedStageOf(0, 6)).toBe("book");
   });
 });
 

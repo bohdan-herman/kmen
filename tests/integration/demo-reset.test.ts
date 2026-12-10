@@ -95,7 +95,7 @@ describe("nightly demo reset", () => {
   it("seeds the book onto the advisors the accounts are bound to", async () => {
     const { orgId, manager, advisor } = await reset();
     const ctx = memberCtx(manager.id, orgId, "owner", { orgKind: "demo" });
-    const demo = buildDemo({ seed: DEMO_SEED, anchor: "2026-11", zdpzCapMonths: 60 });
+    const demo = buildDemo({ seed: DEMO_SEED, size: "demo", anchor: "2026-11", zdpzCapMonths: 60 });
     expect(await withUserTx(h.db(), ctx, (tx) => insertBook(tx, ctx, demo.book), JOB_TX_LIMITS)).toBe(true);
 
     const owner = h.owner();

@@ -11,9 +11,9 @@ import { type JobQueue, sendJob } from "@/server/jobs/producer";
 import { forEachOrg, type ScheduledTask } from "@/server/jobs/scheduled";
 import { log } from "@/server/log";
 
-import { SEED_STAGES, seedSandboxPayloadSchema } from "../schemas";
+import { seedSandboxPayloadSchema } from "../schemas";
 import { demoAnchor } from "../seed/demo";
-import { queueDemoSeed } from "./jobs";
+import { demoSizeOf, queueDemoSeed, seedStages } from "./jobs";
 
 /**
  * Personal sandboxes (US-04, roadmap M7.3): a signed-in user loads the demo
@@ -65,12 +65,13 @@ export async function seedProgress(db: Db, member: MemberContext): Promise<SeedP
   if (member.role === "advisor") {
     return null;
   }
+  const stages = seedStages(demoSizeOf(member.orgKind));
   const runs = await withUserTx(db, member, (tx) =>
     tx.jobRun.findMany({
       where: { orgId: member.orgId, type: "seed_sandbox" },
       select: { status: true, payload: true, progress: true },
       orderBy: { createdAt: "desc" },
-      take: SEED_STAGES + 1,
+      take: stages + 1,
     }),
   );
   if (runs.length === 0) {
@@ -84,7 +85,7 @@ export async function seedProgress(db: Db, member: MemberContext): Promise<SeedP
     return null;
   }
   const steps = runs.map((run) => jobProgressSchema.safeParse(run.progress).data?.step ?? 0);
-  return { state: "running", step: Math.max(1, ...steps), of: SEED_STAGES };
+  return { state: "running", step: Math.max(1, ...steps), of: stages };
 }
 
 /** Deletes a sandbox past its 7 days as its owner, under RLS; its files go with the orphaned-files sweep. */

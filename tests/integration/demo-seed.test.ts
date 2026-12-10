@@ -24,7 +24,9 @@ import { createAppDb, createOwnerDb } from "../support/db";
  * The demo brokerage through the real services (roadmap M3.7): the book,
  * two history months and the waiting month imported and matched must give
  * exactly the manifest's numbers (docs/04 §3), and "make it a rule" must
- * take 247 open exceptions to 107.
+ * take 247 open exceptions to 107. The organisation is a sandbox, so the
+ * seed job builds the reduced brokerage of docs/04 §5 — the same anomalies
+ * on a smaller book — and so does this test.
  */
 
 const ANCHOR = "2026-11";
@@ -80,7 +82,7 @@ beforeAll(async () => {
   const org = await owner.organization.create({ data: { name: "Demo test", kind: "sandbox", createdById: userId } });
   orgId = org.id;
   await owner.membership.create({ data: { orgId, userId, role: "owner" } });
-  demo = buildDemo({ seed: DEMO_SEED, anchor: ANCHOR, zdpzCapMonths: 60 });
+  demo = buildDemo({ seed: DEMO_SEED, size: "sandbox", anchor: ANCHOR, zdpzCapMonths: 60 });
 }, 120_000);
 
 afterAll(async () => {
@@ -119,7 +121,7 @@ describe("demo seed", () => {
     expect(missing.reduce((sum, exception) => sum + (exception.expectedAmountMinor ?? 0n), 0n)).toBe(4_120_000n);
     const counts = Object.fromEntries(["unknown_policy", "suggested_match", "amount_mismatch", "unexpected_clawback", "duplicate_line"].map((kind) => [kind, open.filter((exception) => exception.kind === kind).length]));
     expect(counts).toEqual({ unknown_policy: 155, suggested_match: 10, amount_mismatch: 25, unexpected_clawback: 8, duplicate_line: 12 });
-    expect(await matchedLines(ANCHOR)).toEqual({ total: 5_712, matched: 5_535 });
+    expect(await matchedLines(ANCHOR)).toEqual({ total: demo.manifest.waiting.lines, matched: demo.manifest.waiting.matched });
   }, 600_000);
 
   it("re-matching the waiting month changes nothing", async () => {
@@ -142,7 +144,7 @@ describe("demo seed", () => {
     const open = await openExceptions(ANCHOR);
     expect(open).toHaveLength(107);
     expect(new Set(open.map((exception) => exception.groupKey)).size).toBe(6);
-    expect(await matchedLines(ANCHOR)).toEqual({ total: 5_712, matched: 5_675 });
+    expect(await matchedLines(ANCHOR)).toEqual({ total: demo.manifest.waiting.lines, matched: demo.manifest.afterRule.matched });
   }, 300_000);
 
   it("stores the waiting month as eleven sample files and queues the next stage after the book", async () => {

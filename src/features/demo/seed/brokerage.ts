@@ -93,8 +93,23 @@ export interface DemoPolicy {
   vehicles: number;
 }
 
+export type DemoSize = "demo" | "sandbox";
+
+/**
+ * How big a generated brokerage is (docs/04 §5). The shared demo is the whole
+ * brokerage with a year of closed history (~120 MB). A personal sandbox keeps
+ * every insurer, format and injected anomaly but about a fifth of the lines
+ * and three closed months (~1,500 policies, ~8 MB), so 25 of them stay well
+ * inside Neon Free's 1 GB next to the demo.
+ */
+export const DEMO_SIZES: Readonly<Record<DemoSize, { lineShare: number; historyMonths: number }>> = {
+  demo: { lineShare: 1, historyMonths: 12 },
+  sandbox: { lineShare: 0.22, historyMonths: 3 },
+};
+
 export interface DemoOptions {
   seed: number;
+  size: DemoSize;
   /** The waiting month, `YYYY-MM`. */
   anchor: string;
   /** The CZ-ZDPZ-50 cap in force (legal_rules, ADR 0013): the job reads it, tests pass the seeded value. */
@@ -107,7 +122,7 @@ export interface DemoBook {
   clients: DemoClient[];
   agreements: DemoAgreement[];
   policies: DemoPolicy[];
-  /** The 12 closed months before the anchor, oldest first. */
+  /** The closed months before the anchor (12 for the demo, 3 for a sandbox), oldest first. */
   history: string[];
 }
 
@@ -547,11 +562,14 @@ function companyName(random: Random): string {
   return `${word.charAt(0).toUpperCase()}${word.slice(1)} ${random.pick(COMPANY_FORMS)}`;
 }
 
-function bookFor(code: InsurerCode, target: number, anchor: string, random: Random, numbers: NumberPool): Draft[] {
+function bookFor(code: InsurerCode, target: number, options: DemoOptions, random: Random, numbers: NumberPool): Draft[] {
+  const { anchor } = options;
   const drafts: Draft[] = [];
   let expected = 0;
   if (code === "SKA") {
-    for (let fleet = 0; fleet < FLEETS; fleet += 1) {
+    // Fleets shrink with the book, or their vehicle lines alone would exceed a sandbox's target.
+    const fleets = Math.round(FLEETS * DEMO_SIZES[options.size].lineShare);
+    for (let fleet = 0; fleet < fleets; fleet += 1) {
       const draft = draftPolicy(code, random, anchor, numbers, { fleet: true });
       drafts.push(draft);
       expected += draft.vehicles;
@@ -582,7 +600,7 @@ export function buildBook(options: DemoOptions, cleanTargets: Readonly<Record<In
   const scratch: DemoBook = { options, advisors: [], clients: [], agreements, policies: [], history: [] };
   const drafts: Draft[] = [];
   for (const { code } of INSURERS) {
-    const own = bookFor(code, cleanTargets[code], options.anchor, random, numbers);
+    const own = bookFor(code, cleanTargets[code], options, random, numbers);
     const adjust = createRandom(seedFor(options.seed, `adjust:${code}`));
     const count = () => own.reduce((sum, draft, index) => sum + policyLines(scratch, toPolicy(draft, index, 0), options.anchor).length, 0);
     let lines = count();
@@ -626,7 +644,8 @@ export function buildBook(options: DemoOptions, cleanTargets: Readonly<Record<In
   }
 
   const policies = drafts.map((draft, index) => toPolicy(draft, index, clientOf[index] ?? 0));
-  const history = Array.from({ length: 12 }, (_, index) => addMonths(options.anchor, index - 12));
+  const { historyMonths } = DEMO_SIZES[options.size];
+  const history = Array.from({ length: historyMonths }, (_, index) => addMonths(options.anchor, index - historyMonths));
   return { options, advisors: ADVISORS.map(({ name, isHouse }) => ({ name, isHouse })), clients, agreements, policies, history };
 }
 

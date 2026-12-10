@@ -9,7 +9,7 @@ import { commissionMinor } from "@/shared/commission";
 import { policyKey } from "@/shared/policy-key";
 
 /** The seed manifest (docs/04 §3) is the single source of truth for the demo's numbers. */
-const OPTIONS = { seed: DEMO_SEED, anchor: "2026-11", zdpzCapMonths: 60 };
+const OPTIONS = { seed: DEMO_SEED, size: "demo", anchor: "2026-11", zdpzCapMonths: 60 } as const;
 const demo = buildDemo(OPTIONS);
 
 describe("demo manifest", () => {
@@ -47,6 +47,34 @@ describe("demo manifest", () => {
     expect(again.manifest).toEqual(demo.manifest);
     expect(statementLinesFor(again, "SKA", "2026-03")).toEqual(statementLinesFor(demo, "SKA", "2026-03"));
     expect(statementLinesFor(again, "LIP", OPTIONS.anchor)).toEqual(statementLinesFor(demo, "LIP", OPTIONS.anchor));
+  });
+});
+
+describe("sandbox brokerage (docs/04 §5)", () => {
+  const sandbox = buildDemo({ ...OPTIONS, size: "sandbox" });
+
+  it("keeps every anomaly of the demo script on a book of about 1,500 policies and three closed months", () => {
+    const { book, waiting, afterRule, afterClaims } = sandbox.manifest;
+    expect(book.policies).toBeGreaterThan(1_400);
+    expect(book.policies).toBeLessThan(1_700);
+    expect(book.historyMonths).toBe(3);
+    expect(waiting.byCause).toEqual(demo.manifest.waiting.byCause);
+    expect(waiting.openExceptions).toBe(247);
+    expect(waiting.missingPaymentsMinor).toBe(4_120_000);
+    expect(afterRule.openExceptions).toBe(107);
+    expect(afterClaims.openExceptions).toBe(70);
+  });
+
+  it("stores a small fraction of the demo's lines, so 25 sandboxes fit next to it", () => {
+    const lines = (manifest: typeof sandbox.manifest) => manifest.book.historyLines + manifest.waiting.lines;
+    expect(lines(sandbox.manifest)).toBeLessThan(lines(demo.manifest) / 10);
+  });
+
+  it("can be built for every waiting month of the next two years", () => {
+    for (let month = 0; month < 24; month += 1) {
+      const anchor = new Date(Date.UTC(2026, 11 + month, 1)).toISOString().slice(0, 7);
+      expect(buildDemo({ ...OPTIONS, size: "sandbox", anchor }).manifest.waiting.openExceptions).toBe(247);
+    }
   });
 });
 

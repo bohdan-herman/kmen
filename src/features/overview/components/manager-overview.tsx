@@ -31,7 +31,7 @@ export async function ManagerOverview({ orgId, data }: { orgId: string; data: Ma
       {seed?.state === "running" ? (
         <SeedProgress
           label={t("seed.progressLabel")}
-          text={t("seed.running", { step: seed.step, of: seed.of, stage: t(`seed.stages.${seedStageOf(seed.step)}`) })}
+          text={t("seed.running", { step: seed.step, of: seed.of, stage: t(`seed.stages.${seedStageOf(seed.step, seed.of)}`) })}
           note={t("seed.leave")}
           step={seed.step}
           of={seed.of}

@@ -34,7 +34,7 @@ const SPLITS: Readonly<Record<string, number>> = {
 };
 
 export function demo(): Demo {
-  return buildDemo({ seed: DEMO_SEED, anchor: DEMO_ANCHOR, zdpzCapMonths: ZDPZ_CAP_MONTHS });
+  return buildDemo({ seed: DEMO_SEED, size: "demo", anchor: DEMO_ANCHOR, zdpzCapMonths: ZDPZ_CAP_MONTHS });
 }
 
 async function withOwner<T>(work: (client: Client) => Promise<T>): Promise<T> {

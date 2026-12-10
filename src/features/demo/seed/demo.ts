@@ -8,6 +8,7 @@ import {
   bookNumber,
   buildBook,
   type DemoBook,
+  DEMO_SIZES,
   type DemoOptions,
   type DemoPolicy,
   instalmentLines,
@@ -462,7 +463,8 @@ function manifestOf(demo: Omit<Demo, "manifest">): DemoManifest {
 
 /** The whole demo for `options`: book, waiting-month anomalies and manifest. */
 export function buildDemo(options: DemoOptions): Demo {
-  const targets = Object.fromEntries(INSURERS.map((item) => [item.code, item.lines - lineDelta(item.code)])) as Record<InsurerCode, number>;
+  const { lineShare } = DEMO_SIZES[options.size];
+  const targets = Object.fromEntries(INSURERS.map((item) => [item.code, Math.round(item.lines * lineShare) - lineDelta(item.code)])) as Record<InsurerCode, number>;
   const book = buildBook(options, targets);
   const waiting = selectWaiting(book);
   return { book, waiting, manifest: manifestOf({ book, waiting }) };

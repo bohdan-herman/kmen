@@ -49,9 +49,9 @@ describe("creating a sandbox", () => {
       expect(job.idempotencyKey).toBe(`seed:${orgId}:2026-11:book`);
 
       // The overview shows the seed's progress to the owner, step 1 of 15 until the job reports.
-      expect(await seedProgress(h.db(), memberCtx(outsider, orgId, "owner", { orgKind: "sandbox" }))).toEqual({ state: "running", step: 1, of: 15 });
-      await h.owner().jobRun.update({ where: { id: job.id }, data: { status: "running", progress: { step: 3, of: 15 } } });
-      expect(await seedProgress(h.db(), memberCtx(outsider, orgId, "owner", { orgKind: "sandbox" }))).toEqual({ state: "running", step: 3, of: 15 });
+      expect(await seedProgress(h.db(), memberCtx(outsider, orgId, "owner", { orgKind: "sandbox" }))).toEqual({ state: "running", step: 1, of: 6 });
+      await h.owner().jobRun.update({ where: { id: job.id }, data: { status: "running", progress: { step: 3, of: 6 } } });
+      expect(await seedProgress(h.db(), memberCtx(outsider, orgId, "owner", { orgKind: "sandbox" }))).toEqual({ state: "running", step: 3, of: 6 });
       await h.owner().jobRun.update({ where: { id: job.id }, data: { status: "dead" } });
       expect(await seedProgress(h.db(), memberCtx(outsider, orgId, "owner", { orgKind: "sandbox" }))).toEqual({ state: "failed" });
     } finally {
