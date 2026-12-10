@@ -21,11 +21,8 @@ export function maskCell(cell: string): string {
   if (keepsShape(cell)) {
     return cell.trim();
   }
-  return cell
-    .trim()
-    .replace(/\p{Lu}/gu, "A")
-    .replace(/\p{L}/gu, "a")
-    .replace(/\p{N}/gu, "9");
+  // One pass: a second `\p{L}` pass would turn the `A`s of the first into `a`.
+  return cell.trim().replace(/\p{N}|\p{L}/gu, (char) => (/\p{N}/u.test(char) ? "9" : /\p{Lu}/u.test(char) ? "A" : "a"));
 }
 
 /**
