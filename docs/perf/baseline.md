@@ -132,3 +132,90 @@ To measure in M9 (budgets from roadmap M6):
   month) — snapshot list, open-period estimates and the month's lines.
 - Periods list: `periodFacts` runs lateral aggregates per period (36 max);
   check it stays within the page budget with 13 periods × 5,700 lines.
+
+## M9 — 2026-12-10 (local, verification phase)
+
+Apple Silicon laptop, 10 cores, shared with other work (load average 10–14
+during the runs, so timings are upper bounds); Postgres 18 in Docker; Worker in
+local workerd (`opennextjs-cloudflare preview`). Nothing measured on Neon or
+the deployed preview yet.
+
+### Worker bundle (`npm run check:worker-size`) — over budget
+
+**6,602 KiB gzip** of the 4,096 KiB budget (26,555 KiB raw). The Workers Paid
+hard limit (10 MiB gzip) is met, so it deploys; the budget is not.
+
+| File | gzip | raw |
+|---|---|---|
+| `worker.js` (Next.js, React, Better Auth, Prisma client, SheetJS for the seed job) | 3,730 KiB | 18,195 KiB |
+| `query_compiler_fast_bg.wasm` (Prisma) | 1,115 KiB | 3,357 KiB |
+| the same wasm a second time, traced from `src/server/db/generated/internal` | 1,115 KiB | 3,357 KiB |
+| `resvg.wasm` (OG images, unused) | 517 KiB | 1,346 KiB |
+| `Geist-Regular.ttf.bin` (OG images, unused) | 58 KiB | 123 KiB |
+| `yoga.wasm` (OG images, unused) | 28 KiB | 70 KiB |
+| `mappings.wasm`, `llhttp.wasm` | 39 KiB | 108 KiB |
+
+Even without the duplicate Prisma wasm and the OG-image files the bundle is
+≈ 4,880 KiB. Getting under 4,096 needs a second Worker for the jobs (seed,
+SheetJS) or a higher budget — a decision for the owner (checklist M3-1).
+
+### Client bundles
+
+| Check | Result |
+|---|---|
+| `check:client-bundle` | clean: 61 files, 18 server-only markers |
+| `check:parser-bundle` | parser worker 136.7 KB gzip in 1 chunk (budget 300 KB) |
+
+### First-load JavaScript (`tests/e2e/budgets.spec.ts`, gzip, ceiling 160 KiB)
+
+| Route | Measured |
+|---|---|
+| `/` | **140.7 KiB** |
+| `/sign-in` | **147.2 KiB** |
+| `/sign-up` | **150.1 KiB** |
+| `/reset-password` | **146.8 KiB** |
+| `/invite` | **149.0 KiB** |
+| `/app/new` (signed in) | **144.1 KiB** |
+
+### Parse benchmark (e2e `import.spec.ts` › parse budget, budget 3 s, no long task)
+
+Eleven bench files, 50,036 rows, from file pick to "bez chyb" on all eleven,
+desktop Chromium:
+
+| Run | Elapsed | Long tasks > 50 ms |
+|---|---|---|
+| suite at 2 workers | **1,486 ms** | none |
+| suite at 5 workers, machine load ≈ 14 | 3,112 ms (failed the 3 s budget) | none |
+
+The budget holds when the browser gets a core; the second row is CPU
+starvation of the test machine, not the parser.
+
+### Sandbox seed (reduced generator, docs/04 §5)
+
+| Measure | Result |
+|---|---|
+| Policies | 1,567 |
+| Statement lines | 4,975 (3,717 in 3 closed months + 1,258 in the waiting month's 11 files) |
+| Row data | ≈ 4.5 MB; ≈ 8 MB with indexes as seeded, ≈ 10 MB with the waiting month imported |
+| Seed job wall time (6 stages) | ≈ 11.4 s: book 1.1 s, 3 history months 7.7 s, waiting files 2.4 s, close 0.2 s (budget 60 s) |
+
+### Test suites (wall time)
+
+| Suite | Time |
+|---|---|
+| Integration + isolation (`npm run test:integration`) | ≈ 48 s |
+| All projects with coverage (`npm run test:coverage`) | ≈ 47 s |
+| `npm run cf:build` | ≈ 2 min |
+| E2E, full suite, desktop + phone, `--workers=2` | **3.9 min**: 116 passed, 20 skipped by design, 0 failed |
+| E2E, default 5 workers, before the final fixes | 4.5–6.9 min, with failures from the local queue (below) |
+
+The e2e suite runs all journeys against one local workerd process. That
+process also runs the queue consumer, one batch at a time, so the
+queue-heavy journeys (two 11-file imports, the periods close, the inbox demo)
+compete for one CPU. At the default 5 workers on a loaded machine, a match job took up to 10 s and a batch up to 50 s; the
+11-file import then missed its 120 s timeout, and requests that waited
+2.5–5 s answered 500 (most likely Prisma's 2 s `maxWait` or the 5 s
+transaction timeout; the uploader retried them, but no log line recorded
+the cause — see the observability follow-up in the M9 report). On Cloudflare
+the consumer runs in its own isolates; this is a property of the local setup,
+measured here so nobody mistakes it for the production path.

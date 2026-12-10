@@ -42,7 +42,7 @@ external step), **open** (later milestone).
 | T-AUTH-06 | Owner-issued reset link only for members whose every organisation the issuer owns, checked by the database at issue, preview and use; 24 h, single use, earlier links replaced; sessions deleted and audit events written on use | migration `20261209071420_password_reset_links`, `src/features/orgs/server/password-reset-links.ts`, `src/features/account/server/password-reset.ts` | `tests/integration/password-reset.test.ts` (cross-tenant and multi-org refusal, forged context, direct function calls, expiry, reuse, replaced link, membership change after issue, session revocation, audit); `tests/isolation/password_reset_links.test.ts`; e2e `password-reset.spec.ts` | written (runs in the verification phase) |
 | T-AUTH-07 | Reset token in the URL fragment only, removed from the address bar on load, posted in server-action bodies; `referrer: no-referrer`; route-pattern-only error logging | `src/features/account/components/reset-password-form.tsx`, `src/app/(auth)/reset-password/page.tsx`, `src/instrumentation.ts` | `password-reset.test.ts` (URL has no path or query token); component test (fragment read, `replaceState`); e2e (URL without the fragment after load) | written (runs in the verification phase) |
 | T-AZ-01 | Every page under `/app/[orgId]`, every action and route verifies session and membership itself | `src/server/auth/context.ts`, `src/features/*/server/actions.ts` | `tests/unit/org-actions.test.ts` (no session/membership → refused before the data layer); `request-context.test.ts` | done |
-| T-AZ-02, T-AZ-03 | RLS on all 26 tables; forged org ids yield nothing; foreign objects 404 | migration `domain_tables` C6; `requireMembership()` | `tests/isolation/*.test.ts` (role × operation × table, both orgs), `tenant-catalog.test.ts`, `orgs-server.test.ts` (forged contexts), e2e › 404 for another tenant | done |
+| T-AZ-02, T-AZ-03 | RLS on all 26 tables; forged org ids yield nothing; foreign objects 404 | migration `domain_tables` C6; `requireMembership()` | `tests/isolation/*.test.ts` (role × operation × table, both orgs), `tenant-catalog.test.ts`, `orgs-server.test.ts` (forged contexts), e2e › 404 for another tenant | done; M9: a foreign id now answers a real HTTP 404 — `loading.tsx` streamed the shell with 200 before `notFound()` ran, so list skeletons moved into route groups (`(list)`, `(overview)`, `(library)`) and detail pages render without a streamed skeleton |
 | T-DB-04 | Context reset per transaction under pooling | `src/server/db/tx.ts` | M0 tests + every isolation spec on a shared pool | done |
 | T-DB-05 | Advisors see and change only their own book; cannot reassign | policies `OWN_BOOK` + WITH CHECK | `clients.test.ts`, `policies.test.ts` (abuse case 1), `exceptions.test.ts` (assignee) | done |
 | T-DB-06 | Composite FKs; same-org trigger for optional references | migration C4b | `integrity.test.ts` › same-organisation references | done |
@@ -142,20 +142,26 @@ external step), **open** (later milestone).
   sandbox docs/04 §5 sizes at ~8 MB. At the cap of 25 that is ~3 GB, above
   Neon Free's 1 GB per project. Needs a decision before the preview deploy:
   a smaller sandbox variant of the generator, or a lower cap.
+  **Resolved (M9):** sandboxes use the reduced generator (`DemoSize`
+  `"sandbox"`: 22 % of each fleet, 3 closed months, the waiting month's 11
+  files). Measured on the local DB: 1,567 policies, 4,975 statement lines,
+  ≈ 4.5 MB of row data — ≈ 8 MB with indexes as seeded, ≈ 10 MB once the
+  waiting month is imported; 25 sandboxes ≈ 250 MB. Tests:
+  `tests/unit/demo/demo.test.ts` › sandbox, `tests/integration/demo-seed.test.ts`.
 
 ## Observations from M3 (for the architecture owner)
 
 | Ref | Observation | Proposal |
 |---|---|---|
-| M3-1 | The seed job bundles SheetJS (writer and parser) into the Worker; after M1 the 4 MiB gzip budget had 123 KiB headroom. Not measured in the code phase. | Measure in M9 (`npm run check:worker-size`). If over: a separate jobs Worker, or pre-generated history files — a decision for the owner (ADR 0018). |
-| M3-2 | Windows-1250 statements (Rosnička, Ledňáček) are decoded with `TextDecoder("windows-1250")` when the seed parses them in workerd; workerd's support for legacy encodings is not verified. | Check in M9 with the seed job on the preview; fall back to the table decoder in `cp1250.ts` if needed. |
+| M3-1 | The seed job bundles SheetJS (writer and parser) into the Worker; after M1 the 4 MiB gzip budget had 123 KiB headroom. Not measured in the code phase. | Measure in M9 (`npm run check:worker-size`). If over: a separate jobs Worker, or pre-generated history files — a decision for the owner (ADR 0018). **M9: over budget** — 6,602 KiB gzip against the 4,096 KiB budget (Workers Paid hard limit 10 MiB is met); breakdown in `docs/perf/baseline.md` § M9. Open: the owner decides (second Worker, or a raised budget). |
+| M3-2 | Windows-1250 statements (Rosnička, Ledňáček) are decoded with `TextDecoder("windows-1250")` when the seed parses them in workerd; workerd's support for legacy encodings is not verified. | Check in M9 with the seed job on the preview; fall back to the table decoder in `cp1250.ts` if needed. **Verified (M9, local workerd):** `new TextDecoder("windows-1250")` decodes `Šščřžý` correctly; no fallback needed. Still to repeat on the deployed preview. |
 
 ## Observations from M2 (for the architecture owner)
 
 | Ref | Observation | Proposal |
 |---|---|---|
 | M2-1 | The upload hashes the buffered body (≤ 15 MiB) instead of a streaming `DigestStream`; the size cap is enforced before and while reading, so memory stays bounded. | Keep; revisit if the limit grows. |
-| M2-2 | The parser worker runs under `worker-src 'self'`; whether Turbopack's worker bootstrap needs `blob:` is not yet verified in the Worker build. | Check in M9 (e2e `import.spec.ts` fails on any CSP violation); never widen `worker-src` without an ADR. |
+| M2-2 | The parser worker runs under `worker-src 'self'`; whether Turbopack's worker bootstrap needs `blob:` is not yet verified in the Worker build. | Check in M9 (e2e `import.spec.ts` fails on any CSP violation); never widen `worker-src` without an ADR. **Verified (M9):** the import journeys parse in the Web Worker in the OpenNext build under `worker-src 'self'` with no CSP violation (desktop and phone). Zod 4's `Function("")` probe raised a violation in the browser; it is now off (`z.config({ jitless: true })` in `src/shared/zod.ts`, lint-enforced) instead of allowing `unsafe-eval`. |
 | M2-3 | e2e journeys seed insurers with the owner URL from the test process (no insurer screen before M5), through `pg`, which is installed only as a dependency of `@prisma/adapter-pg`. | Declare `pg` as a dev dependency (needs approval) or replace the seeding once M5 ships the insurer screen. |
 
 ## Observations from M1 (for the architecture owner)

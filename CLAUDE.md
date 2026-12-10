@@ -39,7 +39,7 @@ Node 24 (`.nvmrc`), npm. Local Postgres runs in Docker on port **57432**.
 | Unit + component tests | `npm test` |
 | Integration + isolation tests (needs the local DB) | `npm run test:integration`; all projects with coverage: `npm run test:coverage` |
 | Statement fixtures (11 layouts, 50k bench, edge cases → `tests/fixtures/generated`, never committed) | `npm run seed:fixtures` |
-| E2E (desktop + phone, against workerd; build and fixtures first; import journeys seed insurers via `DATABASE_URL_OWNER`) | `npm run cf:build && npm run seed:fixtures && npm run test:e2e` |
+| E2E (desktop + phone, against workerd; build and fixtures first; import journeys seed insurers via `DATABASE_URL_OWNER`) | `npm run cf:build && npm run seed:fixtures && npm run test:e2e`; a server already on :3000 is reused as is (stale build or `.dev.vars`!) — `E2E_PORT=3100 npm run test:e2e` starts a fresh one |
 | Bundle checks (after `cf:build`) | `npm run check:client-bundle`, `npm run check:worker-size`, `npm run check:parser-bundle` (worker chunk ≤ 300 KB gzip) |
 | SheetJS source check (CDN tarball, never registry `xlsx`) | `npm run check:sheetjs` |
 | Design contrast check | `npm run design:contrast` |
@@ -227,6 +227,18 @@ the milestone recorded · threat items of the milestone closed in
   its password — run the `30 1 * * *` Cron again afterwards.
 - Only `tests/integration/sandbox.test.ts` creates live sandboxes (the cap of 25
   counts across all tenants, so another file doing it would race).
+- Never put `loading.tsx` above a page that can `notFound()`: the skeleton starts the
+  stream and the status stays 200. List skeletons live in route groups
+  (`book/(list)/loading.tsx`); detail pages have none.
+- Browser-reachable modules import `z` from `@/shared/zod` (jitless): zod's
+  `Function("")` probe is reported as a CSP violation even though it is caught.
+- State set inside an async transition commits only when the action returns; move
+  cursors/selection before `startTransition`, keep only `useOptimistic` setters inside.
+- Every import/statement route, including the status poll, counts against `RL_INGEST`
+  (60 per user per 10 s): never poll several imports at once.
+- Local workerd runs the queue consumer in the same process as the pages, one
+  batch at a time: queue-heavy e2e journeys slow each other down on a busy machine
+  (`--workers=2` if the 11-file imports time out); production does not share that.
 - E2E: give each test its own `cf-connecting-ip` (`asDistinctClient`) or the
   per-IP auth limits (3 sign-ins per 10 s) trip; server actions that redirect
   navigate client-side (no `load` event) — assert with `toHaveURL`.
