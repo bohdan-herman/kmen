@@ -1246,7 +1246,7 @@
       "cancel": "Zrušit",
       "numberHint": "{insurer} obvykle používá tvar {shape} (např. {example}). Číslo vypadá jinak — zkontrolujte ho.",
       "noticePreview": "Výpověď do {deadline} · odeslat do {sendBy}",
-      "noticeNone": "Pro smlouvu na dobu určitou se výpovědní lhůta nepočítá.",
+      "noticeNone": "Smlouva na dobu určitou — výpovědní lhůta se nepočítá.",
       "errorSummary": "Formulář má {count, plural, one {# chybu} few {# chyby} other {# chyb}}. Opravte {count, plural, one {ji} other {je}} a uložte znovu.",
       "duplicate": "Smlouva {number} u pojišťovny {insurer} už v kmeni je.",
       "openDuplicate": "Otevřít ji",
