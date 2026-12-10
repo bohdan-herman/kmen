@@ -49,7 +49,7 @@ beforeAll(async () => {
   const owner = h.owner();
   const orgId = h.world().orgX;
   const advisorId = h.world().advisorIdA;
-  insurer = await createInsurer(owner, orgId, "TST", [{ op: "remove_chars", arg: "/" }]);
+  insurer = await createInsurer(owner, orgId, "MAT", [{ op: "remove_chars", arg: "/" }]);
   await createAgreement(owner, orgId, insurer.insurerId, { productLine: "household", effectiveFrom: "2020-01-01", firstYearRateBp: 2_000, renewalRateBp: 1_000 });
   await createAgreement(owner, orgId, insurer.insurerId, {
     productLine: "life",

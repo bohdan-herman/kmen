@@ -172,7 +172,7 @@ async function flagDuplicates(tx: Tx, importId: string, rulesVersion: number): P
       ORDER BY l.id, di.created_at, d.line_no
     )
     UPDATE public.statement_lines l
-    SET match_status = 'ignored', match_method = NULL,
+    SET match_status = 'ignored', match_method = NULL, policy_id = NULL, advisor_id = NULL, expected_amount_minor = NULL,
         match_reason = jsonb_build_object('step', 'duplicate', 'raw', l.policy_number_raw, 'key', l.policy_key,
                                           'rulesVersion', ${rulesVersion}::int, 'duplicateOfLineId', e.dup_line_id,
                                           'duplicateOfImportId', e.dup_import_id, 'duplicateOfPeriod', e.dup_period)
@@ -182,8 +182,10 @@ async function flagDuplicates(tx: Tx, importId: string, rulesVersion: number): P
     INSERT INTO public.exceptions (org_id, import_id, insurer_id, period, kind, group_key, dedupe_key,
                                    line_id, policy_id, advisor_id, actual_amount_minor, detail, updated_at)
     SELECT l.org_id, l.import_id, l.insurer_id, l.period, 'duplicate_line', 'duplicate_line', 'duplicate_line:' || l.id,
-           l.id, l.policy_id, l.advisor_id, l.amount_minor, l.match_reason, now()
+           l.id, d.policy_id, d.advisor_id, l.amount_minor, l.match_reason, now()
     FROM public.statement_lines l
+    -- The ignored line pays nobody; the exception names the policy of the line it repeats.
+    LEFT JOIN public.statement_lines d ON d.id = (l.match_reason ->> 'duplicateOfLineId')::uuid AND d.org_id = l.org_id
     WHERE l.import_id = ${importId}::uuid AND l.match_status = 'ignored' AND l.match_reason ->> 'step' = 'duplicate'
     ON CONFLICT (org_id, dedupe_key) DO NOTHING`;
 }
