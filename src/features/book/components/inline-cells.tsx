@@ -1,10 +1,10 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { type ReactNode, type RefObject, useRef, useState } from "react";
-import { Button, Dialog, Heading, Input, MenuTrigger, NumberField, Popover } from "react-aria-components";
+import { type ReactNode, type RefObject, useRef } from "react";
+import { Button, Dialog, Heading, I18nProvider, Input, MenuTrigger, NumberField, Popover } from "react-aria-components";
 
-import { formatMoneyMinor } from "@/shared/format";
+import { FORMAT_LOCALE, formatMoneyMinor } from "@/shared/format";
 import { MenuEntry, MenuPopover, POPOVER } from "@/shared/ui/menu";
 import { buttonClasses, INPUT_CLASSES } from "@/shared/ui/styles";
 
@@ -24,36 +24,50 @@ export interface RowConflict {
  */
 export function PremiumEditor({ value, onCommit, onCancel }: { value: number; onCommit: (minor: number) => void; onCancel: () => void }) {
   const t = useTranslations("Book");
-  const [draft, setDraft] = useState(value / 100);
-  const commit = () => {
-    const minor = Math.round(draft * 100);
-    if (Number.isFinite(minor) && minor !== value) {
+  const locale = useLocale() === "en" ? "en" : "cs";
+  // React Aria parses the typed text when it commits (on blur), so the value
+  // lives in a ref its onChange fills just before our onBlur reads it.
+  const draft = useRef(value / 100);
+  const settled = useRef(false);
+  const settle = (minor: number | null) => {
+    if (settled.current) {
+      return;
+    }
+    settled.current = true;
+    if (minor !== null && Number.isFinite(minor) && minor !== value) {
       onCommit(minor);
     } else {
       onCancel();
     }
   };
   return (
-    <NumberField
-      aria-label={t("columns.premium")}
-      value={draft}
-      onChange={setDraft}
-      minValue={0.01}
-      formatOptions={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
-      autoFocus
-      onBlur={commit}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          commit();
-        } else if (event.key === "Escape") {
-          event.preventDefault();
-          onCancel();
-        }
-      }}
-    >
-      <Input inputMode="decimal" className={`${INPUT_CLASSES} h-(--k-control-sm) text-right tabular-nums md:h-(--k-control-sm)`} />
-    </NumberField>
+    // Parse as the UI language, not the browser's: `4 812,50` in the Czech UI.
+    <I18nProvider locale={FORMAT_LOCALE[locale]}>
+      <NumberField
+        aria-label={t("columns.premium")}
+        defaultValue={value / 100}
+        onChange={(next) => {
+          draft.current = next;
+        }}
+        minValue={0.01}
+        formatOptions={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+        autoFocus
+        onBlur={() => settle(Math.round(draft.current * 100))}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            // Our handler runs before React Aria commits the text; leaving the
+            // field commits it and saves through onBlur.
+            event.preventDefault();
+            (event.target as HTMLInputElement).blur();
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            settle(null);
+          }
+        }}
+      >
+        <Input inputMode="decimal" className={`${INPUT_CLASSES} h-(--k-control-sm) text-right tabular-nums md:h-(--k-control-sm)`} />
+      </NumberField>
+    </I18nProvider>
   );
 }
 

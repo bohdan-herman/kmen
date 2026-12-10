@@ -7,7 +7,8 @@
 
 export type UiLocale = "cs" | "en";
 
-const FORMAT_LOCALE: Record<UiLocale, string> = { cs: "cs-CZ", en: "en-GB" };
+/** The BCP 47 locale a UI language formats and parses numbers and dates with. */
+export const FORMAT_LOCALE: Record<UiLocale, string> = { cs: "cs-CZ", en: "en-GB" };
 
 const TIME_ZONE = "Europe/Prague";
 
