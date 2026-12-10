@@ -38,7 +38,7 @@ vi.mock("@/server/env", async (importOriginal) => {
     TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
     RL_AUTH: { limit: () => Promise.resolve({ success: true }) },
     RL_INGEST: { limit: () => Promise.resolve({ success: true }) },
-    STATEMENTS: { put: vi.fn(), get: vi.fn(), head: vi.fn(), delete: vi.fn() },
+    STATEMENTS: { put: vi.fn(), get: vi.fn(), head: vi.fn(), delete: vi.fn(), list: vi.fn() },
   });
   return { ...original, getServerEnv: () => env };
 });

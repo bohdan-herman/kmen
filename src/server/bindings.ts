@@ -21,6 +21,9 @@ export const hyperdriveBinding = z.object({
 
 export const rateLimitBinding = z.custom<RateLimit>((value) => hasMethods(value, ["limit"]), "expected a Rate Limiting binding");
 
-export const r2Binding = z.custom<R2Bucket>((value) => hasMethods(value, ["put", "get", "head", "delete"]), "expected an R2 bucket binding");
+export const r2Binding = z.custom<R2Bucket>((value) => hasMethods(value, ["put", "get", "head", "delete", "list"]), "expected an R2 bucket binding");
 
 export const queueBinding = z.custom<Queue>((value) => hasMethods(value, ["send", "sendBatch"]), "expected a Queue producer binding");
+
+/** The shared demo's password (US-03): published on the sign-in page's buttons, but kept out of git. */
+export const demoPasswordSchema = z.string().min(12).max(128);

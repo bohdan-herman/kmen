@@ -89,6 +89,8 @@ export async function registerStatement(db: Db, member: MemberContext, raw: unkn
         sizeBytes: input.sizeBytes,
         r2Key: statementKey(member.orgId, fileId, input.sha256, input.fileKind),
         uploadedById: member.userId,
+        // A revived file's old bytes may have been purged; the upload stores them again.
+        purgedAt: null,
       };
       if (existing === null) {
         await tx.statementFile.create({ data: { id: fileId, orgId: member.orgId, sha256: input.sha256, ...data }, select: { id: true } });

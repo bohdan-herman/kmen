@@ -62,6 +62,37 @@ export class MemoryBucket {
     return Promise.resolve();
   }
 
+  /** R2 `list` with `prefix`, `delimiter`, `limit` and a numeric cursor (pages of `limit`, default 1,000). */
+  list(options: R2ListOptions = {}): Promise<unknown> {
+    const prefix = options.prefix ?? "";
+    const keys = [...this.objects.keys()].filter((key) => key.startsWith(prefix)).toSorted();
+    const entries: { key?: string; prefix?: string }[] = [];
+    const seen = new Set<string>();
+    for (const key of keys) {
+      const rest = key.slice(prefix.length);
+      const cut = options.delimiter === undefined ? -1 : rest.indexOf(options.delimiter);
+      if (cut === -1) {
+        entries.push({ key });
+      } else {
+        const common = `${prefix}${rest.slice(0, cut + (options.delimiter?.length ?? 0))}`;
+        if (!seen.has(common)) {
+          seen.add(common);
+          entries.push({ prefix: common });
+        }
+      }
+    }
+    const start = Number(options.cursor ?? "0");
+    const limit = options.limit ?? 1_000;
+    const page = entries.slice(start, start + limit);
+    const truncated = start + limit < entries.length;
+    return Promise.resolve({
+      objects: page.flatMap((entry) => (entry.key === undefined ? [] : [{ key: entry.key }])),
+      delimitedPrefixes: page.flatMap((entry) => (entry.prefix === undefined ? [] : [entry.prefix])),
+      truncated,
+      ...(truncated ? { cursor: String(start + limit) } : {}),
+    });
+  }
+
   asBinding(): R2Bucket {
     return this as unknown as R2Bucket;
   }
