@@ -147,7 +147,9 @@ describe("FileRow", () => {
 describe("PreviewTable", () => {
   it("tints error rows, explains them, and filters to errors only", async () => {
     const file = parsed(KNOWN, { status: "ready" });
-    wrap(<PreviewTable statement={file.statement} />);
+    wrap(<PreviewTable statement={file.statement} label="Náhled: vypis.csv" />);
+    // The table may be wider than the screen: its scroll region takes keyboard focus.
+    expect(screen.getByRole("region", { name: "Náhled: vypis.csv" })).toHaveAttribute("tabindex", "0");
     expect(screen.getByRole("columnheader", { name: /Číslo smlouvy/ })).toBeVisible();
     expect(screen.getAllByRole("row")).toHaveLength(4);
     expect(screen.getByText(/^řádek 3 — /)).toBeVisible();

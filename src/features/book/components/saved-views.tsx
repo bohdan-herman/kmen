@@ -42,7 +42,8 @@ export function ViewPicker({
   return (
     <div className="flex items-center gap-1">
       <MenuTrigger>
-        <Button aria-label={t("views.label")} className={`${buttonClasses("secondary", "md")} max-w-72`}>
+        {/* The name starts with the visible text (WCAG 2.5.3 label in name), then says what the menu is. */}
+        <Button aria-label={`${active?.name ?? t("views.none")} · ${t("views.label")}`} className={`${buttonClasses("secondary", "md")} max-w-72`}>
           <span className="truncate">{active?.name ?? t("views.none")}</span>
           <ChevronDown size={14} {...ICON} />
         </Button>

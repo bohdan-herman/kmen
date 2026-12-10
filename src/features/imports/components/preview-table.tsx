@@ -16,7 +16,7 @@ const PREVIEW_FIELDS = MAPPED_FIELDS.filter((field) => field !== "clawbackFlag")
  * maps to, the file's own header underneath when it differs, error rows
  * tinted and explained in place, amounts as parsed.
  */
-export function PreviewTable({ statement }: { statement: ParsedStatement }) {
+export function PreviewTable({ statement, label }: { statement: ParsedStatement; label: string }) {
   const t = useTranslations("Import");
   const locale = useLocale();
   const [onlyErrors, setOnlyErrors] = useState(false);
@@ -34,7 +34,8 @@ export function PreviewTable({ statement }: { statement: ParsedStatement }) {
           {t("onlyErrors")}
         </Switch>
       ) : null}
-      <div className="overflow-x-auto rounded-md border border-line">
+      {/* Wider than a phone: a focusable, named region so the keyboard can scroll it (WCAG 2.1.1). */}
+      <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto rounded-md border border-line">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="bg-sunken text-left text-xs text-fg-subtle">

@@ -147,53 +147,56 @@ export function InboxList(props: InboxListProps) {
         return (
           <div key={group.groupKey} role="rowgroup" data-testid="inbox-group" data-group-key={group.groupKey}>
             <div role="row" className="sticky top-0 z-(--k-z-sticky) border-b border-line bg-sunken">
-              <div role="columnheader" className="flex h-10 items-center gap-2 px-3 md:px-4">
-                <button
-                  type="button"
-                  aria-expanded={!isCollapsed}
-                  aria-label={isCollapsed ? t("expand") : t("collapse")}
-                  onClick={() => props.onToggleGroup(group.groupKey)}
-                  className={buttonClasses("ghost", "icon-sm")}
-                >
-                  {isCollapsed ? <ChevronRight size={16} {...ICON} /> : <ChevronDown size={16} {...ICON} />}
-                </button>
-                <Icon size={16} {...ICON} className="hidden shrink-0 text-fg-muted md:block" />
-                <span className="min-w-0 truncate text-sm font-medium text-fg">
-                  <GroupTitle entry={entry} />
-                </span>
-                <span className="shrink-0 text-sm text-fg-subtle tabular-nums" data-testid="group-count">
-                  {formatCount(group.count, locale)}
-                </span>
-                {group.moneyMinor === null || group.moneyMinor === 0 ? null : (
-                  <span className={`ml-auto shrink-0 text-sm tabular-nums ${group.moneyMinor < 0 ? "text-danger-text" : "text-fg-muted"}`}>
-                    {group.kind === "missing_payment"
-                      ? t("groupMissing", { amount: formatMoneyMinor(-group.moneyMinor, locale) })
-                      : t("groupDelta", { amount: formatMoneyMinor(group.moneyMinor, locale) })}
+              {/* One header cell holds the title line and the rule line: a row may contain only cells. */}
+              <div role="columnheader">
+                <div className="flex h-10 items-center gap-2 px-3 md:px-4">
+                  <button
+                    type="button"
+                    aria-expanded={!isCollapsed}
+                    aria-label={isCollapsed ? t("expand") : t("collapse")}
+                    onClick={() => props.onToggleGroup(group.groupKey)}
+                    className={buttonClasses("ghost", "icon-sm")}
+                  >
+                    {isCollapsed ? <ChevronRight size={16} {...ICON} /> : <ChevronDown size={16} {...ICON} />}
+                  </button>
+                  <Icon size={16} {...ICON} className="hidden shrink-0 text-fg-muted md:block" />
+                  <span className="min-w-0 truncate text-sm font-medium text-fg">
+                    <GroupTitle entry={entry} />
                   </span>
+                  <span className="shrink-0 text-sm text-fg-subtle tabular-nums" data-testid="group-count">
+                    {formatCount(group.count, locale)}
+                  </span>
+                  {group.moneyMinor === null || group.moneyMinor === 0 ? null : (
+                    <span className={`ml-auto shrink-0 text-sm tabular-nums ${group.moneyMinor < 0 ? "text-danger-text" : "text-fg-muted"}`}>
+                      {group.kind === "missing_payment"
+                        ? t("groupMissing", { amount: formatMoneyMinor(-group.moneyMinor, locale) })
+                        : t("groupDelta", { amount: formatMoneyMinor(group.moneyMinor, locale) })}
+                    </span>
+                  )}
+                </div>
+                {group.rule === null ? null : (
+                  <div className="flex items-center gap-3 px-3 pb-2.5 pl-9 md:px-4 md:pl-10">
+                    <span className="flex min-w-0 flex-1 items-start gap-1.5 text-sm text-fg-muted md:items-center">
+                      <ListChecks size={16} {...ICON} className="mt-px shrink-0 text-accent-text md:mt-0" />
+                      <span className="md:truncate">
+                        {t("ruleLine", {
+                          rules: group.rule.rules.map((rule) => tl(ruleSentence(rule).key, ruleSentence(rule).values)).join(", "),
+                          count: group.count,
+                        })}
+                      </span>
+                    </span>
+                    {rematching ? (
+                      <span role="status" className="shrink-0 text-sm text-fg-muted">
+                        {t("rematching")}
+                      </span>
+                    ) : props.canManage ? (
+                      <button type="button" onClick={() => props.onRule(entry)} className={`${buttonClasses("secondary", "sm")} pointer-coarse:h-(--k-control-lg)`}>
+                        {t("createRule")} <Kbd>R</Kbd>
+                      </button>
+                    ) : null}
+                  </div>
                 )}
               </div>
-              {group.rule === null ? null : (
-                <div className="flex items-center gap-3 px-3 pb-2.5 pl-9 md:px-4 md:pl-10">
-                  <span className="flex min-w-0 flex-1 items-start gap-1.5 text-sm text-fg-muted md:items-center">
-                    <ListChecks size={16} {...ICON} className="mt-px shrink-0 text-accent-text md:mt-0" />
-                    <span className="md:truncate">
-                      {t("ruleLine", {
-                        rules: group.rule.rules.map((rule) => tl(ruleSentence(rule).key, ruleSentence(rule).values)).join(", "),
-                        count: group.count,
-                      })}
-                    </span>
-                  </span>
-                  {rematching ? (
-                    <span role="status" className="shrink-0 text-sm text-fg-muted">
-                      {t("rematching")}
-                    </span>
-                  ) : props.canManage ? (
-                    <button type="button" onClick={() => props.onRule(entry)} className={`${buttonClasses("secondary", "sm")} pointer-coarse:h-(--k-control-lg)`}>
-                      {t("createRule")} <Kbd>R</Kbd>
-                    </button>
-                  ) : null}
-                </div>
-              )}
             </div>
             {isCollapsed
               ? null

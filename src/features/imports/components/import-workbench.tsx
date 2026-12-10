@@ -331,7 +331,7 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
                 </h2>
                 <FocusedFacts entry={focused} templates={templates} />
                 {focused.parsed?.statement.status === "ready" ? (
-                  <PreviewTable statement={focused.parsed.statement} />
+                  <PreviewTable statement={focused.parsed.statement} label={t("previewTitle", { name: focused.name })} />
                 ) : (
                   <p className="text-sm text-fg-muted">{t("previewNeedsMapping")}</p>
                 )}
