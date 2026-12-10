@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
@@ -116,6 +116,28 @@ describe("BookTable", () => {
     await user.clear(input);
     await user.type(input, "5 000,50{Enter}");
     expect(props.onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: row(1).id }), { field: "premium", premiumAnnualMinor: 500_050 });
+  });
+
+  it("edits on double-click without opening the panel, and opens the panel on a single click", async () => {
+    const user = userEvent.setup();
+    const props = table({ selectable: false });
+    const cell = premiumCell();
+    if (cell === undefined) {
+      throw new Error("premium cell missing");
+    }
+    await user.dblClick(cell);
+    expect(screen.getByRole("textbox", { name: "Pojistné/rok" })).toHaveFocus();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(props.onOpen).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("gridcell", { name: "LP-0000001" }));
+    expect(props.onOpen).toHaveBeenCalledTimes(1);
+    const again = premiumCell();
+    if (again === undefined) {
+      throw new Error("premium cell missing");
+    }
+    await user.click(again);
+    await waitFor(() => expect(props.onOpen).toHaveBeenCalledTimes(2));
   });
 
   it("does not open an editor offline", async () => {

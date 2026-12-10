@@ -48,6 +48,9 @@ interface BookTableProps {
   dimmed: boolean;
 }
 
+/** How long a click on an editable cell waits for a second click before opening the panel. */
+const DOUBLE_CLICK_MS = 300;
+
 const ROW_PX = { compact: 32, comfortable: 40 } as const;
 const ROW_CLASS = { compact: "h-(--k-row-compact)", comfortable: "h-(--k-row-comfortable)" } as const;
 /** Rows in the server HTML, before the virtualizer can measure the window. */
@@ -110,6 +113,8 @@ export function BookTable(props: BookTableProps) {
   const anchor = useRef<number | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const pendingFocus = useRef(false);
+  const openTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(openTimer.current), []);
 
   useEffect(() => {
     if (!pendingFocus.current) {
@@ -327,6 +332,12 @@ export function BookTable(props: BookTableProps) {
                   }
                   if (event.shiftKey && selectable) {
                     toggleRow(item.index, true);
+                  } else if (event.target instanceof HTMLElement && event.target.closest("[data-editable]") !== null) {
+                    // A double-click edits this cell (03 §9.2): the panel opens only if no second click follows.
+                    window.clearTimeout(openTimer.current);
+                    if (event.detail <= 1) {
+                      openTimer.current = window.setTimeout(() => props.onOpen(row), DOUBLE_CLICK_MS);
+                    }
                   } else {
                     props.onOpen(row);
                   }
@@ -357,9 +368,11 @@ export function BookTable(props: BookTableProps) {
                       data-cell={`${item.index}:${col}`}
                       tabIndex={tabStop(item.index, col)}
                       onFocus={() => setFocus({ row: item.index, col })}
+                      data-editable={editableField(row, column) === null ? undefined : ""}
                       onDoubleClick={() => {
                         const field = editableField(row, column);
                         if (field !== null) {
+                          window.clearTimeout(openTimer.current);
                           setEditing({ rowId: row.id, field });
                         }
                       }}
