@@ -240,9 +240,13 @@ export async function listDeadlines(db: Db, member: MemberContext, rawFilter: un
   const isManager = member.role !== "advisor";
   return withUserTx(db, member, async (tx) => {
     const [org, margin] = await Promise.all([
-      tx.organization.findUniqueOrThrow({ where: { id: member.orgId }, select: { payoutDayOfMonth: true } }),
+      tx.organization.findUnique({ where: { id: member.orgId }, select: { payoutDayOfMonth: true } }),
       sendByMarginDays(tx, member.orgId),
     ]);
+    // RLS hides the organisation from anyone who is not its member.
+    if (org === null) {
+      return { today, items: [], assignees: [], advisors: [] };
+    }
     const [renewals, clawbacks, statements, actions, members, advisors] = await Promise.all([
       renewalItems(tx, member, today, margin),
       clawbackItems(tx, member, today),
@@ -313,7 +317,12 @@ async function resolveSubject(tx: Tx, member: MemberContext, input: DeadlineActi
     case "clawback_expected": {
       const policy = await tx.policy.findFirst({ where: { id: first, orgId: member.orgId }, select: { advisorId: true, sendByDate: true, currentPeriodEnd: true, endDate: true } });
       if (policy === null) {
-        return null;
+        // A colleague's item a manager assigned to this advisor: RLS shows the action row, not the policy.
+        const assigned = await tx.deadlineAction.findFirst({
+          where: { orgId: member.orgId, kind: input.kind, subjectKey: input.subjectKey, assigneeId: member.userId },
+          select: { dueOn: true, policyId: true, advisorId: true },
+        });
+        return assigned === null ? null : { dueOn: dayOf(assigned.dueOn), policyId: assigned.policyId, insurerId: null, advisorId: assigned.advisorId };
       }
       const dueOn = input.kind === "renewal_notice" ? (policy.sendByDate === null ? second : dayOf(policy.sendByDate)) : addDays(second, CLAWBACK_EXPECTED_DAYS);
       return { dueOn, policyId: first, insurerId: null, advisorId: policy.advisorId };
@@ -323,7 +332,10 @@ async function resolveSubject(tx: Tx, member: MemberContext, input: DeadlineActi
       return insurer === null ? null : { dueOn: statementDueDay(second as IsoMonth, insurer.statementDayOfMonth), policyId: null, insurerId: first, advisorId: null };
     }
     case "payout_due": {
-      const org = await tx.organization.findUniqueOrThrow({ where: { id: member.orgId }, select: { payoutDayOfMonth: true } });
+      const org = await tx.organization.findUnique({ where: { id: member.orgId }, select: { payoutDayOfMonth: true } });
+      if (org === null) {
+        return null;
+      }
       const paid = addMonths(first as IsoMonth, 1);
       return { dueOn: `${paid}-${String(org.payoutDayOfMonth).padStart(2, "0")}`, policyId: null, insurerId: null, advisorId: null };
     }
