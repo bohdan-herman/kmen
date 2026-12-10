@@ -535,6 +535,7 @@ No MCP server in the MVP.
 | Jobs | match 10k-line file ≤ 8 s enqueue→ready; 11-file demo month ≤ 15 s; sandbox seed ≤ 60 s | job_runs timestamps |
 | DB time | §8.1 per query; matching ≤ 5 s / 10k lines | `EXPLAIN (ANALYZE, BUFFERS)` on the load-test branch |
 | Cold start | first request after ≥ 6 min idle: TTFB ≤ 2.5 s (Neon wake + isolate) | k6 `cold_probe` scenario, reported separately from p95 |
+| Worker bundle | **≤ 7 MiB gzip** (Workers Paid limit 10 MiB; see [ADR 0020](adr/0020-worker-bundle-budget.md)) | `npm run check:worker-size` in CI |
 
 The auth pages meet the ceiling with native controls, plain links and fetch
 to Better Auth ([ADR 0016](adr/0016-auth-pages-light-client.md)); measured

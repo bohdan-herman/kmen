@@ -153,7 +153,7 @@ external step), **open** (later milestone).
 
 | Ref | Observation | Proposal |
 |---|---|---|
-| M3-1 | The seed job bundles SheetJS (writer and parser) into the Worker; after M1 the 4 MiB gzip budget had 123 KiB headroom. Not measured in the code phase. | Measure in M9 (`npm run check:worker-size`). If over: a separate jobs Worker, or pre-generated history files — a decision for the owner (ADR 0018). **M9: over budget** — 6,602 KiB gzip against the 4,096 KiB budget (Workers Paid hard limit 10 MiB is met); breakdown in `docs/perf/baseline.md` § M9. Open: the owner decides (second Worker, or a raised budget). |
+| M3-1 | The seed job bundles SheetJS (writer and parser) into the Worker; after M1 the 4 MiB gzip budget had 123 KiB headroom. Not measured in the code phase. | Measure in M9 (`npm run check:worker-size`). If over: a separate jobs Worker, or pre-generated history files — a decision for the owner (ADR 0018). **M9: over budget** — 6,602 KiB gzip against the 4,096 KiB budget (Workers Paid hard limit 10 MiB is met); breakdown in `docs/perf/baseline.md` § M9. Resolved 2026-12-10: budget raised to 7 MiB gzip, one Worker (ADR 0020). |
 | M3-2 | Windows-1250 statements (Rosnička, Ledňáček) are decoded with `TextDecoder("windows-1250")` when the seed parses them in workerd; workerd's support for legacy encodings is not verified. | Check in M9 with the seed job on the preview; fall back to the table decoder in `cp1250.ts` if needed. **Verified (M9, local workerd):** `new TextDecoder("windows-1250")` decodes `Šščřžý` correctly; no fallback needed. Still to repeat on the deployed preview. |
 
 ## Observations from M2 (for the architecture owner)
