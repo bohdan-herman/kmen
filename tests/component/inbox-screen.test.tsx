@@ -202,6 +202,23 @@ describe("InboxScreen", () => {
     expect(await screen.findByText("Hotovo: 2 výjimky — Do reklamace.")).toBeVisible();
   });
 
+  it("acts on the next row while the previous decision is still on its way (rapid c c triage)", async () => {
+    type Answer = Awaited<ReturnType<InboxActions["resolve"]>>;
+    const answers: ((value: Answer) => void)[] = [];
+    const given = renderInbox(inbox([group("missing_payment", MISSING)]), actions({ resolve: vi.fn(() => new Promise<Answer>((resolve) => answers.push(resolve))) }));
+    const user = userEvent.setup();
+    await user.keyboard("c");
+    await user.keyboard("c");
+    expect(given.resolve).toHaveBeenCalledTimes(2);
+    expect(given.resolve).toHaveBeenNthCalledWith(1, { orgId: ORG, items: [{ id: id(1), version: 1 }], resolution: "claim_raised" });
+    expect(given.resolve).toHaveBeenNthCalledWith(2, { orgId: ORG, items: [{ id: id(2), version: 1 }], resolution: "claim_raised" });
+    expect(rowElement(3)).toHaveAttribute("aria-current", "true");
+    // Settle both requests: a pending async action would keep later tests' transitions pending.
+    await act(async () => {
+      answers.forEach((answer, index) => answer({ ok: true, value: { updated: [{ id: id(index + 1), version: 2 }], conflicts: [] } }));
+    });
+  });
+
   it("puts back exactly the rows that conflicted, flashes them and keeps them selected", async () => {
     const given = renderInbox(
       inbox([group("missing_payment", MISSING)]),

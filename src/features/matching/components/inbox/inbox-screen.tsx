@@ -179,10 +179,15 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
   const decide = (target: readonly InboxRowDto[]): InboxRowDto[] => target.filter((row) => row.canDecide);
   const targets = (): InboxRowDto[] => (selection.length > 0 ? selection : active === null ? [] : [active]);
 
-  const leave = (ids: readonly string[]) => {
-    const removed = new Set(ids);
-    hide(ids);
-    setActiveId(nextAfterRemoval(rows, activeId, removed));
+  /**
+   * Moves the cursor past rows that are about to leave the list. Called
+   * outside the transition: state set inside an async transition commits only
+   * when the request returns, and the next keystroke must already act on the
+   * next row (rapid `c` `c` triage). The rows themselves are hidden with the
+   * optimistic `hide` inside the transition, so a failure brings them back.
+   */
+  const moveOn = (ids: readonly string[]) => {
+    setActiveId(nextAfterRemoval(rows, activeId, new Set(ids)));
     setSelected(new Set());
   };
 
@@ -196,8 +201,9 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
       return;
     }
     const items = allowed.map((row) => ({ id: row.id, version: row.version }));
+    moveOn(items.map((item) => item.id));
     startTransition(async () => {
-      leave(items.map((item) => item.id));
+      hide(items.map((item) => item.id));
       const result = await actions.resolve({ orgId, items, resolution, ...(note === undefined || note === "" ? {} : { note }) });
       if (!result.ok) {
         setSelected(new Set(items.map((item) => item.id)));
@@ -255,9 +261,13 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
   const runSnooze = (target: readonly InboxRowDto[], until: string | null) => {
     setDialog(null);
     const ids = target.map((row) => row.id);
+    const leaving = until !== null && query.snoozed === undefined;
+    if (leaving) {
+      moveOn(ids);
+    }
     startTransition(async () => {
-      if (until !== null && query.snoozed === undefined) {
-        leave(ids);
+      if (leaving) {
+        hide(ids);
       }
       const result = await actions.snooze({ orgId, ids, until });
       if (result.ok) {
@@ -273,8 +283,9 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
     if (!canAct || ids.length === 0) {
       return;
     }
+    moveOn(ids);
     startTransition(async () => {
-      leave(ids);
+      hide(ids);
       const result = await actions.confirm({ orgId, ids });
       if (result.ok) {
         toast({ tone: "success", message: t("toasts.confirmed", { count: result.value.length }) });
@@ -286,8 +297,9 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
 
   const runManual = (row: InboxRowDto, policy: PolicyOptionDto) => {
     setDialog(null);
+    moveOn([row.id]);
     startTransition(async () => {
-      leave([row.id]);
+      hide([row.id]);
       const result = await actions.manualMatch({ orgId, exceptionId: row.id, policyId: policy.policyId });
       if (result.ok) {
         toast({ tone: "success", message: t("toasts.matched", { number: policy.number }) });
