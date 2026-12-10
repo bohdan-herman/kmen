@@ -9,44 +9,37 @@ import { fail, ok, type Result } from "../errors";
 
 /*
  * Typo- and diacritics-tolerant client search (US-32, 04-screens §8:
- * "Dvorakova" finds "Dvořáková"). `unaccent` is not installed, so both sides
- * are folded with `translate()` over the Czech letters. The fold cannot use
- * the trigram GIN index; the scan is bounded by the org's clients (index on
- * org_id) and RLS. Runs inside the caller's `withUserTx`.
+ * "Dvorakova" finds "Dvořáková"). `clients.name_search` is the generated
+ * `app.fold_czech(display_name)` with its own trigram index
+ * (`clients_name_search_trgm_idx`, migration 20261209161000); the query is
+ * folded by the same SQL function, so both sides use one definition and the
+ * `%` / ILIKE filters are index-backed. Runs inside the caller's `withUserTx`.
  */
-const CZECH_ACCENTED = "áäčďéěëíňóöřšťúůüýžÁÄČĎÉĚËÍŇÓÖŘŠŤÚŮÜÝŽ";
-const CZECH_PLAIN = "aacdeeeinoorstuuuyzAACDEEEINOORSTUUUYZ";
 
-/** The same fold in JS, for the LIKE pattern. */
-export function foldCzech(value: string): string {
-  return [...value].map((char) => CZECH_PLAIN[CZECH_ACCENTED.indexOf(char)] ?? char).join("");
+/** `%q%` for ILIKE with the LIKE metacharacters escaped (the fold leaves them alone). */
+function containsPattern(q: string): string {
+  return `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
 export async function similarClientIds(tx: Tx, orgId: string, q: string, limit = 500): Promise<string[]> {
-  const folded = foldCzech(q);
-  const pattern = `%${folded.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
   const rows = await tx.$queryRaw<{ id: string }[]>`
-    SELECT s.id
-    FROM (
-      SELECT c.id::text AS id, translate(c.display_name, ${CZECH_ACCENTED}, ${CZECH_PLAIN}) AS name
-      FROM public.clients c
-      WHERE c.org_id = ${orgId}::uuid
-    ) s
-    WHERE s.name % ${folded} OR s.name ILIKE ${pattern}
-    ORDER BY similarity(s.name, ${folded}) DESC, s.id
+    SELECT c.id::text AS id
+    FROM public.clients c
+    WHERE c.org_id = ${orgId}::uuid
+      AND (c.name_search % app.fold_czech(${q}) OR c.name_search ILIKE app.fold_czech(${containsPattern(q)}))
+    ORDER BY similarity(c.name_search, app.fold_czech(${q})) DESC, c.id
     LIMIT ${limit}`;
   return rows.map((row) => row.id);
 }
 
 /** The closest names when nothing matched (04-screens §8: „Nejpodobnější: …“), however weak. */
 export async function nearestClientNames(tx: Tx, orgId: string, q: string, limit = 2): Promise<string[]> {
-  const folded = foldCzech(q);
   const rows = await tx.$queryRaw<{ display_name: string }[]>`
     SELECT c.display_name
     FROM public.clients c
     WHERE c.org_id = ${orgId}::uuid
-      AND similarity(translate(c.display_name, ${CZECH_ACCENTED}, ${CZECH_PLAIN}), ${folded}) > 0.1
-    ORDER BY similarity(translate(c.display_name, ${CZECH_ACCENTED}, ${CZECH_PLAIN}), ${folded}) DESC, c.id
+      AND similarity(c.name_search, app.fold_czech(${q})) > 0.1
+    ORDER BY similarity(c.name_search, app.fold_czech(${q})) DESC, c.id
     LIMIT ${limit}`;
   return rows.map((row) => row.display_name);
 }

@@ -224,6 +224,16 @@ describe("clients", () => {
     expect(lookup.ok && lookup.value.length).toBeGreaterThan(0);
   });
 
+  it("folds names and queries with the same SQL function, LIKE metacharacters literal", async () => {
+    await createClient(db(), ctx().manager, { advisorId: h.world().advisorIdA, client: { kind: "person", displayName: "Ořechová-Šťastná Žaneta", ico: "", email: "", phone: "" } });
+    const folded = await listClients(db(), ctx().manager, "orechova-stastna", null, SECRET);
+    expect(folded.ok && folded.value.rows.map((row) => row.name)).toContain("Ořechová-Šťastná Žaneta");
+    const accented = await lookupClients(db(), ctx().manager, { q: "ŠŤASTNÁ" });
+    expect(accented.ok && accented.value.map((row) => row.name)).toContain("Ořechová-Šťastná Žaneta");
+    const wildcard = await listClients(db(), ctx().manager, "%_%", null, SECRET);
+    expect(wildcard.ok && wildcard.value.rows).toEqual([]);
+  });
+
   it("keeps advisors to their own clients and refuses a bad IČO", async () => {
     const theirs = await createClient(db(), ctx().manager, { advisorId: h.world().advisorIdB, client: { kind: "company", displayName: "Autodoprava Valenta s.r.o.", ico: "25596641", email: "", phone: "" } });
     const id = theirs.ok ? theirs.value.id : "";

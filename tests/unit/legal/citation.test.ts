@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { type NoticeRuleDto, noticeCitation, noticeRuleCodeFor, ruleInForce } from "@/features/legal/citation";
-import { foldCzech } from "@/server/search/clients";
 
 /** The legal citation (03 §31, ADR 0013): the rule in force on the period end and the computation shown to the user. */
 
@@ -47,13 +46,5 @@ describe("notice citation", () => {
     expect(noticeRuleCodeFor("indefinite")).toBe("CZ-OZ-2807");
     expect(noticeRuleCodeFor("fixed_auto_renew")).toBe("CZ-OZ-2803-2");
     expect(noticeRuleCodeFor("fixed")).toBeNull();
-  });
-});
-
-describe("Czech fold for client search", () => {
-  it("removes diacritics so 'Dvorakova' finds 'Dvořáková'", () => {
-    expect(foldCzech("Dvořáková Jitka")).toBe("Dvorakova Jitka");
-    expect(foldCzech("Ořechová-Šťastná Žaneta")).toBe("Orechova-Stastna Zaneta");
-    expect(foldCzech("Kůň")).toBe("Kun");
   });
 });
