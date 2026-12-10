@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3000;
+/** `E2E_PORT` runs the suite against a fresh preview while another one holds :3000. */
+const PORT = Number(process.env.E2E_PORT ?? 3000);
 const isCI = process.env.CI === "true";
 
 /**
@@ -23,7 +24,7 @@ export default defineConfig({
     { name: "phone", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
-    command: `npx opennextjs-cloudflare preview --port ${PORT}`,
+    command: `npx opennextjs-cloudflare preview --port ${PORT} --var APP_URL:http://localhost:${PORT}`,
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: !isCI,
     timeout: 120_000,
