@@ -334,7 +334,7 @@ export function BookTable(props: BookTableProps) {
                 className={`${ROW_CLASS[density]} cursor-default hover:bg-hover ${selected ? "bg-selected" : ""} ${row.status === "ended" ? "text-fg-muted" : "text-fg"}`}
               >
                 {selectable ? (
-                  <td className={`sticky left-0 border-b border-line px-2 ${selected ? "bg-selected" : "bg-canvas"}`}>
+                  <td role="gridcell" className={`sticky left-0 border-b border-line px-2 ${selected ? "bg-selected" : "bg-canvas"}`}>
                     <input
                       data-cell={`${item.index}:0`}
                       tabIndex={tabStop(item.index, 0)}
@@ -353,6 +353,7 @@ export function BookTable(props: BookTableProps) {
                   return (
                     <td
                       key={column}
+                      role="gridcell"
                       data-cell={`${item.index}:${col}`}
                       tabIndex={tabStop(item.index, col)}
                       onFocus={() => setFocus({ row: item.index, col })}
