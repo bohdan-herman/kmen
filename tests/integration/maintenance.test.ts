@@ -147,6 +147,27 @@ describe("discarded files", () => {
 
     expect(await purgeDiscardedFile(h.db(), bucket.asBinding(), file, new Date())).toBe(0);
   });
+
+  it("purge does not delete a file revived after discovery (SEC-13)", async () => {
+    const { orgX, ownerX } = h.world();
+    const { fileId, r2Key } = await discardedFile(orgX);
+    const discovered = { org_id: orgX, owner_user_id: ownerX, file_id: fileId, r2_key: r2Key };
+    // The same bytes are uploaded again after discovery: same row, same key.
+    await h.owner().statementFile.update({ where: { id: fileId }, data: { status: "stored" } });
+    const bucket = new MemoryBucket();
+    await bucket.put(r2Key, "a;b");
+
+    expect(await purgeDiscardedFile(h.db(), bucket.asBinding(), discovered, new Date())).toBe(0);
+    expect(bucket.objects.has(r2Key)).toBe(true);
+  });
+
+  it("keeps the row unmarked when the delete fails, so the next run retries", async () => {
+    const { orgX, ownerX } = h.world();
+    const { fileId, r2Key } = await discardedFile(orgX);
+    const failing = { delete: () => Promise.reject(new Error("r2 unavailable")) };
+    await expect(purgeDiscardedFile(h.db(), failing, { org_id: orgX, owner_user_id: ownerX, file_id: fileId, r2_key: r2Key }, new Date())).rejects.toThrow("r2 unavailable");
+    expect((await h.owner().statementFile.findUniqueOrThrow({ where: { id: fileId } })).purgedAt).toBeNull();
+  });
 });
 
 describe("expired invitations", () => {
