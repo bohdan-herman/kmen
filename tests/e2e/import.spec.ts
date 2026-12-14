@@ -2,7 +2,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { asDistinctClient, expect, expectAccessible, signUp, test, uniqueEmail } from "./fixtures";
+import { asDistinctClient, expect, expectAccessible, openSection, signUp, test, uniqueEmail } from "./fixtures";
 import { seedInsurers } from "./statement-seed";
 
 /**
@@ -52,7 +52,7 @@ const statementPaths = () => STATEMENTS.map((name) => path.join(FIXTURES, "state
 test.describe("statement library (US-10)", () => {
   test("tells a brokerage without insurers what comes first", async ({ page, problems }) => {
     const orgId = await brokerage(page, false);
-    await page.getByRole("link", { name: "Výpisy" }).filter({ visible: true }).first().click();
+    await openSection(page, "Výpisy");
     await expect(page).toHaveURL(new RegExp(`/app/${orgId}/statements$`));
     await expect(page.getByRole("heading", { name: "Nejdřív přidejte pojišťovny, se kterými spolupracujete." })).toBeVisible();
     await expectAccessible(page);

@@ -2,13 +2,21 @@
 
 import { ChevronsUpDown, Languages, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
-import { useTransition } from "react";
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { Button, MenuTrigger } from "react-aria-components";
 
 import { Avatar } from "@/shared/ui/avatar";
-import { MenuEntry, MenuPopover } from "@/shared/ui/menu";
+import { MenuDivider, MenuEntry, MenuPopover } from "@/shared/ui/menu";
 import { ICON } from "@/shared/ui/styles";
+
+import { useAccountActions } from "./use-account-actions";
+
+export interface MenuLink {
+  href: string;
+  label: string;
+  icon: ReactNode;
+}
 
 interface UserMenuProps {
   name: string;
@@ -17,28 +25,15 @@ interface UserMenuProps {
   setLocale: (form: FormData) => Promise<void>;
   /** Avatar only (rail and phone top bar). */
   compact?: boolean;
+  /** Destinations the phone tab bar has no room for (advisors, 03 §25.3). */
+  links?: MenuLink[];
 }
 
-/** User menu (03 §25.1): language and sign-out; theme and density arrive with Settings › Profile. */
-export function UserMenu({ name, email, signOut, setLocale, compact = false }: UserMenuProps) {
+/** User menu (03 §25.1): language and sign-out; on an advisor's phone also the destinations outside the tab bar. */
+export function UserMenu({ name, email, signOut, setLocale, compact = false, links = [] }: UserMenuProps) {
   const t = useTranslations("Shell");
-  const locale = useLocale();
   const router = useRouter();
-  const [, startTransition] = useTransition();
-  const otherLocale = locale === "cs" ? "en" : "cs";
-
-  function onAction(key: React.Key) {
-    startTransition(async () => {
-      if (key === "sign-out") {
-        await signOut();
-        return;
-      }
-      const form = new FormData();
-      form.set("locale", otherLocale);
-      await setLocale(form);
-      router.refresh();
-    });
-  }
+  const account = useAccountActions({ signOut, setLocale });
 
   return (
     <MenuTrigger>
@@ -62,11 +57,18 @@ export function UserMenu({ name, email, signOut, setLocale, compact = false }: U
         )}
       </Button>
       <MenuPopover label={t("userMenu")} header={<span className="block truncate">{email}</span>}>
-        <MenuEntry id="locale" onAction={() => onAction("locale")} textValue={otherLocale === "en" ? "English" : "Čeština"}>
+        {links.map((link) => (
+          <MenuEntry key={link.href} id={link.href} onAction={() => router.push(link.href)} textValue={link.label}>
+            {link.icon}
+            {link.label}
+          </MenuEntry>
+        ))}
+        {links.length > 0 ? <MenuDivider /> : null}
+        <MenuEntry id="locale" onAction={account.switchLocale} textValue={account.otherLocaleName}>
           <Languages size={16} {...ICON} className="shrink-0" />
-          <span lang={otherLocale}>{otherLocale === "en" ? "English" : "Čeština"}</span>
+          <span lang={account.otherLocale}>{account.otherLocaleName}</span>
         </MenuEntry>
-        <MenuEntry id="sign-out" onAction={() => onAction("sign-out")} textValue={t("signOut")}>
+        <MenuEntry id="sign-out" onAction={account.signOutNow} textValue={t("signOut")}>
           <LogOut size={16} {...ICON} className="shrink-0" />
           {t("signOut")}
         </MenuEntry>

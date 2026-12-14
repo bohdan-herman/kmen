@@ -8,9 +8,10 @@ import { OfflineBanner } from "@/shared/ui/offline-banner";
 import { ICON } from "@/shared/ui/styles";
 
 import type { ShellDto } from "../server/organizations";
+import { MoreSheet } from "./more-sheet";
 import { NavLink } from "./nav-link";
 import { OrgSwitcher } from "./org-switcher";
-import { UserMenu } from "./user-menu";
+import { type MenuLink, UserMenu } from "./user-menu";
 
 interface AppShellProps {
   member: MemberContext;
@@ -34,26 +35,40 @@ export async function AppShell({ member, shell, signOut, setLocale, children }: 
     kind: member.orgKind,
     role: member.role,
   };
-  // Statements are the managers' screen (04-screens §3); advisors do not see the destination.
-  const items = [
-    { href: base, label: t("overview"), icon: House, exact: true },
-    { href: `${base}/exceptions`, label: t("exceptions"), icon: Inbox, exact: false },
-    ...(member.role === "advisor" ? [] : [{ href: `${base}/statements`, label: t("statements"), icon: FileSpreadsheet, exact: false }]),
-    { href: `${base}/book`, label: t("book"), icon: BookOpen, exact: false },
-    { href: `${base}/clients`, label: t("clients"), icon: Users, exact: false },
-    { href: `${base}/deadlines`, label: t("deadlines"), icon: CalendarClock, exact: false },
-    member.role === "advisor"
+  const advisor = member.role === "advisor";
+  const nav = {
+    overview: { href: base, label: t("overview"), icon: House, exact: true },
+    exceptions: { href: `${base}/exceptions`, label: t("exceptions"), icon: Inbox, exact: false },
+    statements: { href: `${base}/statements`, label: t("statements"), icon: FileSpreadsheet, exact: false },
+    book: { href: `${base}/book`, label: t("book"), icon: BookOpen, exact: false },
+    clients: { href: `${base}/clients`, label: t("clients"), icon: Users, exact: false },
+    deadlines: { href: `${base}/deadlines`, label: t("deadlines"), icon: CalendarClock, exact: false },
+    money: advisor
       ? { href: `${base}/payouts`, label: t("payouts"), icon: Wallet, exact: false }
       : { href: `${base}/periods`, label: t("periods"), icon: Wallet, exact: false },
-    { href: `${base}/settings`, label: t("settings"), icon: Settings2, exact: false },
-  ];
-  const userMenu = (compact: boolean) => (
+    settings: { href: `${base}/settings`, label: t("settings"), icon: Settings2, exact: false },
+  };
+  // Statements are the managers' screen (04-screens §3); advisors do not see the destination.
+  const items = [nav.overview, nav.exceptions, ...(advisor ? [] : [nav.statements]), nav.book, nav.clients, nav.deadlines, nav.money, nav.settings];
+  // Phone tab bar (03 §25.3): four role items; managers get *Více* for the rest,
+  // advisors reach the rest through the user menu in the top bar.
+  const tabs = advisor
+    ? [nav.overview, nav.deadlines, { ...nav.money, label: t("payouts") }, nav.book]
+    : [nav.exceptions, nav.book, nav.deadlines, { ...nav.money, label: t("payouts") }];
+  const rest = (advisor ? [nav.exceptions, nav.clients, nav.settings] : [nav.overview, nav.statements, nav.clients, nav.settings]).map((item) => ({
+    href: item.href,
+    label: item.label,
+    exact: item.exact,
+    icon: <item.icon size={20} {...ICON} />,
+  }));
+  const userMenu = (compact: boolean, links: MenuLink[] = []) => (
     <UserMenu
       name={shell.profile.displayName}
       email={shell.profile.email}
       signOut={signOut}
       setLocale={setLocale}
       compact={compact}
+      links={links}
     />
   );
 
@@ -86,7 +101,7 @@ export async function AppShell({ member, shell, signOut, setLocale, children }: 
           <div className="min-w-0 flex-1">
             <OrgSwitcher current={current} organizations={shell.organizations} compact />
           </div>
-          <div className="md:hidden">{userMenu(true)}</div>
+          <div className="md:hidden">{userMenu(true, advisor ? rest : [])}</div>
         </header>
         {member.orgKind === "demo" ? (
           <Banner tone="info" icon={<Info size={16} {...ICON} />}>
@@ -102,11 +117,12 @@ export async function AppShell({ member, shell, signOut, setLocale, children }: 
       {/* Phone tab bar */}
       <nav
         aria-label={t("nav")}
-        className="fixed inset-x-0 bottom-0 z-(--k-z-nav) flex h-(--k-tabbar) items-stretch border-t border-line bg-raised pb-[env(safe-area-inset-bottom)] md:hidden"
+        className={`fixed inset-x-0 bottom-0 z-(--k-z-nav) grid h-(--k-tabbar) items-stretch border-t border-line bg-raised pb-[env(safe-area-inset-bottom)] md:hidden ${advisor ? "grid-cols-4" : "grid-cols-5"}`}
       >
-        {items.map((item) => (
+        {tabs.map((item) => (
           <NavLink key={item.href} href={item.href} label={item.label} exact={item.exact} variant="tabbar" icon={<item.icon size={20} {...ICON} />} />
         ))}
+        {advisor ? null : <MoreSheet links={rest} signOut={signOut} setLocale={setLocale} />}
       </nav>
     </div>
   );

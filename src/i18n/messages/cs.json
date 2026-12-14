@@ -98,7 +98,10 @@
     "payouts": "Výplaty",
     "book": "Kmen",
     "clients": "Klienti",
-    "deadlines": "Termíny"
+    "deadlines": "Termíny",
+    "more": "Více",
+    "moreNav": "Další části",
+    "close": "Zavřít"
   },
   "Overview": {
     "title": "Přehled",

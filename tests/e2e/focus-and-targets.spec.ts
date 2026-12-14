@@ -51,7 +51,8 @@ test.describe("touch targets are at least 44 px on phones (M1 review M2)", () =>
       page.getByRole("button", { name: /Přepnout organizaci/ }).filter({ visible: true }),
       page.getByRole("button", { name: /Uživatelská nabídka/ }).filter({ visible: true }),
       page.getByRole("link", { name: "Členové" }),
-      page.getByRole("link", { name: "Přehled" }).filter({ visible: true }),
+      page.getByRole("link", { name: "Výjimky" }).filter({ visible: true }),
+      page.getByRole("button", { name: "Více" }),
       page.getByRole("button", { name: "Pozvat" }),
     ];
     for (const control of controls) {

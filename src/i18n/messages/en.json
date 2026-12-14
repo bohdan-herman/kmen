@@ -98,7 +98,10 @@
     "payouts": "Payouts",
     "book": "Book",
     "clients": "Clients",
-    "deadlines": "Deadlines"
+    "deadlines": "Deadlines",
+    "more": "More",
+    "moreNav": "More sections",
+    "close": "Close"
   },
   "Overview": {
     "title": "Overview",
