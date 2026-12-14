@@ -3,11 +3,12 @@ import { formatDate, formatMoneyMinor, type UiLocale } from "@/shared/format";
 /**
  * The cells of a statement line as the user should read them (04 §6, M9
  * review M2): a cell is shown as parsed only when it can be recognised
- * with certainty from what the exception already knows —
+ * with certainty from the values the server parsed for the line —
  *
- * - the line's amount: a number equal to the amount the matcher read;
- * - a date: an Excel serial number whose day falls within a year of the
- *   statement month (and is not the policy number).
+ * - the line's amount, and its premium base: a number equal to it;
+ * - its date: an Excel serial number for that day; without a parsed date,
+ *   a serial whose day falls within a year of the statement month (and is
+ *   not the policy number).
  *
  * Every other cell stays as written. The raw text is always kept so the
  * view can show it beneath in mono.
@@ -22,6 +23,9 @@ export interface SourceValue {
 
 interface Known {
   amountMinor: number | null;
+  /** The parsed line date, `YYYY-MM-DD`, when the server has it. */
+  lineDate?: string | null;
+  premiumBaseMinor?: number | null;
   /** The statement month, `YYYY-MM`. */
   period: string;
   policyNumber: string | null;
@@ -41,22 +45,29 @@ function asMinor(raw: string): number | null {
   return Math.round(Number(text.replace(",", ".")) * 100);
 }
 
-function serialDate(raw: string, period: string): Date | null {
+function serialDate(raw: string, known: Known): Date | null {
   if (!SERIAL.test(raw)) {
     return null;
   }
   const date = new Date(EXCEL_EPOCH_MS + Number(raw) * DAY_MS);
-  const month = Date.parse(`${period}-01T00:00:00Z`);
+  if (known.lineDate !== undefined && known.lineDate !== null) {
+    return date.toISOString().slice(0, 10) === known.lineDate ? date : null;
+  }
+  const month = Date.parse(`${known.period}-01T00:00:00Z`);
   return Math.abs(date.getTime() - month) <= YEAR_MS ? date : null;
 }
 
 export function sourceValues(raw: Record<string, string>, known: Known, locale: UiLocale): SourceValue[] {
   return Object.entries(raw).map(([label, value]) => {
     const text = value.trim();
-    if (known.amountMinor !== null && asMinor(text) === known.amountMinor) {
+    const minor = asMinor(text);
+    if (known.amountMinor !== null && minor === known.amountMinor) {
       return { label, parsed: formatMoneyMinor(known.amountMinor, locale), raw: value };
     }
-    const date = text === known.policyNumber ? null : serialDate(text, known.period);
+    if (known.premiumBaseMinor !== undefined && known.premiumBaseMinor !== null && minor === known.premiumBaseMinor) {
+      return { label, parsed: formatMoneyMinor(known.premiumBaseMinor, locale), raw: value };
+    }
+    const date = text === known.policyNumber ? null : serialDate(text, known);
     return { label, parsed: date === null ? null : formatDate(date, locale), raw: value };
   });
 }

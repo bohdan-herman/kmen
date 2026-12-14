@@ -171,6 +171,8 @@ describe("inbox queries", () => {
     expect(detail.value.history.map((month) => month.month)).toEqual(["2024-11", "2024-12", "2025-01", "2025-02", "2025-03"]);
     expect(detail.value.policy?.number).toBe("INB-1001");
     expect(detail.value.canDecide).toBe(true);
+    // The parsed values travel with the raw cells, so the source block reads them as parsed (M9 review M2).
+    expect(detail.value.line).toMatchObject({ lineId: created.lineId, lineDate: "2025-03-01", premiumBaseMinor: null });
 
     expect(await getExceptionDetail(h.db(), strangerY(), { orgId: h.world().orgY, id: created.id })).toEqual({ ok: false, code: "NOT_FOUND" });
     expect(await getExceptionDetail(h.db(), strangerY(), { orgId: h.world().orgX, id: created.id })).toEqual({ ok: false, code: "NOT_FOUND" });

@@ -376,7 +376,7 @@ export function InboxDetail(props: InboxDetailProps) {
         <table className="mt-6 w-full text-sm wrap-anywhere">
           <caption className="pb-1 text-left text-fg-muted">{tl("rawCaption")}</caption>
           <tbody>
-            {sourceValues(detail.line.raw, { amountMinor: detail.actualMinor, period: detail.period, policyNumber: detail.policy?.number ?? null }, locale).map((cell) => (
+            {sourceValues(detail.line.raw, { amountMinor: detail.actualMinor, period: detail.period, policyNumber: detail.policy?.number ?? null, lineDate: detail.line.lineDate, premiumBaseMinor: detail.line.premiumBaseMinor }, locale).map((cell) => (
               <tr key={cell.label} className="border-t border-line">
                 <th scope="row" className="py-1 pr-3 text-left align-top font-normal text-fg-muted">
                   {cell.label}

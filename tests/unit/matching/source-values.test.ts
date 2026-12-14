@@ -31,6 +31,19 @@ describe("sourceValues", () => {
     expect(values[0]?.parsed).toBeNull();
   });
 
+  it("reads the premium and the date the server parsed, and only that date (M9 review M2)", () => {
+    const values = sourceValues(
+      { Datum: "46338", Splatnost: "46345", Pojistné: "1651.42", Provize: "28.22" },
+      { amountMinor: 2_822, period: "2026-11", policyNumber: null, lineDate: "2026-11-12", premiumBaseMinor: 165_142 },
+      "cs",
+    );
+    const byLabel = Object.fromEntries(values.map((value) => [value.label, value]));
+    expect(plain(byLabel.Pojistné?.parsed ?? null)).toBe("1 651,42 Kč");
+    expect(plain(byLabel.Datum?.parsed ?? null)).toBe("12. 11. 2026");
+    // Another serial near the month is not the line's date: as written.
+    expect(byLabel.Splatnost?.parsed).toBeNull();
+  });
+
   it("matches the amount whatever the decimal separator and sign", () => {
     const values = sourceValues({ Částka: "-1 756,55" }, { amountMinor: -175_655, period: "2026-11", policyNumber: null }, "cs");
     expect(plain(values[0]?.parsed ?? null)).toBe("−1 756,55 Kč");

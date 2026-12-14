@@ -148,7 +148,7 @@ export function ExplanationPanel({ line, month, closeHref }: { line: LineDetailD
   const locale = useLocale();
   const explanation = explainLine(line.reason, line.amountMinor);
   const rules = rulesOf(line.reason);
-  const cells = sourceValues(line.raw, { amountMinor: line.amountMinor, period: month, policyNumber: line.policyNumber }, locale);
+  const cells = sourceValues(line.raw, { amountMinor: line.amountMinor, period: month, policyNumber: line.policyNumber, lineDate: line.lineDate, premiumBaseMinor: line.premiumBaseMinor }, locale);
   return (
     <aside aria-labelledby="explanation-title" className="flex w-full flex-col gap-4 rounded-lg border border-line bg-raised p-4 lg:w-120 lg:shrink-0">
       <div className="flex items-start justify-between gap-2">

@@ -48,7 +48,8 @@ export interface ExceptionDetailDto {
   rules: NormalizationRule[];
   /** Name similarity of a suggestion (0–1) and the premium difference against the candidate's instalment. */
   suggestion: { nameScore: number; premiumDeltaShare: number | null } | null;
-  line: { lineId: string; lineNo: number; importId: string; kind: LineKind; raw: Record<string, string> } | null;
+  /** The statement line with the values the server parsed from it (dates and premium read as such, M9 review M2). */
+  line: { lineId: string; lineNo: number; importId: string; kind: LineKind; raw: Record<string, string>; lineDate: string | null; premiumBaseMinor: number | null } | null;
   /** The matched policy, or the candidate of a suggestion (`isCandidate`). */
   policy: (PolicySummaryDto & { isCandidate: boolean }) | null;
   /**
@@ -104,7 +105,7 @@ export async function getExceptionDetail(db: Db, member: MemberContext, input: u
         assigneeId: true,
         insurer: { select: { shortCode: true, name: true } },
         assignee: { select: { displayName: true } },
-        line: { select: { id: true, lineNo: true, importId: true, kind: true, raw: true, amountMinor: true, matchReason: true } },
+        line: { select: { id: true, lineNo: true, importId: true, kind: true, raw: true, amountMinor: true, matchReason: true, lineDate: true, premiumBaseMinor: true } },
         policy: {
           select: {
             id: true,
@@ -196,7 +197,15 @@ export async function getExceptionDetail(db: Db, member: MemberContext, input: u
       line:
         row.line === null
           ? null
-          : { lineId: row.line.id, lineNo: row.line.lineNo, importId: row.line.importId, kind: row.line.kind, raw: rawSchema.catch({}).parse(row.line.raw) },
+          : {
+              lineId: row.line.id,
+              lineNo: row.line.lineNo,
+              importId: row.line.importId,
+              kind: row.line.kind,
+              raw: rawSchema.catch({}).parse(row.line.raw),
+              lineDate: row.line.lineDate === null ? null : row.line.lineDate.toISOString().slice(0, 10),
+              premiumBaseMinor: row.line.premiumBaseMinor === null ? null : Number(row.line.premiumBaseMinor),
+            },
       policy:
         row.policy === null
           ? null
