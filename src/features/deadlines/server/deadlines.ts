@@ -266,7 +266,14 @@ export async function listDeadlines(db: Db, member: MemberContext, rawFilter: un
     const payout = nextPayout(today, org.payoutDayOfMonth);
     const payoutItem: Base = { ...EMPTY, kind: "payout_due", subjectKey: `payout:${payout.month}`, dueOn: payout.dueOn, month: payout.month };
     const byKey = new Map(actions.map((action) => [`${action.kind}|${action.subjectKey}`, action]));
-    const items = [...renewals, ...clawbacks, ...statements, payoutItem].map((item): DeadlineItemDto => {
+    const computed = [...renewals, ...clawbacks, ...statements, payoutItem];
+    // Done before this month: finished and off the list, not open again with no version (QA-40).
+    const doneEarlier = await tx.deadlineAction.findMany({
+      where: { orgId: member.orgId, status: "done", completedAt: { lt: dateOf(`${today.slice(0, 7)}-01`) }, subjectKey: { in: computed.map((item) => item.subjectKey) } },
+      select: { kind: true, subjectKey: true },
+    });
+    const finished = new Set(doneEarlier.map((action) => `${action.kind}|${action.subjectKey}`));
+    const items = computed.filter((item) => !finished.has(`${item.kind}|${item.subjectKey}`)).map((item): DeadlineItemDto => {
       const action = byKey.get(`${item.kind}|${item.subjectKey}`);
       return {
         ...item,
@@ -315,14 +322,10 @@ async function resolveSubject(tx: Tx, member: MemberContext, input: DeadlineActi
   switch (input.kind) {
     case "renewal_notice":
     case "clawback_expected": {
+      // RLS shows an advisor their own book's policies and the policy of an item assigned to them (ADR 0021).
       const policy = await tx.policy.findFirst({ where: { id: first, orgId: member.orgId }, select: { advisorId: true, sendByDate: true, currentPeriodEnd: true, endDate: true } });
       if (policy === null) {
-        // A colleague's item a manager assigned to this advisor: RLS shows the action row, not the policy.
-        const assigned = await tx.deadlineAction.findFirst({
-          where: { orgId: member.orgId, kind: input.kind, subjectKey: input.subjectKey, assigneeId: member.userId },
-          select: { dueOn: true, policyId: true, advisorId: true },
-        });
-        return assigned === null ? null : { dueOn: dayOf(assigned.dueOn), policyId: assigned.policyId, insurerId: null, advisorId: assigned.advisorId };
+        return null;
       }
       const dueOn = input.kind === "renewal_notice" ? (policy.sendByDate === null ? second : dayOf(policy.sendByDate)) : addDays(second, CLAWBACK_EXPECTED_DAYS);
       return { dueOn, policyId: first, insurerId: null, advisorId: policy.advisorId };
