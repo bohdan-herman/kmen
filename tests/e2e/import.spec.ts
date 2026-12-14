@@ -89,6 +89,9 @@ test.describe("statement import (US-11)", () => {
     await expectAccessible(page);
 
     await expect(page.getByRole("link", { name: "Otevřít výpisy" })).toHaveAttribute("href", `/app/${orgId}/statements?month=2026-11`);
+    // The summary's next step is the inbox (04 §4, M9 review M3); the spent Importovat button is gone.
+    await expect(page.getByRole("link", { name: "Otevřít výjimky" })).toHaveAttribute("href", `/app/${orgId}/exceptions?period=2026-11`);
+    await expect(page.getByRole("button", { name: /^Importovat/ })).toHaveCount(0);
 
     // The import summary and a line's explanation (04-screens §5, US-20).
     await page.getByRole("table", { name: "Výsledek párování po souborech" }).getByRole("link", { name: /Lipova_2026-11\.xlsx/ }).click();

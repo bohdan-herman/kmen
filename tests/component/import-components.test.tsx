@@ -137,6 +137,18 @@ describe("FileRow", () => {
     expect(screen.getByText(text)).toBeVisible();
   });
 
+  it("says a re-uploaded file was uploaded before, but not for the library's own stored files (M9 review m3)", () => {
+    const done = { kind: "done", importId: "imp", rowCount: 10, summary: null } as const;
+    row({ ...entry(done), duplicateUploadedAt: "2026-12-10T09:00:00Z" });
+    expect(screen.getByText(/^Tento soubor už byl nahrán 10\.\s12\.\s2026\.$/)).toBeVisible();
+  });
+
+  it("does not call a file loaded from the library a duplicate", () => {
+    const done = { kind: "done", importId: "imp", rowCount: 10, summary: null } as const;
+    row({ ...entry(done), duplicateUploadedAt: "2026-12-10T09:00:00Z", fromLibrary: true });
+    expect(screen.queryByText(/^Tento soubor už byl nahrán/)).toBeNull();
+  });
+
   it("offers a retry after a failure", async () => {
     const onRetry = vi.fn();
     row(entry({ kind: "failed", failure: { kind: "network" } }), { onRetry });

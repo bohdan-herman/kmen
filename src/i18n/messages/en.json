@@ -563,7 +563,8 @@
         "medium": "Medium",
         "low": "Low"
       }
-    }
+    },
+    "openExceptions": "Open exceptions"
   },
   "Lines": {
     "metaTitle": "Statement import",

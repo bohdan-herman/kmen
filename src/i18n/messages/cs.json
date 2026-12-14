@@ -563,7 +563,8 @@
         "medium": "Střední",
         "low": "Nízká"
       }
-    }
+    },
+    "openExceptions": "Otevřít výjimky"
   },
   "Lines": {
     "metaTitle": "Import výpisu",

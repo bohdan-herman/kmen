@@ -6,7 +6,8 @@ import { Switch } from "react-aria-components";
 
 import type { ParsedStatement } from "@/features/imports/parser";
 import { MAPPED_FIELDS, PREVIEW_ROWS } from "@/features/imports/schemas";
-import { formatMoneyMinor } from "@/shared/format";
+
+import { previewCell } from "./preview-cell";
 
 /** Fields shown in the preview, in reading order; only the ones the file maps. */
 const PREVIEW_FIELDS = MAPPED_FIELDS.filter((field) => field !== "clawbackFlag");
@@ -14,7 +15,7 @@ const PREVIEW_FIELDS = MAPPED_FIELDS.filter((field) => field !== "clawbackFlag")
 /**
  * The first 50 rows of a parsed file (04-screens §4): the field each column
  * maps to, the file's own header underneath when it differs, error rows
- * tinted and explained in place, amounts as parsed.
+ * tinted and explained in place, values as parsed with the raw cell beneath.
  */
 export function PreviewTable({ statement, label }: { statement: ParsedStatement; label: string }) {
   const t = useTranslations("Import");
@@ -60,15 +61,16 @@ export function PreviewTable({ statement, label }: { statement: ParsedStatement;
                 <tr key={`${row.sheet}-${row.sourceRow}`} className={`border-t border-line align-top ${error === null ? "" : "bg-danger-subtle"}`}>
                   <td className="px-2 py-1 text-right font-mono text-xs text-fg-subtle tabular-nums">{row.sourceRow}</td>
                   {fields.map((field) => {
-                    const money = field === "amount" && row.parsed !== null ? formatMoneyMinor(row.parsed.amountMinor, locale) : null;
-                    const kind = field === "kind" && row.parsed !== null ? t(`kinds.${row.parsed.kind}`) : null;
+                    const cell = previewCell(row, field, locale, (kind) => t(`kinds.${kind}`));
                     const bad = error?.field === field;
                     return (
                       <td
                         key={field}
-                        className={`max-w-56 truncate px-2 py-1 ${field === "amount" || field === "premiumBase" ? "text-right tabular-nums" : ""} ${field === "policyNumber" ? "font-mono" : ""} ${bad ? "text-danger-text" : ""}`}
+                        title={row.cells[field] === undefined || row.cells[field] === "" ? undefined : row.cells[field]}
+                        className={`max-w-56 px-2 py-1 ${field === "amount" || field === "premiumBase" ? "text-right tabular-nums" : ""} ${field === "policyNumber" ? "font-mono" : ""} ${bad ? "text-danger-text" : ""}`}
                       >
-                        {money ?? kind ?? row.cells[field] ?? ""}
+                        <span className="block truncate">{cell.value}</span>
+                        {cell.raw === null ? null : <span className="block truncate font-mono text-xs text-fg-muted">{cell.raw}</span>}
                       </td>
                     );
                   })}
