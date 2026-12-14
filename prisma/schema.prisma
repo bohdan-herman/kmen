@@ -923,6 +923,8 @@ model StatementLine {
   @@index([orgId, period, id])
   // Matching only revisits what is not matched yet.
   @@index([importId, matchStatus], where: raw("match_status <> 'matched'"), map: "statement_lines_unmatched_idx")
+  // Foreign key to policies(id): the check on deleting a policy (demo reset, organisation delete).
+  @@index([policyId])
   @@map("statement_lines")
   @@schema("public")
 }
@@ -976,6 +978,8 @@ model Exception {
   @@index([orgId, advisorId, status])
   @@index([importId])
   @@index([lineId])
+  // Foreign key to policies(id): the check on deleting a policy (demo reset, organisation delete).
+  @@index([policyId])
   @@map("exceptions")
   @@schema("public")
 }
@@ -1045,6 +1049,8 @@ model Adjustment {
 
   @@index([orgId, periodId])
   @@index([orgId, advisorId, periodId])
+  // Foreign key to policies(id): the check on deleting a policy (demo reset, organisation delete).
+  @@index([policyId])
   @@map("adjustments")
   @@schema("public")
 }
@@ -1080,6 +1086,8 @@ model DeadlineAction {
   @@index([orgId, status, dueOn])
   @@index([orgId, assigneeId, status])
   @@index([orgId, advisorId, status])
+  // Foreign key to policies(id): the check on deleting a policy (demo reset, organisation delete).
+  @@index([policyId])
   @@map("deadline_actions")
   @@schema("public")
 }
