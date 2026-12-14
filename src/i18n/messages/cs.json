@@ -360,7 +360,7 @@
     "importWaiting": "Importovat výpisy",
     "managersOnly": "Tuto část vidí jen manažeři.",
     "noInsurersTitle": "Nejdřív přidejte pojišťovny, se kterými spolupracujete.",
-    "noInsurersBody": "Přidávání pojišťoven zatím není k dispozici; výpisy se k nim pak budou řadit samy.",
+    "noInsurersBody": "Výpisy se k nim pak budou řadit samy. Aplikaci si můžete nejdřív vyzkoušet na ukázkové kanceláři.",
     "colInsurer": "Pojišťovna",
     "colDay": "Den",
     "previousMonths": "Starší měsíce",
@@ -391,7 +391,8 @@
     "periodClosed": "Měsíc {month} je uzavřený; změny jdou jen opravou v otevřeném období.",
     "sample": "ukázka",
     "openImport": "Otevřít import",
-    "matchedShare": "{share, number, ::percent .0} spárováno"
+    "matchedShare": "{share, number, ::percent .0} spárováno",
+    "addInsurer": "Přidat pojišťovnu"
   },
   "Import": {
     "title": "Importovat výpisy · {month}",
@@ -1229,8 +1230,7 @@
     "empty": {
       "title": "Kmen je prázdný.",
       "body": "Přidejte první smlouvu, nebo načtěte ukázkovou kancelář s 1 500 smlouvami.",
-      "loadSample": "Načíst ukázku",
-      "sampleLater": "Ukázková kancelář přijde s ukázkovými účty."
+      "loadSample": "Načíst ukázku"
     },
     "noResults": {
       "title": "Žádná smlouva neodpovídá filtrům: {filters}.",

@@ -5,7 +5,7 @@ import { Columns3, Expand, RotateCw, Search, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { type FormEvent, useCallback, useState, useTransition } from "react";
+import { type FormEvent, type ReactNode, useCallback, useState, useTransition } from "react";
 import { Button, Checkbox, Menu, MenuItem, MenuTrigger, Popover, ToggleButton, ToggleButtonGroup } from "react-aria-components";
 
 import { dateOf } from "@/shared/calendar-day";
@@ -49,6 +49,8 @@ interface BookScreenProps {
   totals: BookTotalsDto | null;
   options: BookOptionsDto;
   views: SavedViewDto[];
+  /** First run: *Nová smlouva* and the sample office, through the overview's sandbox action (M9 review M14); the page composes them. */
+  firstRunActions: ReactNode;
 }
 
 type LoadState = "idle" | "loading" | "error";
@@ -428,20 +430,10 @@ export function BookScreen(props: BookScreenProps) {
           </button>
         </div>
       ) : firstRun ? (
-        <div className="flex max-w-prose flex-col gap-3 py-8">
+        <div className="flex max-w-prose flex-col items-start gap-3 py-8">
           <p className="text-md font-semibold">{t("empty.title")}</p>
           <p className="text-sm text-fg-muted">{t("empty.body")}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href={`/app/${orgId}/book/new`} className={buttonClasses("primary")}>
-              {t("newPolicy")}
-            </Link>
-            <button type="button" disabled aria-describedby="sample-later" className={buttonClasses("secondary")}>
-              {t("empty.loadSample")}
-            </button>
-            <span id="sample-later" className="text-sm text-fg-muted">
-              {t("empty.sampleLater")}
-            </span>
-          </div>
+          {props.firstRunActions}
         </div>
       ) : noResults ? (
         <div className="flex max-w-prose flex-col gap-2 py-8">

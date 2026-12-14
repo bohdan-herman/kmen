@@ -55,6 +55,10 @@ test.describe("statement library (US-10)", () => {
     await openSection(page, "Výpisy");
     await expect(page).toHaveURL(new RegExp(`/app/${orgId}/statements$`));
     await expect(page.getByRole("heading", { name: "Nejdřív přidejte pojišťovny, se kterými spolupracujete." })).toBeVisible();
+    // M9 review M14: both ways forward, no interim copy.
+    await expect(page.getByRole("link", { name: "Přidat pojišťovnu" })).toHaveAttribute("href", `/app/${orgId}/settings/insurers?new=1`);
+    await expect(page.getByRole("button", { name: "Načíst ukázkovou kancelář" })).toBeEnabled();
+    await expect(page.getByText(/zatím není k dispozici/)).toHaveCount(0);
     await expectAccessible(page);
     expect(problems).toEqual([]);
   });

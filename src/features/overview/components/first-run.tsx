@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
 import { DemoSignInForm } from "@/features/demo/components/demo-panel";
+import { getSandboxCopy } from "@/features/demo/components/sandbox-copy";
 import { SandboxForm } from "@/features/demo/components/sandbox-form";
 import { buttonClasses, ICON } from "@/shared/ui/styles";
 
@@ -30,12 +31,7 @@ export async function FirstRun({ orgId, orgName, isOwner, demoEnabled }: { orgId
         </ol>
       </div>
       <SandboxForm
-        copy={{
-          load: t("loadSample"),
-          loading: t("loadingSample"),
-          note: t("sandboxNote"),
-          errors: { SANDBOX_CAP: t("sandboxCap"), RATE_LIMITED: t("sandboxRateLimited"), DEMO_LOCKED: t("sandboxDemoLocked"), FAILED: t("sandboxFailed") },
-        }}
+        copy={await getSandboxCopy()}
         capAction={demoEnabled ? <DemoSignInForm account="manager" label={t("openSharedDemo")} /> : null}
       >
         <Link href={`/app/${orgId}/settings/insurers?new=1`} className={buttonClasses("secondary", "md")}>

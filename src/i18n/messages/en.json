@@ -360,7 +360,7 @@
     "importWaiting": "Import statements",
     "managersOnly": "Only managers can see this section.",
     "noInsurersTitle": "First add the insurers you work with.",
-    "noInsurersBody": "Adding insurers is not available yet; statements will then be filed under them automatically.",
+    "noInsurersBody": "Statements will then be filed under them automatically. You can try the app on the sample office first.",
     "colInsurer": "Insurer",
     "colDay": "Day",
     "previousMonths": "Earlier months",
@@ -391,7 +391,8 @@
     "periodClosed": "{month} is closed; changes go in as adjustments in an open period.",
     "sample": "sample",
     "openImport": "Open import",
-    "matchedShare": "{share, number, ::percent .0} matched"
+    "matchedShare": "{share, number, ::percent .0} matched",
+    "addInsurer": "Add insurer"
   },
   "Import": {
     "title": "Import statements · {month}",
@@ -1229,8 +1230,7 @@
     "empty": {
       "title": "The book is empty.",
       "body": "Add your first policy, or load the sample office with 1,500 policies.",
-      "loadSample": "Load the sample",
-      "sampleLater": "The sample office arrives with the demo accounts."
+      "loadSample": "Load the sample"
     },
     "noResults": {
       "title": "No policy matches the filters: {filters}.",
