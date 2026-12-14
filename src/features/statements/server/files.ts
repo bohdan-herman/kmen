@@ -190,7 +190,10 @@ export async function openStatementDownload(db: Db, store: StatementStore, membe
 
 /**
  * Discards a file uploaded by mistake: its imports are marked discarded and
- * their lines deleted in one transaction; the R2 object is removed later by
+ * their lines deleted in one transaction, with every exception matching drew
+ * from them — the line-level ones go with their lines, and the import-level
+ * ones (missing payments) would otherwise stay open and block the period
+ * close (QA-52); the R2 object is removed later by
  * the maintenance job (`app.maintenance_discarded_files`). A closed period
  * refuses (PERIOD_CLOSED).
  */
@@ -211,6 +214,7 @@ export async function discardStatement(db: Db, member: MemberContext, raw: unkno
       }
       const imports = await tx.statementImport.findMany({ where: { fileId, orgId: member.orgId }, select: { id: true } });
       const importIds = imports.map((row) => row.id);
+      await tx.exception.deleteMany({ where: { orgId: member.orgId, importId: { in: importIds } } });
       await tx.statementLine.deleteMany({ where: { orgId: member.orgId, importId: { in: importIds } } });
       await tx.statementImport.updateMany({ where: { id: { in: importIds } }, data: { status: "discarded" } });
       await tx.statementFile.update({ where: { id: fileId }, data: { status: "discarded" }, select: { id: true } });
