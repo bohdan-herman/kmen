@@ -237,7 +237,8 @@
     "ownerOnly": "Only the organisation's owner can see this part. Ask them to change your role.",
     "rules": "Rules",
     "splits": "Advisor splits",
-    "insurers": "Insurers"
+    "insurers": "Insurers",
+    "templates": "Templates"
   },
   "Members": {
     "title": "Members",
@@ -1529,5 +1530,27 @@
     "show": "show",
     "filters": "Filters{count, plural, =0 {} other { (#)}}",
     "filtersTitle": "Filters"
+  },
+  "Templates": {
+    "title": "Templates",
+    "lead": "Column-mapping templates per insurer. Only a version no import used can be deleted.",
+    "empty": "No templates yet. They appear when you save a mapping while importing a statement.",
+    "columns": {
+      "name": "Name",
+      "version": "Version",
+      "created": "Saved",
+      "lastUsed": "Last used",
+      "imports": "Imports"
+    },
+    "never": "Never",
+    "inactive": "inactive",
+    "delete": "Delete",
+    "deleteLabel": "Delete template {name}, version {version}",
+    "deleteTitle": "Delete the template?",
+    "deleteBody": "Template {name}, version {version}, will be deleted. No import used it.",
+    "deleted": "Template deleted.",
+    "inUse": "An import has used this template meanwhile, so it cannot be deleted.",
+    "failed": "The template could not be deleted. Try again.",
+    "managersOnly": "Templates are managed by managers and the owner."
   }
 }

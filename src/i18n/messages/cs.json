@@ -237,7 +237,8 @@
     "ownerOnly": "Tuto část vidí jen vlastník organizace. Požádejte ho o změnu role.",
     "rules": "Pravidla",
     "splits": "Podíly poradců",
-    "insurers": "Pojišťovny"
+    "insurers": "Pojišťovny",
+    "templates": "Šablony"
   },
   "Members": {
     "title": "Členové",
@@ -1529,5 +1530,27 @@
     "show": "zobrazit",
     "filters": "Filtry{count, plural, =0 {} other { (#)}}",
     "filtersTitle": "Filtry"
+  },
+  "Templates": {
+    "title": "Šablony",
+    "lead": "Šablony mapování sloupců podle pojišťoven. Smazat jde jen verze, kterou nepoužil žádný import.",
+    "empty": "Zatím žádné šablony. Vzniknou, když při importu výpisu uložíte mapování.",
+    "columns": {
+      "name": "Název",
+      "version": "Verze",
+      "created": "Uložena",
+      "lastUsed": "Naposledy použita",
+      "imports": "Importy"
+    },
+    "never": "Nepoužita",
+    "inactive": "neaktivní",
+    "delete": "Smazat",
+    "deleteLabel": "Smazat šablonu {name}, verzi {version}",
+    "deleteTitle": "Smazat šablonu?",
+    "deleteBody": "Šablona {name}, verze {version}, se smaže. Žádný import ji nepoužil.",
+    "deleted": "Šablona je smazaná.",
+    "inUse": "Šablonu mezitím použil import, smazat ji nejde.",
+    "failed": "Šablonu se nepodařilo smazat. Zkuste to znovu.",
+    "managersOnly": "Šablony spravují manažeři a vlastník."
   }
 }

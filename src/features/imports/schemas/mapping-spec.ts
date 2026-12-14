@@ -118,3 +118,9 @@ export const saveMappingTemplateInput = z.strictObject({
   name: z.string().trim().min(1).max(80),
   spec: mappingSpecSchema,
 });
+
+/** Settings › Šablony: delete one unused version (04-screens §11). */
+export const deleteMappingTemplateInput = z.strictObject({
+  orgId: z.uuid(),
+  templateId: z.uuid(),
+});

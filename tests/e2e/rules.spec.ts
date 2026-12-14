@@ -30,3 +30,21 @@ test("a manager sees each insurer's rules in plain words, tries a number and swi
   await expectAccessible(page);
   expect(problems).toEqual([]);
 });
+
+test("a manager sees each insurer's mapping templates and deletes one no import used (QA-51)", async ({ page, problems }) => {
+  const orgId = await signUp(page, { name: "Petra Dvořáková", org: "Javor & Partneři s.r.o.", email: uniqueEmail("templates") });
+  await seedInsurers(orgId);
+  await page.goto(`/app/${orgId}/settings/templates`);
+  await expect(page.getByRole("heading", { level: 1, name: "Šablony" })).toBeVisible();
+  await expectAccessible(page);
+
+  const skalni = page.getByRole("region", { name: /Skalní pojišťovna/ });
+  await expect(skalni.getByRole("row").nth(1)).toContainText("Nepoužita");
+  await skalni.getByRole("button", { name: /^Smazat šablonu .*, verzi 1$/ }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Smazat šablonu?" });
+  await expectAccessible(page);
+  await dialog.getByRole("button", { name: "Smazat" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Šablona je smazaná." })).toBeVisible();
+  await expect(skalni).toBeHidden();
+  expect(problems).toEqual([]);
+});

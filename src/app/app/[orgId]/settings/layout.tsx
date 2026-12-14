@@ -14,6 +14,7 @@ export default async function SettingsLayout({ children, params }: LayoutProps<"
     ...(member.role === "owner" ? [{ href: `${base}/members`, label: t("members") }] : []),
     ...(member.role === "advisor" ? [] : [{ href: `${base}/insurers`, label: t("insurers") }]),
     ...(member.role === "advisor" ? [] : [{ href: `${base}/rules`, label: t("rules") }]),
+    ...(member.role === "advisor" ? [] : [{ href: `${base}/templates`, label: t("templates") }]),
     ...(member.role === "advisor" ? [] : [{ href: `${base}/splits`, label: t("splits") }]),
     { href: `${base}/profile`, label: t("profile") },
     ...(member.role === "owner" && member.orgKind !== "demo" ? [{ href: `${base}/organization`, label: t("organization") }] : []),

@@ -8,8 +8,8 @@ describeTableIsolation("mapping_templates", {
     run: async (tx, id) => (await tx.mappingTemplate.updateMany({ where: { id }, data: { isDefault: true } })).count,
     allowed: { owner: ["x"], manager: ["x"] },
   },
-  // Templates are versioned, never deleted while imports refer to them.
-  remove: { run: async (tx, id) => (await tx.mappingTemplate.deleteMany({ where: { id } })).count, allowed: {} },
+  // Managers delete a version no import refers to (Settings › Šablony); the seeded one is unused.
+  remove: { run: async (tx, id) => (await tx.mappingTemplate.deleteMany({ where: { id } })).count, allowed: { owner: ["x"], manager: ["x"] } },
   insert: {
     run: (tx, s) =>
       tx.mappingTemplate.create({
