@@ -57,6 +57,7 @@ function inbox(groups: GroupDto[], overrides: Partial<InboxDto> = {}): InboxDto 
     period: "2026-11",
     periods: ["2026-11"],
     periodClosed: false,
+    periodEnded: true,
     isManager: true,
     openCount: groups.reduce((sum, item) => sum + item.count, 0),
     missingMinor: 0,
@@ -310,6 +311,18 @@ describe("InboxScreen", () => {
     unmount();
     renderInbox(inbox([], { hasImports: false }));
     expect(screen.getByRole("link", { name: "Importovat výpisy" })).toHaveAttribute("href", `/app/${ORG}/statements/import`);
+  });
+
+  it("offers to close only a month that has ended, and no inbox zero before the month's first statement (M9 review M16)", () => {
+    renderInbox(inbox([], { periodEnded: false }));
+    expect(screen.getByText("Žádné otevřené výjimky.")).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Uzavřít/ })).toBeNull();
+    cleanup();
+    renderInbox(inbox([], { period: "2026-12", totalLines: 0, periodEnded: false }));
+    expect(screen.queryByText("Žádné otevřené výjimky.")).toBeNull();
+    expect(screen.getByText("Výjimky vznikají při párování výpisů. Za prosinec 2026 zatím nebyl importován žádný.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Importovat výpisy" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: /Uzavřít/ })).toBeNull();
   });
 
   it("hides decisions in a closed period", async () => {

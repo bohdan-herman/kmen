@@ -47,12 +47,13 @@ export function InboxStatus({ inbox, openCount, rematching, query, orgId }: { in
   }
 
   let body;
-  if (!inbox.hasImports) {
+  if (!inbox.hasImports || (inbox.isManager && inbox.totalLines === 0 && !filtered)) {
+    // Inbox zero only for a month that has lines; before its first statement the next step is the import (M9 review M16).
     body = (
       <div className="flex max-w-prose flex-col items-start gap-2">
         <InboxIcon size={20} {...ICON} className="text-fg-subtle" />
         <h2 className="text-md font-semibold">{t("firstRun.title")}</h2>
-        <p className="text-sm text-fg-muted">{t("firstRun.body")}</p>
+        <p className="text-sm text-fg-muted">{inbox.hasImports ? t("firstRun.noLines", { month }) : t("firstRun.body")}</p>
         <Link href={`/app/${orgId}/statements/import`} className={buttonClasses("primary")}>
           {t("firstRun.action")}
         </Link>
@@ -80,7 +81,7 @@ export function InboxStatus({ inbox, openCount, rematching, query, orgId }: { in
         <h2 className="text-md font-semibold">{t("zero.title")}</h2>
         <p className="text-sm text-fg-muted">{t("zero.body", { lines: formatCount(inbox.totalLines, locale), month })}</p>
         {summary.length === 0 ? null : <p className="text-sm text-fg-muted">{summary.join(" · ")}</p>}
-        {inbox.periodClosed ? null : (
+        {inbox.periodClosed || !inbox.periodEnded ? null : (
           <Link href={`/app/${orgId}/periods?month=${inbox.period}`} className={buttonClasses("primary")}>
             {t("zero.close", { month })}
           </Link>

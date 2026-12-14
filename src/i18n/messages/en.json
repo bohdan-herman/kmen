@@ -893,7 +893,8 @@
     "firstRun": {
       "title": "No exceptions yet",
       "body": "Exceptions come from matching statements. No statement has been imported yet.",
-      "action": "Import statements"
+      "action": "Import statements",
+      "noLines": "Exceptions come from matching statements. None has been imported for {month} yet."
     },
     "noResults": "No exception matches the filters.",
     "zero": {

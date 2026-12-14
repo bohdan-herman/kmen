@@ -6,6 +6,7 @@ import type { ExceptionResolution, Prisma, ProductLine } from "@/server/db/gener
 import { type Tx, withUserTx } from "@/server/db/tx";
 import { fail, ok, type Result } from "@/server/errors";
 import { foldCzech, likeLiteral } from "@/server/search/text";
+import { todayInPrague } from "@/shared/calendar-day";
 import { type NormalizationRule } from "@/shared/policy-key";
 
 import { EXCEPTION_KINDS, groupPageInput, type InboxExceptionKind, type InboxQuery, ruleSchema } from "../schemas";
@@ -71,6 +72,8 @@ export interface InboxDto {
   period: string;
   periods: string[];
   periodClosed: boolean;
+  /** The month is over (Prague time): only then can it be closed (04 §6, M9 review M16). */
+  periodEnded: boolean;
   isManager: boolean;
   openCount: number;
   missingMinor: number;
@@ -222,6 +225,23 @@ export async function groupRows(tx: Tx, member: MemberContext, where: Prisma.Exc
   return { rows: page.map((record) => toRow(record, member)), nextAfter: records.length > take ? (page.at(-1)?.id ?? null) : null };
 }
 
+/**
+ * The period the inbox opens on (M9 review M16): the oldest open period
+ * that has statements or exceptions — the one with work — else the newest
+ * open period; without periods, the latest month with exceptions.
+ */
+async function defaultPeriod(tx: Tx, orgId: string): Promise<string | null> {
+  // RLS hides imports from advisors: for them the work is their own exceptions.
+  const [withWork] = await tx.$queryRaw<{ month: Date }[]>`
+    SELECT p.month FROM public.periods p
+    WHERE p.org_id = ${orgId}::uuid AND p.status <> 'closed'
+      AND (EXISTS (SELECT 1 FROM public.statement_imports i WHERE i.org_id = p.org_id AND i.period = p.month AND i.status NOT IN ('discarded', 'failed'))
+           OR EXISTS (SELECT 1 FROM public.exceptions x WHERE x.org_id = p.org_id AND x.period = p.month))
+    ORDER BY p.month LIMIT 1`;
+  const open = withWork ?? (await tx.period.findFirst({ where: { orgId, status: { not: "closed" } }, orderBy: { month: "desc" }, select: { month: true } }));
+  return open === null ? latestPeriod(tx, orgId) : open.month.toISOString().slice(0, 7);
+}
+
 async function latestPeriod(tx: Tx, orgId: string): Promise<string | null> {
   const open = await tx.exception.findFirst({ where: { orgId, status: "open" }, orderBy: { period: "desc" }, select: { period: true } });
   if (open !== null) {
@@ -233,7 +253,8 @@ async function latestPeriod(tx: Tx, orgId: string): Promise<string | null> {
 
 export async function getInbox(db: Db, member: MemberContext, query: InboxQuery): Promise<Result<InboxDto>> {
   return withUserTx(db, member, async (tx): Promise<Result<InboxDto>> => {
-    const period = query.period ?? (await latestPeriod(tx, member.orgId)) ?? new Date().toISOString().slice(0, 7);
+    const currentMonth = todayInPrague().slice(0, 7);
+    const period = query.period ?? (await defaultPeriod(tx, member.orgId)) ?? currentMonth;
     const search = await inboxSearch(tx, query.q);
     const where = inboxWhere(member, period, query, search);
     const manager = isManager(member);
@@ -302,6 +323,7 @@ export async function getInbox(db: Db, member: MemberContext, query: InboxQuery)
       period,
       periods: [...new Set([period, ...periodRows.map((row) => row.period.toISOString().slice(0, 7))])].sort().reverse(),
       periodClosed: periodRow?.status === "closed",
+      periodEnded: period < currentMonth,
       isManager: manager,
       openCount,
       missingMinor: -groups.filter((group) => group.kind === "missing_payment").reduce((sum, group) => sum + (group.moneyMinor ?? 0), 0),

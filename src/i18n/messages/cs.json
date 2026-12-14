@@ -893,7 +893,8 @@
     "firstRun": {
       "title": "Zatím žádné výjimky",
       "body": "Výjimky vznikají při párování výpisů. Zatím nebyl importován žádný.",
-      "action": "Importovat výpisy"
+      "action": "Importovat výpisy",
+      "noLines": "Výjimky vznikají při párování výpisů. Za {month} zatím nebyl importován žádný."
     },
     "noResults": "Žádná výjimka neodpovídá filtrům.",
     "zero": {
