@@ -59,6 +59,28 @@ async function bindAdvisor(tx: Tx, member: MemberContext, input: CreateInvitatio
   return existing?.id ?? "INVALID";
 }
 
+/**
+ * The identity a revoked invitation was bound to leaves the pickers when
+ * nothing uses it — no login, no client, no policy, no other pending
+ * invitation (QA-50). Identities are never deleted (payouts reference them),
+ * so it is deactivated; one with a book stays as it is.
+ */
+async function retireUnusedAdvisor(tx: Tx, member: MemberContext, advisorId: string): Promise<void> {
+  await tx.advisor.updateMany({
+    where: {
+      id: advisorId,
+      orgId: member.orgId,
+      isHouse: false,
+      active: true,
+      memberships: { none: {} },
+      clients: { none: {} },
+      policies: { none: {} },
+      invitations: { none: {} },
+    },
+    data: { active: false },
+  });
+}
+
 /** Creates a single-use invitation link (owner only, US-02). */
 export async function createInvitation(
   db: Db,
@@ -141,13 +163,21 @@ export async function revokeInvitation(db: Db, member: MemberContext, raw: unkno
     return fail("DEMO_LOCKED");
   }
   const revoked = await withUserTx(db, member, async (tx) => {
+    const invitation = await tx.invitation.findFirst({
+      where: { id: input.data.invitationId, orgId: member.orgId, acceptedAt: null },
+      select: { advisorId: true },
+    });
     const { count } = await tx.invitation.deleteMany({
       where: { id: input.data.invitationId, orgId: member.orgId, acceptedAt: null },
     });
-    if (count === 1) {
-      await recordAudit(tx, member, { action: "member.invite_revoke", subjectType: "invitation", subjectId: input.data.invitationId });
+    if (count !== 1) {
+      return false;
     }
-    return count === 1;
+    if (invitation?.advisorId != null) {
+      await retireUnusedAdvisor(tx, member, invitation.advisorId);
+    }
+    await recordAudit(tx, member, { action: "member.invite_revoke", subjectType: "invitation", subjectId: input.data.invitationId });
+    return true;
   });
   return revoked ? ok(null) : fail("NOT_FOUND");
 }

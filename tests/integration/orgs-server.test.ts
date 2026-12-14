@@ -233,4 +233,21 @@ describe("invitations", () => {
     expect(await revokeInvitation(db(), memberCtx(ownerX, orgX, "owner"), { invitationId: id })).toEqual({ ok: false, code: "NOT_FOUND" });
     expect(await h.owner().invitation.count({ where: { id: theirId } })).toBe(1);
   });
+
+  it("retires the unused identity of a revoked advisor invitation, never one with a book (QA-50)", async () => {
+    const { ownerX, orgX } = h.world();
+    const owner = memberCtx(ownerX, orgX, "owner");
+    const fresh = await createInvitation(db(), owner, { role: "advisor", newAdvisorName: "Nepoužitý Poradce" }, APP_URL);
+    const freshId = fresh.ok ? fresh.value.invitationId : "";
+    const unused = await h.owner().invitation.findUniqueOrThrow({ where: { id: freshId }, select: { advisorId: true } });
+    expect(await revokeInvitation(db(), owner, { invitationId: freshId })).toEqual({ ok: true, value: null });
+    expect(await h.owner().advisor.findUniqueOrThrow({ where: { id: unused.advisorId ?? "" }, select: { active: true } })).toEqual({ active: false });
+
+    // An unlinked identity that already holds clients keeps them and stays active.
+    const withBook = await h.owner().advisor.create({ data: { orgId: orgX, displayName: "Poradce s klienty" } });
+    await h.owner().client.create({ data: { orgId: orgX, advisorId: withBook.id, kind: "person", displayName: "Klient Poradce" } });
+    const bound = await createInvitation(db(), owner, { role: "advisor", advisorId: withBook.id }, APP_URL);
+    expect(await revokeInvitation(db(), owner, { invitationId: bound.ok ? bound.value.invitationId : "" })).toEqual({ ok: true, value: null });
+    expect(await h.owner().advisor.findUniqueOrThrow({ where: { id: withBook.id }, select: { active: true } })).toEqual({ active: true });
+  });
 });
