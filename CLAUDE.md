@@ -241,6 +241,28 @@ the milestone recorded · threat items of the milestone closed in
 - Local workerd runs the queue consumer in the same process as the pages, one
   batch at a time: queue-heavy e2e journeys slow each other down on a busy machine
   (`--workers=2` if the 11-file imports time out); production does not share that.
+- Tenant quotas live in DB triggers (`tenant_quotas` migration): per org kind
+  (standard / demo / sandbox) files, bytes and lines; 5 organisations and 1 live
+  sandbox per user. They answer `QUOTA_EXCEEDED` / `SANDBOX_EXISTS`; a test that
+  needs more rows than a sandbox allows must use a standard org. The daily Cron
+  warns above 70 % of the 1 GB Neon Free storage (`app.maintenance_database_bytes()`).
+- `statement_files.r2_key` must start with `org/<org_id>/` (CHECK): fixtures use
+  `org/${orgId}/statements/…`, never another prefix.
+- `clients.display_name` has the ICU collation `cs-CZ-x-icu`: `ORDER BY` it is Czech
+  order with no `COLLATE` in queries. People are stored surname first.
+- Sessions end 30 days after sign-in whatever the activity
+  (`SESSION_ABSOLUTE_LIFETIME_MS` in `getRequestContext`); sign-in also has a
+  per-account limit (10 per 10 min, `auth.rate_limits` key `signin-account:<sha256>`)
+  that the shared demo accounts skip.
+- Workers invocation logs are off (`observability.logs.invocation_logs: false`):
+  request URLs never reach Cloudflare's log store; only our allowlisted `log.*` lines do.
+- LIKE searches go through `likeLiteral()` (`src/server/search/text.ts`) and names
+  compare folded (`foldCzech`); Prisma's `contains` does not escape `%` and `_`.
+- Clawback expectations leave the deadlines when the month they were due in is
+  closed; the overview's *Termíny tento týden* counts today–Sunday only and
+  *Chybějící provize* = open, awake missing payments (the inbox's *chybí*).
+- The theme (*Systém / Světlý / Tmavý*) is the `kmen-theme` cookie, rendered as
+  `<html data-theme>` by the root layout; the client sets it at once on change.
 - E2E: give each test its own `cf-connecting-ip` (`asDistinctClient`) or the
   per-IP auth limits (3 sign-ins per 10 s) trip; server actions that redirect
   navigate client-side (no `load` event) — assert with `toHaveURL`.
