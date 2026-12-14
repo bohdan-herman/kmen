@@ -77,7 +77,13 @@ export const manualMatchInput = z.strictObject({
   policyId: z.uuid(),
 });
 
+/**
+ * "Make it a rule" under the inbox's period and filters: the server counts
+ * the group the way the inbox showed it (QA-11). Without a period, the
+ * group's latest month with open rows.
+ */
 export const createRuleInput = z.strictObject({
+  ...inboxQuery.shape,
   orgId: z.uuid(),
   groupKey: z.string().min(1).max(200),
   /** The count the manager saw in the preview; the server answers CONFLICT if the group changed since. */

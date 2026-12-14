@@ -314,7 +314,7 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
     const groupKey = entry.group.groupKey;
     setRematching((current) => new Set(current).add(groupKey));
     startTransition(async () => {
-      const result = await actions.createRule({ orgId, groupKey, expectedCount: entry.group.count });
+      const result = await actions.createRule({ ...query, orgId, period: inbox.period, groupKey, expectedCount: entry.group.count });
       if (result.ok) {
         toast({ tone: "success", message: t("toasts.ruleCreated", { count: result.value.lineCount }) });
         setAnnouncement(t("announce.rule", { count: result.value.lineCount }));

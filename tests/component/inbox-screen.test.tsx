@@ -292,7 +292,8 @@ describe("InboxScreen", () => {
     const dialog = await screen.findByRole("alertdialog", { name: "Vytvořit pravidlo" });
     expect(dialog).toHaveTextContent("Pravidlo by spárovalo 140 z 140 řádků. Bude platit i pro další výpisy pojišťovny Lipová.");
     await user.click(within(dialog).getByRole("button", { name: "Vytvořit pravidlo" }));
-    expect(given.createRule).toHaveBeenCalledWith({ orgId: ORG, groupKey: "unknown_policy:rule:x", expectedCount: 140 });
+    // With the period and filters the count was shown under (QA-11).
+    expect(given.createRule).toHaveBeenCalledWith({ orgId: ORG, period: "2026-11", groupKey: "unknown_policy:rule:x", expectedCount: 140 });
     expect(await screen.findByText("Přepárovávám…")).toBeVisible();
   });
 

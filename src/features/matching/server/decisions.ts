@@ -15,6 +15,7 @@ import {
   assignInput,
   confirmInput,
   createRuleInput,
+  type InboxQuery,
   manualMatchInput,
   policySearchInput,
   rematchJobKey,
@@ -24,6 +25,7 @@ import {
   snoozeInput,
 } from "../schemas";
 import { ruleGroupKey } from "../suggest-rules";
+import { inboxSearch, inboxWhere } from "./inbox";
 
 /**
  * The inbox's decisions (US-22…24, architecture §9.2). Every bulk change
@@ -359,9 +361,14 @@ export async function createRuleFromGroup(db: Db, member: MemberContext, input: 
     return fail("NOT_FOUND");
   }
   const { groupKey, expectedCount } = parsed.data;
+  const query: InboxQuery = parsed.data;
   return guarded(() =>
     withUserTx(db, member, async (tx): Promise<Result<RuleCreated>> => {
-      const sample = await tx.exception.findFirst({ where: { orgId: member.orgId, groupKey, status: "open" }, select: { insurerId: true, detail: true } });
+      const sample = await tx.exception.findFirst({
+        where: { orgId: member.orgId, groupKey, status: "open" },
+        orderBy: { period: "desc" },
+        select: { insurerId: true, detail: true, period: true },
+      });
       if (sample === null) {
         return fail("NOT_FOUND");
       }
@@ -374,11 +381,21 @@ export async function createRuleFromGroup(db: Db, member: MemberContext, input: 
       if (!rules.success || ruleGroupKey(sample.insurerId, rules.data) !== groupKey) {
         return fail("VALIDATION", { groupKey: ["no_suggestion"] });
       }
-      const count = await tx.exception.count({ where: { orgId: member.orgId, groupKey, status: "open" } });
+      // The rows the inbox showed: its period and filters, awake rows only (QA-11).
+      const period = query.period ?? sample.period.toISOString().slice(0, 7);
+      const shown = inboxWhere(member, period, query, await inboxSearch(tx, query.q));
+      const count = await tx.exception.count({ where: { AND: [shown, { groupKey }] } });
       if (count !== expectedCount) {
         return fail("CONFLICT");
       }
       await tx.$queryRaw`SELECT id FROM public.insurers WHERE id = ${sample.insurerId}::uuid FOR UPDATE`;
+      // A double submit or a retry before the re-match job ran: the rules are already there (QA-14).
+      const existing = await tx.normalizationRule.count({
+        where: { orgId: member.orgId, insurerId: sample.insurerId, active: true, OR: rules.data.map((rule) => ({ op: rule.op, arg: rule.arg })) },
+      });
+      if (existing >= rules.data.length) {
+        return fail("CONFLICT");
+      }
       const last = await tx.normalizationRule.findFirst({ where: { orgId: member.orgId, insurerId: sample.insurerId }, orderBy: { position: "desc" }, select: { position: true } });
       await tx.normalizationRule.createMany({
         data: rules.data.map((rule, index) => ({
