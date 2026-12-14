@@ -203,6 +203,24 @@ Missing commission found* · *Welcome to Kmen.*
 *„Nejbližší: 14. 1. (výpověď)“*; 15 insurers → *15 / 15*; missing commission
 `1 234 567,00 Kč` fits (figure blocks ≥ 200 px).
 
+*Changed in the M9 review (2026-12-10):*
+- **No counter animation** on the figures and **no *„stav k 14:02“* label**
+  offline (accepted deviation): the figures change between visits, not in
+  place, so a count-up explains nothing; offline, the banner already says the
+  page is not live.
+- **Period block:** *Období listopad 2026 · Otevřené · 96,9 % spárováno* +
+  [Otevřít období] (`secondary`). The close action lives on the period page
+  (§9.2, enabled even with open exceptions — the dialog offers the choice) and
+  in the inbox-zero sentence above; "disabled with a reason" contradicted §9.2.
+- **Tento týden** counts due dates from Monday to Sunday of the current week
+  only. Overdue items are a second line under the figure (*„+ 439 po termínu“*,
+  link to *Termíny* filtered to overdue) and never fill the five rows. The
+  advisor's *Nejbližší termín* is the earliest **upcoming** actionable deadline
+  (renewal send-by first), never an overdue clawback expectation.
+- **Chybějící provize** is the sum of missing payments — the same number as the
+  inbox's *chybí* (docs/04 §3: 41 200 Kč); shortfalls from amount mismatches
+  go to a muted line under it (*„+ 1 756,55 Kč v rozdílech částek“*).
+
 ---
 
 ## 3. Statements (Výpisy) — library grid
@@ -374,6 +392,13 @@ The preview re-validates on every change (< 100 ms, worker). Errors are next
 to the column they concern. AI suggestion states: [03 §32](03-components.md#32-ai-mapping-suggestion-m8--the-only-ai-in-the-product).
 Phone: one column at a time (swipe-free *Předchozí / Další sloupec* buttons).
 
+*M9 review (2026-12-10, accepted):* [Navrhnout mapování] is the first element of
+the dialog **body**, directly above its disclosure sentence (*„Odešle záhlaví a
+10 anonymizovaných řádků …“* + [Co se odešle?]), not in the header — the header
+cannot hold the sentence, and the button must not be separated from it.
+Required-field messages are a neutral checklist (*„Ještě chybí: Číslo smlouvy,
+Částka.“*, `text-fg-muted`) until the first *Uložit šablonu*, then errors.
+
 ---
 
 ## 5. Import summary and statement lines (Řádky)
@@ -471,6 +496,26 @@ above the tab bar.
 | Missing payments | *Vybrat skupinu* → *Do reklamace* | adds to the insurer's claim list; [Exportovat reklamaci (CSV)] appears in the group header |
 | Suggested matches | *Potvrdit vybrané návrhy* | shows similarity (*jméno 0,82 · pojistné −1,2 %*) per row |
 | Duplicates | *Vybrat skupinu* → *Není problém* | resolution `not_an_issue` |
+
+*M9 review (2026-12-10):*
+- **Long groups (accepted deviation).** Each group renders its first 9 rows and
+  *„Zobrazit všech 140 · dalších 131“* loads the rest (keyset) instead of a
+  virtualised list; fine up to the 1 000-item bulk limit. **Selection is never
+  limited to rendered rows:** `Shift+x` and *Vybrat skupinu* select the group by
+  its key and the current filters; the bulk bar shows the group's full count and
+  sum (*„37 vybraných · 41 200,00 Kč“*).
+- **Split (accepted):** fixed list width 40 % (min 420 px), no draggable divider
+  in the MVP; both panes fill the height below the toolbar and scroll on their own.
+- **Phone (unchanged, required):** compact header, *Filtry (n)* sheet, detail
+  full-screen with the sticky decision row.
+- **Primary decision per kind:** missing payment, amount mismatch → *Do
+  reklamace*; unexpected clawback → *Rozporovat* (claim); unknown policy with a
+  candidate → *Spárovat s …* (resolution *Spárováno ručně*), without one →
+  *Založit smlouvu*; suggested match → *Potvrdit návrh*; duplicate → *Není
+  problém*. The rule (*Vytvořit pravidlo R*) stays the group-level primary.
+- **Default period:** the oldest open period that has statements or exceptions,
+  otherwise the newest open one; *Uzavřít …* is offered only for a month that
+  has ended.
 
 **Resolutions** (the `e` menu, digits as shortcuts): `1` Spárováno ručně ·
 `2` Rozdíl přijat · `3` Do reklamace · `4` Odepsat · `5` Není problém. Notes
@@ -586,6 +631,14 @@ validation messages:
 Notice deadline and send-by recompute live under the period fields with the
 rule citation, so the user sees the consequence before saving.
 
+*M9 review (2026-12-10, accepted):* the policy form uses native `<select>` and
+`<input type="date">` (better pickers on phones, nothing styled inline under the
+CSP). Native date fields show the **browser's** format, so each carries a
+description with the Czech example (*„např. 12. 11. 2024“*). Policy detail is a
+**page** (`/book/[policyId]`) with a back link on all widths; the 480 px side
+panel is a later enhancement. A missing or foreign policy renders the 404 inside
+the app shell with *„Smlouva nenalezena.“*
+
 **States**
 
 | State | Spec |
@@ -633,6 +686,11 @@ toggle (segmented).
 **Edge:** company names up to 160 chars; a person with 40 policies; clients
 without policies (ended) in `fg-muted`.
 
+*M9 review (2026-12-10, accepted):* client detail is a **page**
+(`/clients/[clientId]`: name, kind · advisor, [Upravit klienta], the client's
+policies as a list linking to each policy) instead of a side panel. Lists show
+people surname first (*Kučerová Hana*) and sort by surname.
+
 ---
 
 ## 9. Periods and payouts (Období a výplaty)
@@ -645,6 +703,12 @@ action:** *Uzavřít listopad 2026* (only for the oldest open period).
 1440 table: Období · Stav (*Otevřené / Uzavírá se… / Uzavřené*) · Výpisy
 (11/11) · Spárováno (96,9 %) · Otevřené výjimky · Provize celkem · Výplaty
 poradcům · Uzavřela · Datum. 375: cards per period.
+
+*M9 review (2026-12-10):* the list's primary *Uzavřít listopad 2026* links to
+the period page with the close dialog already open (`?close=1`), so the totals
+behind it are visible; one press, not two. On phones the period page's payouts
+are cards (advisor + *K výplatě* on the first line, *Provize · Storna · Úpravy*
+muted below), never a table wider than the screen.
 
 ### 9.2 Period detail and close (US-40)
 
@@ -882,6 +946,30 @@ Profil), the sub-navigation is not rendered.
   invitations. Copy, lifetime and session handling follow the architect's
   answer to the open security question; the sign-in sentence of §1 depends on
   this action existing.
+
+### 11.2 Advisor splits (Podíly poradců) — written from the build in the M9 review
+
+**Purpose:** set each advisor's share of the commission from a given month.
+Owners and managers; advisors do not see the section.
+
+- **Table** (`max-w-form` is not used — it is a table): *Poradce* (`font-medium`)
+  · *Podíl teď* (right-aligned, `tabular-nums`, `40 %`) · *Historie* (muted,
+  newest first: *„60 % od ledna 2026 · 55 % od července 2024“*). The house
+  advisor (owner's own book) is not listed: the house keeps the remainder.
+  Phone: cards (name + current share on one line, history below).
+- **Form *Nový podíl*** under the table: *Poradce* (select), *Podíl (%)*
+  (0–100, up to two decimals, `inputmode="decimal"`), *Platí od* — a select of
+  months from the oldest **open** period onward (*listopad 2026, prosinec
+  2026, …*), not a native month input; description *„Nejdřív od listopadu 2026
+  — starší období jsou uzavřená.“* [Uložit podíl] (`primary`).
+- **Copy:** months after *od* are genitive (*od ledna 2019*, *od listopadu
+  2026*), 02 §10 *date in sentence*. Success inline under the form, with the
+  name in the nominative so no declension of names is needed: *„Uloženo: Jana
+  Horáková · 45 % od prosince 2026.“*
+- **States:** empty (no advisors) *„Zatím žádní poradci. Vzniknou s pozvánkou
+  poradce.“* [Pozvat]; demo: form disabled with *„V ukázce nelze měnit podíly.“*;
+  a share for a closed month is refused with the description's sentence as the
+  error; offline disables *Uložit*.
 
 ---
 
