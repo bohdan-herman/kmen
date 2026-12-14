@@ -57,10 +57,8 @@ const email = `context-${randomUUID()}@example.com`;
 const context = await import("@/server/auth/context");
 const { createAuth } = await import("@/server/auth/better-auth");
 
-beforeAll(async () => {
-  appDb = createAppDb();
-  db.current = appDb;
-  const env = parseServerEnv({
+function envForTests() {
+  return parseServerEnv({
     APP_ENV: "local",
     APP_URL: ORIGIN,
     HYPERDRIVE: { connectionString: appDatabaseUrl() },
@@ -72,7 +70,12 @@ beforeAll(async () => {
     STATEMENTS: new MemoryBucket().asBinding(),
     JOBS: new FakeQueue().asBinding(),
   });
-  const auth = createAuth(appDb, env);
+}
+
+beforeAll(async () => {
+  appDb = createAppDb();
+  db.current = appDb;
+  const auth = createAuth(appDb, envForTests());
   const response = await auth.api.signUpEmail({ body: { name: "Kontext", email, password: "kůň skáče přes 3 ploty" }, asResponse: true });
   cookie = response.headers.getSetCookie().find((value) => value.includes("session_token="))?.split(";")[0] ?? "";
   userId = (await owner.user.findUniqueOrThrow({ where: { email } })).id;
@@ -97,6 +100,21 @@ describe("request context", () => {
     expect(await context.getRequestContext()).toBeNull();
     as(true);
     expect(await context.getRequestContext()).toEqual({ userId, email, requestId: "ray-1" });
+  });
+
+  it("refuses and deletes a session older than 30 days even though it was used and refreshed (SEC-10)", async () => {
+    const auth = createAuth(appDb, envForTests());
+    const response = await auth.api.signInEmail({ body: { email, password: "kůň skáče přes 3 ploty" }, asResponse: true });
+    const second = response.headers.getSetCookie().find((value) => value.includes("session_token="))?.split(";")[0] ?? "";
+    const token = decodeURIComponent(second.split("=")[1] ?? "").split(".")[0] ?? "";
+    const row = await owner.session.findFirstOrThrow({ where: { token } });
+    request.headers = new Headers({ cookie: second });
+    expect(await context.getRequestContext()).toMatchObject({ userId });
+
+    // Signed in 31 days ago, refreshed yesterday: still idle-valid, but past the absolute lifetime.
+    await owner.session.update({ where: { id: row.id }, data: { createdAt: new Date(Date.now() - 31 * 86_400_000), expiresAt: new Date(Date.now() + 6 * 86_400_000) } });
+    expect(await context.getRequestContext()).toBeNull();
+    expect(await owner.session.count({ where: { id: row.id } })).toBe(0);
   });
 
   it("requireUser sends a visitor without a session to sign-in, coming back afterwards", async () => {

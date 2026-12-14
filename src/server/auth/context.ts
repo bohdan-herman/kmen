@@ -41,12 +41,26 @@ export async function requestId(): Promise<string> {
 }
 
 /**
+ * A session slides while it is used (7 days idle, better-auth.ts) but never
+ * outlives 30 days from sign-in (SEC-10, ASVS V3.3.2).
+ */
+export const SESSION_ABSOLUTE_LIFETIME_MS = 30 * 86_400_000;
+
+/**
  * The signed-in user, verified against `auth.sessions` on every request (no
  * cookie cache), or null. Never trusts the proxy's cookie check (T-AZ-01).
+ * A session past its absolute lifetime is deleted and counts as none.
  */
 export const getRequestContext = cache(async (): Promise<SessionUser | null> => {
   const session = await getAuth().api.getSession({ headers: await headers() });
-  return session === null ? null : { userId: session.user.id, email: session.user.email, requestId: await requestId() };
+  if (session === null) {
+    return null;
+  }
+  if (Date.now() - session.session.createdAt.getTime() > SESSION_ABSOLUTE_LIFETIME_MS) {
+    await getDb().session.deleteMany({ where: { id: session.session.id } });
+    return null;
+  }
+  return { userId: session.user.id, email: session.user.email, requestId: await requestId() };
 });
 
 /** Pages: the signed-in user, or a redirect to sign-in that comes back here. */
