@@ -20,7 +20,7 @@ test.describe("book (US-30)", () => {
     await page.goto(`/app/${orgId}/book`);
     const grid = page.getByRole("grid", { name: "Kmen" });
     await expect(grid).toBeVisible();
-    await expect(page.getByText(/z 150 smluv/)).toBeVisible();
+    await expect(page.getByText("150 smluv", { exact: true })).toBeVisible();
     // Virtualised: far fewer rows in the DOM than loaded.
     expect(await grid.getByRole("row").count()).toBeLessThan(80);
     await expectAccessible(page);
@@ -110,6 +110,9 @@ test.describe("isolation in the UI (US-02 demo step 1:35)", () => {
     const houseOnly = policyIds.filter((_, index) => index % 2 === 0);
     const response = await advisor.goto(`/app/${orgId}/book/${houseOnly[0] ?? ""}`);
     expect(response?.status()).toBe(404);
+    // Inside the shell, with the object's sentence and the way back (M9 review m15).
+    await expect(advisor.getByRole("heading", { name: "Smlouva nenalezena." })).toBeVisible();
+    await expect(advisor.getByRole("link", { name: "Zpět do kmene" })).toHaveAttribute("href", `/app/${orgId}/book`);
     // seedBook deals clients to the house and Tomáš in turn: of three, only 0001 is his.
     await advisor.goto(`/app/${orgId}/clients?q=Testov%C3%A1`);
     const rows = advisor.getByRole("table").getByRole("rowgroup").nth(1).getByRole("row");

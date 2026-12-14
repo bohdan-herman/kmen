@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { StatementDropZone } from "@/features/imports/components/dropzone";
 import { FileRow } from "@/features/imports/components/file-row";
 import { type FileEntry, type FilePhase, newEntry } from "@/features/imports/components/import-state";
 import { MapperDialog, sampleLabels } from "@/features/imports/components/mapper-dialog";
@@ -136,6 +137,18 @@ describe("FileRow", () => {
     expect(screen.getByText(text)).toBeVisible();
   });
 
+  it("says a re-uploaded file was uploaded before, but not for the library's own stored files (M9 review m3)", () => {
+    const done = { kind: "done", importId: "imp", rowCount: 10, summary: null } as const;
+    row({ ...entry(done), duplicateUploadedAt: "2026-12-10T09:00:00Z" });
+    expect(screen.getByText(/^Tento soubor už byl nahrán 10\.\s12\.\s2026\.$/)).toBeVisible();
+  });
+
+  it("does not call a file loaded from the library a duplicate", () => {
+    const done = { kind: "done", importId: "imp", rowCount: 10, summary: null } as const;
+    row({ ...entry(done), duplicateUploadedAt: "2026-12-10T09:00:00Z", fromLibrary: true });
+    expect(screen.queryByText(/^Tento soubor už byl nahrán/)).toBeNull();
+  });
+
   it("offers a retry after a failure", async () => {
     const onRetry = vi.fn();
     row(entry({ kind: "failed", failure: { kind: "network" } }), { onRetry });
@@ -190,8 +203,11 @@ describe("MapperDialog (04-screens §4.1)", () => {
   it("needs an insurer and the required fields before anything is checked or saved", async () => {
     const { preview } = mapper();
     expect(screen.getByRole("dialog", { name: "Namapovat sloupce — UNSEEN_LAYOUT.csv" })).toBeVisible();
-    expect(screen.getByText("Vyberte pojišťovnu, ke které šablona patří.")).toBeVisible();
-    expect(screen.getByText(/^Chybí povinné pole: Číslo smlouvy, Částka\.$/)).toBeVisible();
+    // A neutral checklist, not red errors before any input (M9 review m12), and a preview status from the start.
+    const missing = screen.getByText("Ještě chybí: pojišťovna, číslo smlouvy, částka.");
+    expect(missing).toBeVisible();
+    expect(missing).not.toHaveClass("text-danger-text");
+    expect(screen.getByTestId("mapper-preview")).toHaveTextContent("Náhled se ukáže, až bude vše vybrané.");
     expect(screen.getByRole("button", { name: "Uložit šablonu" })).toBeDisabled();
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(preview).not.toHaveBeenCalled();
@@ -236,5 +252,29 @@ describe("MapperDialog (04-screens §4.1)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Uložit šablonu" }));
     expect(await screen.findByText("Šablonu se nepodařilo uložit. Zkuste to znovu.")).toBeVisible();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+});
+
+describe("StatementDropZone", () => {
+  it("opens the picker from its button and never shows the browser's file input (M9 review M1)", async () => {
+    const user = userEvent.setup();
+    const onFiles = vi.fn();
+    const { container } = wrap(<StatementDropZone onFiles={onFiles} compact={false} />);
+    const inputs = Array.from(container.querySelectorAll<HTMLInputElement>("input[type=file]"));
+    expect(inputs.length).toBeGreaterThan(0);
+    for (const input of inputs) {
+      expect(input).toHaveClass("hidden");
+      expect(input).not.toHaveAttribute("style");
+      expect(input).toHaveAttribute("tabindex", "-1");
+    }
+    const [first] = inputs;
+    if (first === undefined) throw new Error("no file input");
+    const click = vi.spyOn(first, "click");
+    await user.click(screen.getAllByRole("button", { name: "Vybrat soubory" })[0] ?? document.body);
+    expect(click).toHaveBeenCalledTimes(1);
+    const file = new File(["a;b"], "Lipova_2026-11.csv", { type: "text/csv" });
+    await user.upload(first, file);
+    expect(onFiles).toHaveBeenCalledWith([file]);
+    expect(first.value).toBe("");
   });
 });

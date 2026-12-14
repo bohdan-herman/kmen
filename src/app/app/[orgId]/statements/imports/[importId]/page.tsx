@@ -1,3 +1,4 @@
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -9,7 +10,7 @@ import { getImportView, importViewQuery } from "@/features/matching/server/impor
 import { requireMembership } from "@/server/auth/context";
 import { getDb } from "@/server/db/client";
 import { PermissionMessage } from "@/shared/ui/permission-message";
-import { buttonClasses } from "@/shared/ui/styles";
+import { buttonClasses, ICON } from "@/shared/ui/styles";
 
 export async function generateMetadata() {
   const t = await getTranslations("Lines");
@@ -45,7 +46,8 @@ export default async function ImportSummaryPage({ params, searchParams }: PagePr
   return (
     <div className="flex flex-col gap-6">
       {matching ? <RefreshWhileMatching /> : null}
-      <Link href={`/app/${orgId}/statements?month=${facts.month}`} className={buttonClasses("link", "sm")}>
+      <Link href={`/app/${orgId}/statements?month=${facts.month}`} className={`${buttonClasses("ghost", "sm")} self-start`}>
+        <ChevronLeft size={16} {...ICON} />
         {t("back")}
       </Link>
       <ImportHeader
@@ -69,7 +71,7 @@ export default async function ImportSummaryPage({ params, searchParams }: PagePr
             )}
           </nav>
         </section>
-        {selected === null ? null : <ExplanationPanel line={selected} closeHref={withQuery("")} />}
+        {selected === null ? null : <ExplanationPanel line={selected} month={facts.month} closeHref={withQuery("")} />}
       </div>
     </div>
   );

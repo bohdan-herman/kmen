@@ -9,7 +9,8 @@ import { buttonClasses, ICON } from "@/shared/ui/styles";
 
 import { ruleSentence } from "../../explain";
 import type { InboxExceptionKind } from "../../schemas";
-import type { InboxRowDto } from "../../server/inbox";
+import type { InboxDto, InboxRowDto } from "../../server/inbox";
+import { ClaimsMenu } from "./claims-menu";
 import type { ListGroup } from "./inbox-model";
 
 /**
@@ -56,6 +57,9 @@ interface InboxListProps {
   onCheck: (id: string, event: MouseEvent) => void;
   onRule: (group: ListGroup) => void;
   onMore: (group: ListGroup) => void;
+  /** The period's claims, exported from the missing-payment group header (04 §6). */
+  claims: InboxDto["claims"];
+  claimsHref: (insurerId: string) => string;
 }
 
 function GroupTitle({ entry }: { entry: ListGroup }) {
@@ -128,6 +132,7 @@ export function InboxList(props: InboxListProps) {
   const tl = useTranslations("Lines");
   const locale = useLocale();
   const total = props.groups.reduce((sum, entry) => sum + entry.group.count, 0);
+  const firstMissing = props.groups.find((entry) => entry.group.kind === "missing_payment");
   return (
     // Focus stays on the grid; the active row is its active descendant (the keys are the screen's, 04-screens §6).
     <div
@@ -137,6 +142,7 @@ export function InboxList(props: InboxListProps) {
       aria-rowcount={total}
       aria-multiselectable="true"
       aria-activedescendant={props.activeId === null ? undefined : `exception-${props.activeId}`}
+      data-inbox-grid
       className="bg-sunken pb-20 md:pb-16"
     >
       {props.groups.map((entry) => {
@@ -173,6 +179,7 @@ export function InboxList(props: InboxListProps) {
                         : t("groupDelta", { amount: formatMoneyMinor(group.moneyMinor, locale) })}
                     </span>
                   )}
+                  {group.kind === "missing_payment" && entry === firstMissing ? <ClaimsMenu claims={props.claims} href={props.claimsHref} /> : null}
                 </div>
                 {group.rule === null ? null : (
                   <div className="flex items-center gap-3 px-3 pb-2.5 pl-9 md:px-4 md:pl-10">

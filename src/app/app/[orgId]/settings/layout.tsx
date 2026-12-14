@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 
 import { NavLink } from "@/features/orgs/components/nav-link";
+import { SettingsNav } from "@/features/orgs/components/settings-nav";
 import { requireMembership } from "@/server/auth/context";
 
 /** Settings (04-screens §11): sub-navigation by role — members and organisation for the owner, rules and splits for managers, profile for everyone. */
@@ -24,11 +25,11 @@ export default async function SettingsLayout({ children, params }: LayoutProps<"
   }
   return (
     <div className="flex flex-col gap-6 xl:flex-row xl:gap-8">
-      <nav aria-label={t("sections")} className="-mx-1 flex shrink-0 gap-1 overflow-x-auto px-1 xl:mx-0 xl:w-48 xl:flex-col xl:px-0">
+      <SettingsNav label={t("sections")}>
         {sections.map((section) => (
           <NavLink key={section.href} href={section.href} label={section.label} variant="sidebar" icon={null} />
         ))}
-      </nav>
+      </SettingsNav>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );

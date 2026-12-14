@@ -24,7 +24,22 @@
   "NotFound": {
     "title": "Page not found.",
     "body": "The link is wrong, or you don't have access to this part.",
-    "action": "Go to overview"
+    "action": "Go to overview",
+    "inShell": {
+      "body": "It may have been deleted, or you don't have access to it.",
+      "generic": "Page not found.",
+      "policy": "Policy not found.",
+      "client": "Client not found.",
+      "period": "Period not found.",
+      "import": "Import not found.",
+      "back": {
+        "overview": "Go to overview",
+        "book": "Back to the book",
+        "clients": "Back to clients",
+        "periods": "Back to periods",
+        "statements": "Back to statements"
+      }
+    }
   },
   "Error": {
     "title": "Something broke on our side.",
@@ -99,7 +114,10 @@
     "payouts": "Payouts",
     "book": "Book",
     "clients": "Clients",
-    "deadlines": "Deadlines"
+    "deadlines": "Deadlines",
+    "more": "More",
+    "moreNav": "More sections",
+    "close": "Close"
   },
   "Overview": {
     "title": "Overview",
@@ -360,7 +378,7 @@
     "importWaiting": "Import statements",
     "managersOnly": "Only managers can see this section.",
     "noInsurersTitle": "First add the insurers you work with.",
-    "noInsurersBody": "Adding insurers is not available yet; statements will then be filed under them automatically.",
+    "noInsurersBody": "Statements will then be filed under them automatically. You can try the app on the sample office first.",
     "colInsurer": "Insurer",
     "colDay": "Day",
     "previousMonths": "Earlier months",
@@ -391,7 +409,9 @@
     "periodClosed": "{month} is closed; changes go in as adjustments in an open period.",
     "sample": "sample",
     "openImport": "Open import",
-    "matchedShare": "{share, number, ::percent .0} matched"
+    "matchedShare": "{share, number, ::percent .0} matched",
+    "addInsurer": "Add insurer",
+    "importCount": "Import {count, plural, one {# statement} other {# statements}}"
   },
   "Import": {
     "title": "Import statements · {month}",
@@ -530,13 +550,13 @@
       "kindCode": "Value “{code}” means",
       "flagYes": "Clawback is marked by",
       "templateName": "Template name",
-      "missing": "Required field missing: {fields}.",
       "previewLine": "Preview: {rows} · {errors, plural, =0 {no errors} one {# with errors} other {# with errors}}",
       "checking": "Checking…",
       "save": "Save template",
       "saving": "Saving…",
       "saveFailed": "The template could not be saved. Try again.",
-      "needsInsurer": "Choose the insurer the template belongs to."
+      "stillMissing": "Still missing: {items}.",
+      "previewPending": "The preview appears once everything is chosen."
     },
     "summaryPending": "{rows} uploaded. Matching continues in the background — see the result in Statements.",
     "summaryMatched": "{rows} · {matched} matched · {exceptions} in {groups, plural, one {# group} other {# groups}}",
@@ -564,12 +584,13 @@
         "medium": "Medium",
         "low": "Low"
       }
-    }
+    },
+    "openExceptions": "Open exceptions"
   },
   "Lines": {
     "metaTitle": "Statement import",
     "managersOnly": "Only managers can see this part.",
-    "back": "← Back to statements",
+    "back": "Back to statements",
     "title": "{insurer} · {month}",
     "rows": "{count, plural, one {# line} other {# lines}}",
     "matchedShare": "{share} matched",
@@ -591,7 +612,7 @@
     "whyLine": "Why line {line} looks like this",
     "whyException": "Why this exception is here",
     "policy": "Policy in the book: {number}",
-    "rawCaption": "The line as it is in the file",
+    "rawCaption": "Values from the file",
     "columns": {
       "policy": "Policy number",
       "client": "Client",
@@ -675,7 +696,6 @@
     "failed": "The change could not be saved. The rules are as they were.",
     "testLabel": "Try a policy number",
     "testHint": "Type a number as the statement writes it to see its key.",
-    "testResult": "{raw} → {key}",
     "noKey": "(empty key)"
   },
   "Inbox": {
@@ -696,7 +716,9 @@
       "nobody": "Nobody",
       "clear": "Clear filters",
       "search": "Search",
-      "searchLabel": "Search client or policy number"
+      "searchLabel": "Search client or policy number",
+      "button": "Filters{count, plural, =0 {} other { (#)}}",
+      "title": "Filters"
     },
     "snoozedView": "Snoozed ({count})",
     "openView": "Back to open",
@@ -811,7 +833,8 @@
       "ruleCreated": "Done: rule created, {count} lines are being re-matched.",
       "error": "Error: the change could not be saved. Try again.",
       "periodClosed": "Error: the period is closed.",
-      "groupChanged": "Error: the group changed in the meantime. We reloaded it."
+      "groupChanged": "Error: the group changed in the meantime. We reloaded it.",
+      "claimed": "{count, plural, one {# exception} other {# exceptions}} added to the claim."
     },
     "close": "Close",
     "cancel": "Cancel",
@@ -880,7 +903,10 @@
     },
     "managersOnly": "Only managers see this part.",
     "errorTitle": "The exceptions could not be loaded.",
-    "errorBody": "Try again in a moment."
+    "errorBody": "Try again in a moment.",
+    "matchWith": "Match with {number}",
+    "createPolicy": "Create policy",
+    "dispute": "Dispute"
   },
   "Ledger": {
     "toasts": "Notifications",
@@ -951,7 +977,8 @@
       "preview": "Advisor payouts (preview)",
       "noAdvisors": "Nobody has matched commission in this period yet.",
       "house": "{name} (house)",
-      "linesOf": "Lines of {name}"
+      "linesOf": "Lines of {name}",
+      "cardBreakdown": "Commission {commission} · clawbacks {clawbacks} · adjustments {adjustments}"
     },
     "close": {
       "open": "Close period",
@@ -1081,7 +1108,7 @@
     "windowOption": "Notice ≤ {days} days",
     "clearFilter": "Clear filter: {name}",
     "clearFilters": "Clear filters",
-    "count": "{shown} of {total, plural, one {# policy} other {# policies}}",
+    "count": "{total, plural, one {# policy} other {# policies}}",
     "countUnknown": "— policies",
     "countRetry": "Load the count again",
     "footer": "{count, plural, one {# policy} other {# policies}} · total premium {premium}",
@@ -1222,8 +1249,7 @@
     "empty": {
       "title": "The book is empty.",
       "body": "Add your first policy, or load the sample office with 1,500 policies.",
-      "loadSample": "Load the sample",
-      "sampleLater": "The sample office arrives with the demo accounts."
+      "loadSample": "Load the sample"
     },
     "noResults": {
       "title": "No policy matches the filters: {filters}.",
@@ -1256,7 +1282,8 @@
       "openDuplicate": "Open it",
       "versionConflict": "Someone else changed this policy meanwhile. Open it again and repeat your changes.",
       "failed": "The policy could not be saved. Try again.",
-      "noInsurers": "Add an insurer first in Settings › Insurers."
+      "noInsurers": "Add an insurer first in Settings › Insurers.",
+      "dateHint": "For example {example}"
     },
     "fields": {
       "policyNumber": "Policy number",
@@ -1299,7 +1326,9 @@
       "ico_checksum": "This company ID has an invalid checksum.",
       "ico_person": "Only companies have a company ID.",
       "email_invalid": "Enter an e-mail like name@domain.com.",
-      "phone_invalid": "Enter the phone in digits, e.g. +420 601 123 456."
+      "phone_invalid": "Enter the phone in digits, e.g. +420 601 123 456.",
+      "product_required": "Choose a product.",
+      "end_reason_required": "Choose why the policy ended."
     },
     "clientKinds": {
       "person": "Person",
@@ -1311,7 +1340,8 @@
       "email": "E-mail",
       "phone": "Phone"
     },
-    "clientKindLabel": "Client type"
+    "clientKindLabel": "Client type",
+    "loadedMore": "{loaded} loaded · loading more…"
   },
   "Clients": {
     "title": "Clients",
@@ -1445,7 +1475,7 @@
       "today": "today",
       "tomorrow": "tomorrow",
       "inDays": "in {count, plural, one {# day} other {# days}}",
-      "overdue": "overdue by {count, plural, one {# day} other {# days}}"
+      "overdue": "{count, plural, one {# day} other {# days}} late"
     },
     "sentences": {
       "renewal": "Send notice: {client}",
@@ -1492,6 +1522,12 @@
     "noResults": "No deadline matches the filters.",
     "nothingThisWeek": "Nothing this week.",
     "nothingThisWeekNearest": "Nothing this week. Next: {date} — {what}.",
-    "loadFailed": "Deadlines could not be loaded."
+    "loadFailed": "Deadlines could not be loaded.",
+    "showAll": "Show all {count}",
+    "loadMore": "Load more",
+    "overdueSummary": "Overdue {count}",
+    "show": "show",
+    "filters": "Filters{count, plural, =0 {} other { (#)}}",
+    "filtersTitle": "Filters"
   }
 }

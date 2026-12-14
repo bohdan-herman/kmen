@@ -1,8 +1,10 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Building2, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 
+import { getSandboxCopy } from "@/features/demo/components/sandbox-copy";
+import { SandboxForm } from "@/features/demo/components/sandbox-form";
 import { LibraryGrid } from "@/features/statements/components/library-grid";
 import { libraryMonthSchema } from "@/features/statements/schemas";
 import { discardStatementAction } from "@/features/statements/server/actions";
@@ -54,7 +56,7 @@ export default async function StatementsPage({ params, searchParams }: PageProps
             </Link>
             {waiting > 0 ? (
               <Link href={`${importHref}&waiting=1`} className={buttonClasses("primary")}>
-                {t("importWaiting")} ({waiting})
+                {t("importCount", { count: waiting })}
               </Link>
             ) : null}
           </div>
@@ -62,9 +64,20 @@ export default async function StatementsPage({ params, searchParams }: PageProps
       </div>
 
       {noInsurers ? (
-        <section className="flex max-w-prose flex-col gap-2 rounded-lg border border-line p-6">
+        // 03 §20 empty state, no card (M9 review M14): the real setup and the sample side by side.
+        <section className="flex max-w-prose flex-col items-start gap-3 py-8">
+          <Building2 size={20} {...ICON} className="text-fg-subtle" />
           <h2 className="text-md font-semibold">{t("noInsurersTitle")}</h2>
           <p className="text-sm text-fg-muted">{t("noInsurersBody")}</p>
+          <SandboxForm
+            copy={await getSandboxCopy()}
+            tone="secondary"
+            lead={
+              <Link href={`/app/${orgId}/settings/insurers?new=1`} className={buttonClasses("primary")}>
+                {t("addInsurer")}
+              </Link>
+            }
+          />
         </section>
       ) : (
         <section aria-label={t("title")} className="flex flex-col gap-3">

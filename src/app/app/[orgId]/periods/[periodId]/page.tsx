@@ -18,8 +18,8 @@ export async function generateMetadata() {
 const ACTIONS = { close: closePeriodAction, createAdjustment: createAdjustmentAction };
 
 /** A period's detail and close (04-screens §9.2, US-40): managers; an unknown id is a 404. */
-export default async function PeriodPage({ params }: PageProps<"/app/[orgId]/periods/[periodId]">) {
-  const { orgId, periodId } = await params;
+export default async function PeriodPage({ params, searchParams }: PageProps<"/app/[orgId]/periods/[periodId]">) {
+  const [{ orgId, periodId }, query] = await Promise.all([params, searchParams]);
   const member = await requireMembership(orgId, `/app/${orgId}/periods/${periodId}`);
   if (member.role === "advisor") {
     redirect(`/app/${orgId}/payouts`);
@@ -36,7 +36,7 @@ export default async function PeriodPage({ params }: PageProps<"/app/[orgId]/per
   }
   return (
     <NextIntlClientProvider messages={{ Ledger: messages.Ledger, Common: messages.Common }}>
-      <PeriodDetail orgId={orgId} detail={detail.value} actions={ACTIONS} />
+      <PeriodDetail orgId={orgId} detail={detail.value} actions={ACTIONS} openClose={query.close === "1"} />
       <LedgerToasts />
     </NextIntlClientProvider>
   );

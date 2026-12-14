@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
@@ -8,7 +9,7 @@ import { Button } from "react-aria-components";
 import type { ChosenMapping, InsurerHint, TemplateCandidate } from "@/features/imports/parser";
 import type { Encoding, MappingSpec } from "@/features/imports/schemas";
 import { formatMoneyMinor } from "@/shared/format";
-import { buttonClasses } from "@/shared/ui/styles";
+import { buttonClasses, ICON } from "@/shared/ui/styles";
 import { useHydrated } from "@/shared/ui/use-hydrated";
 
 import { StatementDropZone } from "./dropzone";
@@ -72,7 +73,8 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
   // Module workers exist in every current browser; the check only runs after hydration (no `Worker` on the server).
   const supported = !useHydrated() || typeof Worker !== "undefined";
   const [mapping, setMapping] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
+  /** Files in the running import: the button keeps its count while they leave the ready state (M9 review m3). */
+  const [running, setRunning] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const parser = useRef<ParserClient | null>(null);
 
@@ -86,9 +88,9 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
   }, []);
 
   const readFiles = useCallback(
-    (files: File[]) => {
+    (files: File[], fromLibrary = false) => {
       const client = parser.current;
-      const entries = files.map((file) => newEntry(file, crypto.randomUUID(), crypto.randomUUID()));
+      const entries = files.map((file) => newEntry(file, crypto.randomUUID(), crypto.randomUUID(), fromLibrary));
       dispatch({ type: "add", entries });
       if (client === null) {
         return;
@@ -123,7 +125,12 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
         const response = await fetch(`/api/files/${fileId}?orgId=${encodeURIComponent(orgId)}`, { credentials: "same-origin" });
         return response.ok ? new File([await response.blob()], name) : null;
       }),
-    ).then((files) => readFiles(files.filter((file): file is File => file !== null)));
+    ).then((files) =>
+      readFiles(
+        files.filter((file): file is File => file !== null),
+        true,
+      ),
+    );
   }, [waiting, orgId, readFiles]);
 
   const remap = useCallback(async (id: string, chosen: ChosenMapping | null, encoding: Encoding | null) => {
@@ -210,22 +217,25 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
   );
 
   const importAll = useCallback(async () => {
-    setRunning(true);
+    const importable = state.files.filter(isImportable);
+    setRunning(importable.length);
     const waits: (() => Promise<void>)[] = [];
-    for (const entry of state.files.filter(isImportable)) {
+    for (const entry of importable) {
       waits.push(await upload(entry));
     }
     for (const wait of waits) {
       await wait();
     }
-    setRunning(false);
+    setRunning(null);
   }, [state.files, upload]);
 
   const totals = importTotals(state.files);
   const focused = state.files.find((entry) => entry.id === state.focusedId) ?? null;
   const mappingEntry = state.files.find((entry) => entry.id === mapping) ?? null;
   const doneFiles = state.files.filter((entry) => entry.phase.kind === "done");
-  const busy = running || state.files.some(isBusy);
+  const busy = running !== null || state.files.some(isBusy);
+  // After an import the summary leads; the header button returns only when new files are ready (M9 review M3).
+  const summaryShown = doneFiles.length > 0 && !busy;
 
   // ⌘↵ / Ctrl+↵ imports; `m` maps the focused file (04-screens §4 keyboard).
   useEffect(() => {
@@ -275,21 +285,23 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h1 className="text-xl font-semibold">{t("title", { month: monthLabel })}</h1>
-        <div className="flex gap-2">
-          <Link href={libraryHref} className={buttonClasses("secondary")}>
-            {t("cancel")}
-          </Link>
-          <Button className={buttonClasses("primary")} isDisabled={totals.files === 0 || busy} onPress={() => void importAll()} aria-busy={running}>
-            {t("importCount", { count: totals.files })}
-          </Button>
-        </div>
+        {summaryShown && totals.files === 0 ? null : (
+          <div className="flex gap-2">
+            <Link href={libraryHref} className={buttonClasses("secondary")}>
+              {t("cancel")}
+            </Link>
+            <Button className={buttonClasses("primary")} isDisabled={totals.files === 0 || busy} onPress={() => void importAll()} aria-busy={running !== null}>
+              {t("importCount", { count: running ?? totals.files })}
+            </Button>
+          </div>
+        )}
       </div>
 
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
 
-      {doneFiles.length > 0 && !busy ? <ImportSummary files={doneFiles} insurers={insurers} libraryHref={libraryHref} importsHref={importsHref} /> : null}
+      {summaryShown ? <ImportSummary files={doneFiles} insurers={insurers} libraryHref={libraryHref} importsHref={importsHref} inboxHref={`/app/${orgId}/exceptions?period=${month}`} /> : null}
 
       {state.files.length === 0 ? (
         <StatementDropZone onFiles={readFiles} compact={false} />
@@ -328,9 +340,11 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
                 />
               ))}
             </ul>
-            <p className="text-sm text-fg-muted tabular-nums">
-              {t("totals", { rows: t("rows", { count: totals.rows }), amount: formatMoneyMinor(totals.amountMinor, locale) })}
-            </p>
+            {totals.files === 0 && doneFiles.length > 0 ? null : (
+              <p className="text-sm text-fg-muted tabular-nums">
+                {t("totals", { rows: t("rows", { count: totals.rows }), amount: formatMoneyMinor(totals.amountMinor, locale) })}
+              </p>
+            )}
             <StatementDropZone onFiles={readFiles} compact isDisabled={busy} />
           </section>
 
@@ -440,57 +454,66 @@ function FocusedFacts({ entry, templates }: { entry: FileEntry; templates: Templ
  * numbers and a link to its summary. Files still matching in the background
  * are listed without numbers.
  */
-function ImportSummary({ files, insurers, libraryHref, importsHref }: { files: FileEntry[]; insurers: InsurerHint[]; libraryHref: string; importsHref: string }) {
+function ImportSummary({ files, insurers, libraryHref, importsHref, inboxHref }: { files: FileEntry[]; insurers: InsurerHint[]; libraryHref: string; importsHref: string; inboxHref: string }) {
   const t = useTranslations("Import");
   const locale = useLocale();
   const percent = new Intl.NumberFormat(locale === "cs" ? "cs-CZ" : "en-GB", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const done = files.flatMap((entry) => (entry.phase.kind === "done" ? [{ entry, phase: entry.phase }] : []));
   const summaries = done.flatMap(({ phase }) => (phase.summary === null ? [] : [phase.summary]));
   const total: MatchSummary | null = summaries.length === 0 ? null : combineSummaries(summaries);
+  // Canvas surface with a hairline; the colour is on the check only (01 §5, M9 review M3).
   return (
-    <section aria-labelledby="import-summary-title" className="flex flex-col gap-3 rounded-lg border border-success-line bg-success-subtle p-4">
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <h2 id="import-summary-title" className="text-md font-semibold text-success-text tabular-nums">
-          {total === null
-            ? t("summaryPending", { rows: t("rows", { count: done.reduce((sum, item) => sum + item.phase.rowCount, 0) }) })
-            : t("summaryMatched", {
-                rows: t("rows", { count: total.totalLines }),
-                matched: percent.format(matchedShare(total)),
-                exceptions: t("exceptions", { count: total.exceptionCount }),
-                groups: total.groupKeys.length,
-              })}
-        </h2>
-        <Link href={libraryHref} className={buttonClasses("secondary", "sm")}>
+    <section aria-labelledby="import-summary-title" className="flex flex-col gap-3 rounded-lg border border-line bg-canvas p-4">
+      <h2 id="import-summary-title" className="flex items-start gap-2 text-md font-semibold tabular-nums">
+        <Check size={20} {...ICON} className="shrink-0 text-success-text" />
+        {total === null
+          ? t("summaryPending", { rows: t("rows", { count: done.reduce((sum, item) => sum + item.phase.rowCount, 0) }) })
+          : t("summaryMatched", {
+              rows: t("rows", { count: total.totalLines }),
+              matched: percent.format(matchedShare(total)),
+              exceptions: t("exceptions", { count: total.exceptionCount }),
+              groups: total.groupKeys.length,
+            })}
+      </h2>
+      <div className="flex flex-wrap gap-2">
+        {total === null || total.exceptionCount > 0 ? (
+          <Link href={inboxHref} className={buttonClasses("primary")}>
+            {t("openExceptions")}
+          </Link>
+        ) : null}
+        <Link href={libraryHref} className={buttonClasses("secondary")}>
           {t("openLibrary")}
         </Link>
       </div>
-      <table className="w-full text-sm">
-        <caption className="sr-only">{t("summaryTable")}</caption>
-        <thead className="text-left text-fg-muted">
-          <tr>
-            <th scope="col" className="py-1 font-medium">{t("summaryFile")}</th>
-            <th scope="col" className="py-1 text-right font-medium">{t("summaryMatchedShare")}</th>
-            <th scope="col" className="py-1 text-right font-medium">{t("summaryExceptions")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {done.map(({ entry, phase }) => {
-            const code = insurers.find((item) => item.id === entry.parsed?.statement.insurerId)?.shortCode ?? "";
-            return (
-              <tr key={entry.id} className="border-t border-success-line">
-                <td className="py-1">
-                  <Link href={`${importsHref}/${phase.importId}`} className="text-fg underline-offset-2 hover:underline">
-                    <span className="mr-2 font-mono text-xs text-fg-muted">{code}</span>
-                    {entry.name}
-                  </Link>
-                </td>
-                <td className="py-1 text-right tabular-nums">{phase.summary === null ? t("stepMatchingLater") : percent.format(matchedShare(phase.summary))}</td>
-                <td className="py-1 text-right tabular-nums">{phase.summary === null ? "—" : phase.summary.exceptionCount}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="min-w-0 overflow-x-auto">
+        <table className="w-full text-sm">
+          <caption className="sr-only">{t("summaryTable")}</caption>
+          <thead className="text-left text-fg-muted">
+            <tr>
+              <th scope="col" className="py-1 font-medium">{t("summaryFile")}</th>
+              <th scope="col" className="py-1 text-right font-medium">{t("summaryMatchedShare")}</th>
+              <th scope="col" className="py-1 text-right font-medium">{t("summaryExceptions")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {done.map(({ entry, phase }) => {
+              const code = insurers.find((item) => item.id === entry.parsed?.statement.insurerId)?.shortCode ?? "";
+              return (
+                <tr key={entry.id} className="border-t border-line">
+                  <td className="py-1">
+                    <Link href={`${importsHref}/${phase.importId}`} className="text-fg underline-offset-2 hover:underline">
+                      <span className="mr-2 font-mono text-xs text-fg-muted">{code}</span>
+                      {entry.name}
+                    </Link>
+                  </td>
+                  <td className="py-1 text-right tabular-nums">{phase.summary === null ? t("stepMatchingLater") : percent.format(matchedShare(phase.summary))}</td>
+                  <td className="py-1 text-right tabular-nums">{phase.summary === null ? "—" : phase.summary.exceptionCount}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

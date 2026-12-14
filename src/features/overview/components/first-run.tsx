@@ -2,6 +2,7 @@ import { Building2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
 
+import { getSandboxCopy } from "@/features/demo/components/sandbox-copy";
 import { DemoSignInForm } from "@/features/demo/components/demo-sign-in-form";
 import { SandboxForm } from "@/features/demo/components/sandbox-form";
 import { getServerEnv } from "@/server/env";
@@ -32,12 +33,7 @@ export async function FirstRun({ orgId, orgName, isOwner, demoEnabled }: { orgId
         </ol>
       </div>
       <SandboxForm
-        copy={{
-          load: t("loadSample"),
-          loading: t("loadingSample"),
-          note: t("sandboxNote"),
-          errors: { SANDBOX_CAP: t("sandboxCap"), SANDBOX_EXISTS: t("sandboxExists"), RATE_LIMITED: t("sandboxRateLimited"), DEMO_LOCKED: t("sandboxDemoLocked"), FAILED: t("sandboxFailed") },
-        }}
+        copy={await getSandboxCopy()}
         capAction={demoEnabled ? <DemoSignInForm account="manager" label={t("openSharedDemo")} turnstile={turnstile} /> : null}
       >
         <Link href={`/app/${orgId}/settings/insurers?new=1`} className={buttonClasses("secondary", "md")}>

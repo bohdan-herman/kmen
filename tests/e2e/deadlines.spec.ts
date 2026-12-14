@@ -30,6 +30,11 @@ test("an advisor sees only own deadlines, marks one done and undoes it", async (
 
   await advisor.goto(`/app/${orgId}/deadlines`);
   await expect(advisor.getByRole("heading", { name: "Termíny" })).toBeVisible();
+  // Phones collapse the overdue section into one summary row (M9 review M5): open it like a user would.
+  const overdueSummary = advisor.getByRole("button", { name: /^Po termínu \d+/ });
+  if (await overdueSummary.isVisible()) {
+    await overdueSummary.click();
+  }
   const renewals = advisor.getByText(/^Odeslat výpověď: Testová Klientka/);
   await expect(renewals.first()).toBeVisible();
   for (const text of await renewals.allTextContents()) {

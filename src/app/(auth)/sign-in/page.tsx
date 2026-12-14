@@ -29,7 +29,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   return (
     <div className="flex flex-col gap-10 lg:grid lg:grid-cols-5 lg:items-start lg:gap-12">
       <div className="flex max-w-dialog-sm flex-col gap-6 lg:col-span-2">
-        <h1 className="text-3xl font-semibold">{t("headline")}</h1>
+        <h1 className="text-3xl font-semibold text-balance">{t("headline")}</h1>
         <section aria-labelledby="sign-in-title" className="flex flex-col gap-4">
           <h2 id="sign-in-title" className="text-lg font-semibold">
             {t("signInTitle")}

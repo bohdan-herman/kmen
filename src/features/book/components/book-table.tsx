@@ -8,6 +8,7 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from
 
 import { dateOf } from "@/shared/calendar-day";
 import { formatDate, formatMoneyMinor } from "@/shared/format";
+import { shortInsurerName } from "@/shared/insurer-name";
 import { useHydrated } from "@/shared/ui/use-hydrated";
 import { buttonClasses, ICON } from "@/shared/ui/styles";
 
@@ -57,6 +58,8 @@ const ROW_CLASS = { compact: "h-(--k-row-compact)", comfortable: "h-(--k-row-com
 const SSR_ROWS = 40;
 /** Load the next page when the last 20 rows come into view (03 §9.2). */
 const PREFETCH_ROWS = 20;
+/** A row checkbox's hit area: the box on a mouse, 44 px around it on touch (02 §5, M9 review M12). */
+const CHECK_HIT = "-m-3 flex p-3 pointer-fine:m-0 pointer-fine:p-0";
 
 interface Focus {
   row: number;
@@ -226,7 +229,7 @@ export function BookTable(props: BookTableProps) {
       case "insurer":
         return (
           <>
-            <span className="font-mono text-fg-muted">{row.insurerCode}</span> {row.insurerName}
+            <span className="font-mono text-fg-muted">{row.insurerCode}</span> {shortInsurerName(row.insurerName)}
           </>
         );
       case "product":
@@ -261,16 +264,18 @@ export function BookTable(props: BookTableProps) {
           <tr aria-rowindex={1} className="h-(--k-row-compact)">
             {selectable ? (
               <th scope="col" className="sticky top-0 left-0 z-(--k-z-sticky) w-10 border-b border-line bg-sunken px-2">
-                <input
-                  data-cell="-1:0"
-                  tabIndex={tabStop(-1, 0)}
-                  type="checkbox"
-                  aria-label={t("selectLoaded")}
-                  checked={allSelected}
-                  onChange={() => onSelectionChange(allSelected ? {} : Object.fromEntries(tableRows.map((row) => [row.id, true])))}
-                  aria-checked={someSelected ? "mixed" : allSelected}
-                  className="size-4 accent-(--k-accent)"
-                />
+                <label className={CHECK_HIT}>
+                  <input
+                    data-cell="-1:0"
+                    tabIndex={tabStop(-1, 0)}
+                    type="checkbox"
+                    aria-label={t("selectLoaded")}
+                    checked={allSelected}
+                    onChange={() => onSelectionChange(allSelected ? {} : Object.fromEntries(tableRows.map((row) => [row.id, true])))}
+                    aria-checked={someSelected ? "mixed" : allSelected}
+                    className="size-4 accent-(--k-accent)"
+                  />
+                </label>
               </th>
             ) : null}
             {visible.map((column, index) => {
@@ -282,7 +287,7 @@ export function BookTable(props: BookTableProps) {
                   key={column}
                   scope="col"
                   aria-sort={active ? (props.dir === "asc" ? "ascending" : "descending") : undefined}
-                  className={`sticky top-0 z-(--k-z-sticky) border-b border-line bg-sunken px-2 text-xs font-medium text-fg-subtle ${meta.className} ${meta.numeric ? "text-right" : "text-left"} ${column === "number" ? "left-0" : ""}`}
+                  className={`sticky top-0 z-(--k-z-sticky) border-b border-line bg-sunken px-2 text-xs font-medium text-fg-subtle ${meta.className} ${meta.numeric ? "text-right" : "text-left"} ${column === "number" ? (selectable ? "left-10" : "left-0") : ""}`}
                 >
                   {meta.sort === null ? (
                     <span data-cell={`-1:${col}`} tabIndex={tabStop(-1, col)}>
@@ -294,7 +299,7 @@ export function BookTable(props: BookTableProps) {
                       data-cell={`-1:${col}`}
                       tabIndex={tabStop(-1, col)}
                       onClick={() => props.onSort(meta.sort ?? "updated")}
-                      className={`inline-flex items-center gap-1 ${meta.numeric ? "flex-row-reverse" : ""} hover:text-fg`}
+                      className={`inline-flex min-h-6 items-center gap-1 ${meta.numeric ? "flex-row-reverse" : ""} hover:text-fg pointer-coarse:min-h-(--k-control-lg)`}
                     >
                       {t(`columns.${column}`)}
                       {active ? (
@@ -346,15 +351,17 @@ export function BookTable(props: BookTableProps) {
               >
                 {selectable ? (
                   <td role="gridcell" className={`sticky left-0 border-b border-line px-2 ${selected ? "bg-selected" : "bg-canvas"}`}>
-                    <input
-                      data-cell={`${item.index}:0`}
-                      tabIndex={tabStop(item.index, 0)}
-                      type="checkbox"
-                      aria-label={t("selectRow", { number: row.policyNumber })}
-                      checked={selected}
-                      onChange={(event) => toggleRow(item.index, (event.nativeEvent as MouseEvent).shiftKey)}
-                      className="size-4 accent-(--k-accent)"
-                    />
+                    <label className={CHECK_HIT}>
+                      <input
+                        data-cell={`${item.index}:0`}
+                        tabIndex={tabStop(item.index, 0)}
+                        type="checkbox"
+                        aria-label={t("selectRow", { number: row.policyNumber })}
+                        checked={selected}
+                        onChange={(event) => toggleRow(item.index, (event.nativeEvent as MouseEvent).shiftKey)}
+                        className="size-4 accent-(--k-accent)"
+                      />
+                    </label>
                   </td>
                 ) : null}
                 {visible.map((column, index) => {
@@ -430,7 +437,7 @@ export function BookTable(props: BookTableProps) {
                     </button>
                   </span>
                 ) : (
-                  <span role="status">{t("loadingMore", { count: 100 })}</span>
+                  <span role="status">{t("loadedMore", { loaded: rows.length })}</span>
                 )}
               </td>
             </tr>

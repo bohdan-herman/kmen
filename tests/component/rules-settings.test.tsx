@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
@@ -44,7 +44,11 @@ describe("RulesSettings", () => {
   it("shows the key a raw number gets with the active rules", async () => {
     renderRules();
     await userEvent.type(screen.getByRole("textbox", { name: "Vyzkoušet číslo smlouvy" }), "LP-0012/345");
-    expect(screen.getByText("LP-0012/345 → 12345")).toBeVisible();
+    const result = screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "LP-0012/345 → 12345");
+    expect(result).toBeVisible();
+    // Mono only for the numbers (M9 review m23).
+    expect(result).not.toHaveClass("font-mono");
+    expect(within(result).getByText("12345")).toHaveClass("font-mono");
   });
 
   it("moves a rule with a button and tells the server", async () => {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
@@ -66,6 +66,14 @@ describe("ClosePeriod", () => {
     expect(screen.queryByRole("button", { name: /Zpět|Vrátit/ })).toBeNull();
     // The toast is an alertdialog too: wait for the confirmation by its name.
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: /^Uzavřít listopad\s2026\?$/ })).toBeNull());
+  });
+
+  it("opens at once when the periods list sent the user to close (and only if closing is possible)", () => {
+    const { unmount } = render(wrap(<ClosePeriod {...closeProps({ initiallyOpen: true })} />));
+    expect(screen.getByRole("alertdialog", { name: /^Uzavřít listopad\s2026\?$/ })).toBeInTheDocument();
+    unmount();
+    render(wrap(<ClosePeriod {...closeProps({ initiallyOpen: true, canClose: false })} />));
+    expect(screen.queryByRole("alertdialog", { name: /^Uzavřít listopad\s2026\?$/ })).toBeNull();
   });
 
   it("with open exceptions defaults to resolving them first and closes only after choosing the write-off", async () => {
@@ -169,9 +177,14 @@ describe("SplitsSettings", () => {
     const user = userEvent.setup();
     const add = vi.fn().mockResolvedValue({ ok: true, value: { splitBp: 5_550, effectiveFrom: "2026-12" } });
     render(wrap(<SplitsSettings orgId={ORG} splits={splits} defaultMonth="2026-12" add={add} />));
-    expect(screen.getByRole("row", { name: /Tomáš Krejčí/ })).toHaveTextContent(/60\s%\sod\sleden\s2019/);
+    expect(screen.getByRole("row", { name: /Tomáš Krejčí/ })).toHaveTextContent(/60\s%\sod\sledna\s2019/);
     expect(screen.getByRole("row", { name: /Lenka Marková/ })).toHaveTextContent("Podíl zatím není nastavený.");
-    expect(screen.getByLabelText("Platí od")).toHaveAttribute("min", "2026-11");
+    const from = screen.getByLabelText("Platí od");
+    expect(from).toHaveValue("2026-12");
+    // Months before the first open period are not offered; names follow the UI language.
+    const months = within(from).getAllByRole("option").map((option) => option.getAttribute("value"));
+    expect(months.at(-1)).toBe("2026-11");
+    expect(within(from).getByRole("option", { name: /^Listopad\s2026$/ })).toBeInTheDocument();
     await user.type(screen.getByLabelText("Podíl (%)"), "55,5");
     await user.click(screen.getByRole("button", { name: "Uložit podíl" }));
     expect(add).toHaveBeenCalledWith({ orgId: ORG, advisorId: ADVISOR_A, splitBp: 5_550, effectiveFrom: "2026-12" });

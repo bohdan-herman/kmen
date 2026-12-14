@@ -119,4 +119,55 @@ describe("DeadlinesScreen", () => {
     expect(screen.getByText(/Termíny se počítají ze smluv v kmeni/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Přidat smlouvu" })).toBeInTheDocument();
   });
+
+  it("shows ten rows per section with Zobrazit všech N, and pages Později with Načíst další (M9 review M5)", async () => {
+    const user = userEvent.setup();
+    const day = (base: string, index: number) => `${base}-${String(index + 1).padStart(2, "0")}`;
+    const overdue = Array.from({ length: 25 }, (_, index) => renewal({ key: `o${index}`, clientName: `Po termínu ${index}`, dueOn: day("2026-11", index) }));
+    const later = Array.from({ length: 23 }, (_, index) => renewal({ key: `l${index}`, clientName: `Později ${index}`, dueOn: day("2027-01", index) }));
+    screenWith([...overdue, ...later]);
+    const sectionOf = (name: RegExp) => screen.getByRole("heading", { name }).closest("section") as HTMLElement;
+    const rows = (section: HTMLElement) => within(section).getAllByText(/^Odeslat výpověď:/);
+
+    const overdueSection = sectionOf(/^Po termínu \(25\)$/);
+    expect(rows(overdueSection)).toHaveLength(10);
+    await user.click(within(overdueSection).getByRole("button", { name: "Zobrazit všech 25" }));
+    expect(rows(overdueSection)).toHaveLength(25);
+    expect(within(overdueSection).queryByRole("button", { name: /Zobrazit všech/ })).toBeNull();
+
+    const laterSection = sectionOf(/^Později \(23\)$/);
+    expect(rows(laterSection)).toHaveLength(10);
+    await user.click(within(laterSection).getByRole("button", { name: "Načíst další" }));
+    expect(rows(laterSection)).toHaveLength(20);
+    await user.click(within(laterSection).getByRole("button", { name: "Načíst další" }));
+    expect(rows(laterSection)).toHaveLength(23);
+    expect(within(laterSection).queryByRole("button", { name: "Načíst další" })).toBeNull();
+  });
+
+  it("collapses the overdue section to one summary row on phones until it is opened", async () => {
+    const user = userEvent.setup();
+    screenWith([renewal({ key: "o1", dueOn: "2026-11-02" }), renewal({ key: "o2", dueOn: "2026-11-03" }), renewal()]);
+    const overdue = screen.getByRole("heading", { name: /^Po termínu \(2\)$/ }).closest("section") as HTMLElement;
+    // Hidden below md by a class; the summary row stands in for it.
+    expect(overdue).toHaveClass("hidden", "md:flex");
+    const summary = screen.getByRole("button", { name: /^Po termínu 2\s*zobrazit$/ });
+    expect(summary).toHaveClass("md:hidden");
+    await user.click(summary);
+    expect(overdue).not.toHaveClass("hidden");
+    expect(screen.queryByRole("button", { name: /^Po termínu 2/ })).toBeNull();
+  });
+
+  it("keeps the filters in a Filtry sheet on phones and counts the active ones", async () => {
+    const user = userEvent.setup();
+    const data: DeadlinesDto = { today: "2026-12-09", items: [renewal()], assignees: [], advisors: [] };
+    render(
+      <NextIntlClientProvider locale="cs" messages={cs}>
+        <DeadlinesScreen orgId={ORG} data={data} filter={{ mine: false, kind: "renewal_notice", advisor: null }} role="manager" />
+      </NextIntlClientProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Filtry (1)" }));
+    const sheet = screen.getByRole("dialog", { name: "Filtry" });
+    expect(within(sheet).getByLabelText("Druh")).toHaveValue("renewal_notice");
+    expect(within(sheet).getByLabelText("Poradce")).toBeInTheDocument();
+  });
 });

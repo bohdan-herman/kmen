@@ -72,3 +72,20 @@ export function groupDeadlines<T extends Groupable>(items: readonly T[], today: 
 export function daysUntil(dueOn: string, today: string): number {
   return daysBetween(today, dueOn);
 }
+
+/** Rows a deadlines section shows before *Zobrazit všech N* / *Načíst další* (03 §26, M9 review M5). */
+export const SECTION_PAGE = 10;
+
+/** The first `limit` items of day groups, keeping the grouping. */
+export function takeFromGroups<T>(groups: readonly { day: string; items: T[] }[], limit: number): { day: string; items: T[] }[] {
+  const out: { day: string; items: T[] }[] = [];
+  let left = limit;
+  for (const group of groups) {
+    if (left <= 0) {
+      break;
+    }
+    out.push({ day: group.day, items: group.items.slice(0, left) });
+    left -= group.items.length;
+  }
+  return out;
+}

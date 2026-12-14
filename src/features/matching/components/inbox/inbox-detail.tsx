@@ -6,14 +6,17 @@ import { useLocale, useTranslations } from "next-intl";
 import { Button, MenuTrigger } from "react-aria-components";
 
 import { formatMoneyMinor, formatMonth } from "@/shared/format";
-import { MenuEntry, MenuPopover } from "@/shared/ui/menu";
+import { MenuDivider, MenuEntry, MenuPopover } from "@/shared/ui/menu";
 import { SkeletonBlock } from "@/shared/ui/skeleton";
+import { useMediaQuery } from "@/shared/ui/use-media-query";
 import { buttonClasses, ICON } from "@/shared/ui/styles";
 
 import { ruleSentence } from "../../explain";
 import { type Resolution, RESOLUTIONS } from "../../schemas";
 import type { ExceptionDetailDto } from "../../server/exception-detail";
 import { formatValues } from "../sentence-values";
+import { primaryDecision } from "./decision-map";
+import { sourceValues } from "../source-values";
 import { Kbd, KIND_ICONS } from "./inbox-list";
 
 /**
@@ -41,6 +44,14 @@ interface InboxDetailProps {
   onSnooze: () => void;
   onConfirm: () => void;
   onManual: () => void;
+  /** Match the line to the candidate the detail names (unknown policy, M9 review M7). */
+  onMatch: (policyId: string, number: string) => void;
+  /** The primary decision acts at once; the menu's resolutions open the dialog for a note. */
+  onDecide: (resolution: Resolution) => void;
+  /** Create the normalisation rule suggested for the row's group; null when there is none or it is not allowed. */
+  onRule: (() => void) | null;
+  /** The new-policy form, prefilled with the line's insurer and number. */
+  createPolicyHref: string;
 }
 
 export function DetailSkeleton() {
@@ -59,8 +70,20 @@ export function DetailSkeleton() {
   );
 }
 
-function Decisions({ detail, decisions, bulkActive, ...handlers }: { detail: ExceptionDetailDto } & Pick<InboxDetailProps, "decisions" | "bulkActive" | "onResolve" | "onAssign" | "onSnooze" | "onConfirm" | "onManual">) {
+type DecisionProps = { detail: ExceptionDetailDto } & Pick<
+  InboxDetailProps,
+  "decisions" | "bulkActive" | "onResolve" | "onAssign" | "onSnooze" | "onConfirm" | "onManual" | "onMatch" | "onDecide" | "onRule" | "createPolicyHref"
+>;
+
+/**
+ * The decision row (04 §6): the primary decision from the per-kind map,
+ * the suggested rule as secondary, *Vyřešit jinak* for the rest. On phones
+ * and tablets it is sticky at the bottom, above the tab bar, with 44 px
+ * buttons (M9 review M10); assign and snooze move into the menu on phones.
+ */
+function Decisions({ detail, decisions, bulkActive, ...handlers }: DecisionProps) {
   const t = useTranslations("Inbox");
+  const wide = useMediaQuery("(min-width: 48rem)");
   if (decisions === "hidden" || detail.status !== "open") {
     return null;
   }
@@ -68,17 +91,52 @@ function Decisions({ detail, decisions, bulkActive, ...handlers }: { detail: Exc
     return <p className="mt-2 text-sm text-fg-muted">{t("managerDecides")}</p>;
   }
   const disabled = decisions === "offline";
-  const primary = bulkActive ? "secondary" : "primary";
+  const tone = bulkActive ? "secondary" : "primary";
   const lineKind = detail.kind === "unknown_policy" || detail.kind === "suggested_match";
+  const decision = primaryDecision(detail);
+  const primary = (() => {
+    switch (decision.type) {
+      case "confirm":
+        return (
+          <button type="button" disabled={disabled} onClick={handlers.onConfirm} className={buttonClasses(tone)}>
+            {t("confirm")}
+          </button>
+        );
+      case "match":
+        return (
+          <button type="button" disabled={disabled} onClick={() => handlers.onMatch(decision.policyId, decision.number)} className={buttonClasses(tone)}>
+            {t("matchWith", { number: decision.number })}
+          </button>
+        );
+      case "createPolicy":
+        return disabled ? (
+          <button type="button" disabled className={buttonClasses(tone)}>
+            {t("createPolicy")}
+          </button>
+        ) : (
+          <Link href={handlers.createPolicyHref} className={buttonClasses(tone)}>
+            {t("createPolicy")}
+          </Link>
+        );
+      case "resolve":
+        return (
+          <button type="button" disabled={disabled} onClick={() => handlers.onDecide(decision.resolution)} className={buttonClasses(tone)}>
+            {decision.label === "dispute" ? t("dispute") : t(`resolutions.${decision.resolution}`)}
+            {decision.resolution === "claim_raised" ? <Kbd onAccent={!bulkActive}>C</Kbd> : null}
+          </button>
+        );
+    }
+  })();
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2">
-      {detail.kind === "suggested_match" && detail.policy !== null ? (
-        <button type="button" disabled={disabled} onClick={handlers.onConfirm} className={buttonClasses(primary)}>
-          {t("confirm")}
-        </button>
-      ) : (
-        <button type="button" disabled={disabled} onClick={() => handlers.onResolve("claim_raised")} className={buttonClasses(primary)}>
-          {t("resolutions.claim_raised")} <Kbd onAccent={!bulkActive}>C</Kbd>
+    <div
+      data-testid="decision-row"
+      className="sticky bottom-(--k-tabbar) z-(--k-z-sticky) -mx-4 mt-2 border-t border-line bg-canvas px-4 md:bottom-0 md:-mx-8 md:px-8 md:pb-[env(safe-area-inset-bottom)] xl:static xl:mx-0 xl:border-t-0 xl:bg-transparent xl:p-0"
+    >
+      <div className="flex flex-wrap items-center gap-2 py-2 xl:py-0">
+      {primary}
+      {handlers.onRule === null ? null : (
+        <button type="button" disabled={disabled} onClick={handlers.onRule} className={buttonClasses("secondary")}>
+          {t("createRule")} <Kbd>R</Kbd>
         </button>
       )}
       <MenuTrigger>
@@ -98,18 +156,36 @@ function Decisions({ detail, decisions, bulkActive, ...handlers }: { detail: Exc
               {t("matchManual")}
             </MenuEntry>
           ) : null}
+          {wide ? null : (
+            <>
+              <MenuDivider />
+              <MenuEntry id="assign" onAction={handlers.onAssign} textValue={t("assign")}>
+                <UserRound size={16} {...ICON} />
+                {t("assign")}
+              </MenuEntry>
+              <MenuEntry id="snooze" onAction={handlers.onSnooze} textValue={t("snooze")}>
+                <Clock size={16} {...ICON} />
+                {t("snooze")}
+              </MenuEntry>
+            </>
+          )}
         </MenuPopover>
       </MenuTrigger>
-      <span aria-hidden className="mx-1 h-5 w-px bg-line" />
-      <button type="button" disabled={disabled} onClick={handlers.onAssign} className={buttonClasses("ghost")}>
-        <UserRound size={16} {...ICON} />
-        {t("assign")} <Kbd>A</Kbd>
-      </button>
-      <button type="button" disabled={disabled} onClick={handlers.onSnooze} className={buttonClasses("ghost")}>
-        <Clock size={16} {...ICON} />
-        {t("snooze")} <Kbd>S</Kbd>
-      </button>
+      {wide ? (
+        <>
+          <span aria-hidden className="mx-1 h-5 w-px bg-line" />
+          <button type="button" disabled={disabled} onClick={handlers.onAssign} className={buttonClasses("ghost")}>
+            <UserRound size={16} {...ICON} />
+            {t("assign")} <Kbd>A</Kbd>
+          </button>
+          <button type="button" disabled={disabled} onClick={handlers.onSnooze} className={buttonClasses("ghost")}>
+            <Clock size={16} {...ICON} />
+            {t("snooze")} <Kbd>S</Kbd>
+          </button>
+        </>
+      ) : null}
       {disabled ? <span className="text-sm text-fg-muted">{t("offlineDisabled")}</span> : null}
+      </div>
     </div>
   );
 }
@@ -149,7 +225,7 @@ function History({ detail }: { detail: ExceptionDetailDto }) {
   return (
     <>
       <h3 className="mt-8 text-sm font-medium text-fg">{t("history.title")}</h3>
-      <table className="mt-2 w-full">
+      <table className="mt-2 w-full wrap-anywhere">
         <thead>
           <tr className="border-b border-line-strong text-xs text-fg-subtle">
             <th scope="col" className="py-1.5 pr-4 text-left font-medium">
@@ -289,15 +365,24 @@ export function InboxDetail(props: InboxDetailProps) {
       )}
 
       {detail.line === null || Object.keys(detail.line.raw).length === 0 ? null : (
-        <table className="mt-6 w-full text-sm">
+        <table className="mt-6 w-full text-sm wrap-anywhere">
           <caption className="pb-1 text-left text-fg-muted">{tl("rawCaption")}</caption>
           <tbody>
-            {Object.entries(detail.line.raw).map(([label, value]) => (
-              <tr key={label} className="border-t border-line">
-                <th scope="row" className="py-1 pr-3 text-left font-normal text-fg-muted">
-                  {label}
+            {sourceValues(detail.line.raw, { amountMinor: detail.actualMinor, period: detail.period, policyNumber: detail.policy?.number ?? null }, locale).map((cell) => (
+              <tr key={cell.label} className="border-t border-line">
+                <th scope="row" className="py-1 pr-3 text-left align-top font-normal text-fg-muted">
+                  {cell.label}
                 </th>
-                <td className="py-1 font-mono break-all">{value}</td>
+                <td className="py-1 break-all">
+                  {cell.parsed === null ? (
+                    <span className="font-mono">{cell.raw}</span>
+                  ) : (
+                    <>
+                      <span className="block tabular-nums">{cell.parsed}</span>
+                      <span className="block font-mono text-xs text-fg-muted">{cell.raw}</span>
+                    </>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

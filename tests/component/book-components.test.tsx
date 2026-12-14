@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BookTable } from "@/features/book/components/book-table";
 import { DEFAULT_COLUMNS } from "@/features/book/components/columns";
 import { PolicyForm } from "@/features/book/components/policy-form";
+import { createPolicyAction } from "@/features/book/server/actions";
 import type { BookOptionsDto } from "@/features/book/server/detail";
 import type { PolicyRowDto } from "@/features/book/server/query";
 import cs from "@/i18n/messages/cs.json";
@@ -89,6 +90,17 @@ function premiumCell(): HTMLElement | undefined {
 }
 
 describe("BookTable", () => {
+  it("keeps the six key columns below 1024 px, the insurer's short name and the loaded count in the loader row (M9 review M11, m16)", () => {
+    table({ rows: [row(1, { insurerCode: "PRI", insurerName: "Přístav pojišťovna, a.s." })], hasMore: true });
+    const grid = screen.getByRole("grid", { name: "Kmen" });
+    for (const name of ["Produkt", "Poradce"]) {
+      expect(within(grid).getByRole("columnheader", { name })).toHaveClass("hidden", "lg:table-cell");
+    }
+    expect(within(grid).getByText("Přístav")).toBeInTheDocument();
+    expect(within(grid).queryByText(/a\.s\./)).toBeNull();
+    expect(within(grid).getByRole("status")).toHaveTextContent("Načteno 1 · načítám další…");
+  });
+
   it("renders a labelled grid with sortable headers and formatted cells", () => {
     table();
     const grid = screen.getByRole("grid", { name: "Kmen" });
@@ -226,5 +238,49 @@ describe("PolicyForm", () => {
     form();
     await user.selectOptions(screen.getByLabelText("Doba trvání"), "fixed");
     expect(screen.getByText(/výpovědní lhůta se nepočítá/)).toBeInTheDocument();
+  });
+
+  it("focuses the first field to fix after a refused save and links every field from the summary (M9 review M13)", async () => {
+    vi.mocked(createPolicyAction).mockResolvedValueOnce({
+      ok: false,
+      code: "VALIDATION",
+      fieldErrors: { "policy.productLine": ["invalid"], "policy.startDate": ["date_invalid"], "policy.currentPeriodStart": ["date_invalid"], "policy.advisorId": ["advisor_required"] },
+    });
+    const user = userEvent.setup();
+    form();
+    await user.type(screen.getByLabelText("Pojistné za rok (Kč)"), "4812,50");
+    await user.click(screen.getByRole("button", { name: "Uložit smlouvu" }));
+    const product = screen.getByLabelText("Produkt");
+    await waitFor(() => expect(product).toHaveFocus());
+    expect(screen.getByText("Vyberte produkt.")).toBeVisible();
+    const summary = screen.getByRole("alert");
+    expect(summary).toHaveTextContent("Formulář má 4 chyby.");
+    await user.click(within(summary).getByRole("link", { name: "Poradce" }));
+    expect(screen.getByLabelText("Poradce")).toHaveFocus();
+  });
+
+  it("asks for the number of vehicles only for motor products", async () => {
+    const user = userEvent.setup();
+    form();
+    expect(screen.queryByLabelText("Počet vozidel")).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Produkt"), "motor_liability");
+    expect(screen.getByLabelText("Počet vozidel")).toBeVisible();
+    await user.selectOptions(screen.getByLabelText("Produkt"), "household");
+    expect(screen.queryByLabelText("Počet vozidel")).toBeNull();
+  });
+
+  it("shows the app's date format under each date field", () => {
+    form();
+    expect(screen.getAllByText("Např. 12. 11. 2024")).toHaveLength(3);
+  });
+
+  it("starts from the statement line's insurer and number when the inbox sends it (M9 review M7)", () => {
+    render(
+      <NextIntlClientProvider locale="cs" messages={cs}>
+        <PolicyForm orgId={ORG} options={options} ownAdvisorId={null} prefill={{ insurer: "00000000-0000-4000-8000-0000000000a1", number: "LP-0099999" }} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByLabelText("Číslo smlouvy")).toHaveValue("LP-0099999");
+    expect(screen.getByLabelText("Pojišťovna")).toHaveValue("00000000-0000-4000-8000-0000000000a1");
   });
 });

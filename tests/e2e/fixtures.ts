@@ -165,6 +165,18 @@ export async function otherVisitor(browser: Browser, page: Page, baseURL: string
   return visitor;
 }
 
+/**
+ * Opens a shell destination the way the user would: its visible link, or on a
+ * manager's phone through the *Více* sheet of the tab bar (03 §25.3).
+ */
+export async function openSection(page: Page, name: string): Promise<void> {
+  const link = page.getByRole("link", { name, exact: true }).filter({ visible: true }).first();
+  if ((await link.count()) === 0) {
+    await page.getByRole("button", { name: "Více" }).click();
+  }
+  await link.click();
+}
+
 /** Owner creates an advisor invitation for a new advisor identity and returns the link. */
 export async function inviteAdvisor(page: Page, orgId: string, advisorName: string): Promise<string> {
   await page.goto(`/app/${orgId}/settings/members`);

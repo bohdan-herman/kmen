@@ -2,7 +2,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { asDistinctClient, expect, expectAccessible, signUp, test, uniqueEmail } from "./fixtures";
+import { asDistinctClient, expect, expectAccessible, openSection, signUp, test, uniqueEmail } from "./fixtures";
 import { seedInsurers } from "./statement-seed";
 
 /**
@@ -52,9 +52,13 @@ const statementPaths = () => STATEMENTS.map((name) => path.join(FIXTURES, "state
 test.describe("statement library (US-10)", () => {
   test("tells a brokerage without insurers what comes first", async ({ page, problems }) => {
     const orgId = await brokerage(page, false);
-    await page.getByRole("link", { name: "Výpisy" }).filter({ visible: true }).first().click();
+    await openSection(page, "Výpisy");
     await expect(page).toHaveURL(new RegExp(`/app/${orgId}/statements$`));
     await expect(page.getByRole("heading", { name: "Nejdřív přidejte pojišťovny, se kterými spolupracujete." })).toBeVisible();
+    // M9 review M14: both ways forward, no interim copy.
+    await expect(page.getByRole("link", { name: "Přidat pojišťovnu" })).toHaveAttribute("href", `/app/${orgId}/settings/insurers?new=1`);
+    await expect(page.getByRole("button", { name: "Načíst ukázkovou kancelář" })).toBeEnabled();
+    await expect(page.getByText(/zatím není k dispozici/)).toHaveCount(0);
     await expectAccessible(page);
     expect(problems).toEqual([]);
   });
@@ -66,6 +70,13 @@ test.describe("statement import (US-11)", () => {
     await page.goto(`/app/${orgId}/statements/import?month=2026-11`);
     await expect(page.getByRole("heading", { name: /^Importovat výpisy · listopad\s2026$/ })).toBeVisible();
     await expectAccessible(page);
+    // After hydration only our button shows, never the browser's own file control (M9 review M1).
+    await expect(page.getByRole("button", { name: "Vybrat soubory" }).filter({ visible: true }).first()).toBeEnabled();
+    const fileInputs = page.locator("input[type=file]");
+    expect(await fileInputs.count()).toBeGreaterThan(0);
+    for (const input of await fileInputs.all()) {
+      await expect(input).toBeHidden();
+    }
 
     await pick(page, statementPaths());
     const files = page.getByRole("list").filter({ has: page.locator("[data-file-id]") });
@@ -82,6 +93,9 @@ test.describe("statement import (US-11)", () => {
     await expectAccessible(page);
 
     await expect(page.getByRole("link", { name: "Otevřít výpisy" })).toHaveAttribute("href", `/app/${orgId}/statements?month=2026-11`);
+    // The summary's next step is the inbox (04 §4, M9 review M3); the spent Importovat button is gone.
+    await expect(page.getByRole("link", { name: "Otevřít výjimky" })).toHaveAttribute("href", `/app/${orgId}/exceptions?period=2026-11`);
+    await expect(page.getByRole("button", { name: /^Importovat/ })).toHaveCount(0);
 
     // The import summary and a line's explanation (04-screens §5, US-20).
     await page.getByRole("table", { name: "Výsledek párování po souborech" }).getByRole("link", { name: /Lipova_2026-11\.xlsx/ }).click();
@@ -94,7 +108,7 @@ test.describe("statement import (US-11)", () => {
     await expect(page.getByText(/^Číslo „.+“ \(klíč .+\) v kmeni není\.$/)).toBeVisible();
     await expectAccessible(page);
 
-    await page.getByRole("link", { name: "← Zpět na výpisy" }).click();
+    await page.getByRole("link", { name: "Zpět na výpisy" }).click();
     await expect(page).toHaveURL(new RegExp(`/app/${orgId}/statements\\?month=2026-11$`));
     const viewport = page.viewportSize();
     if (viewport !== null && viewport.width >= 768) {

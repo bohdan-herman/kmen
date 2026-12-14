@@ -4,14 +4,29 @@ import { useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 
 import type { Result } from "@/server/errors";
-import { formatMonth } from "@/shared/format";
+import { formatMonth, formatMonthInSentence } from "@/shared/format";
+import { addMonths, isIsoMonth, type IsoMonth } from "@/shared/period";
 import { SelectField } from "@/shared/ui/select";
 import { buttonClasses, DESCRIPTION_CLASSES, FIELD_ERROR_CLASSES, INPUT_CLASSES, LABEL_CLASSES } from "@/shared/ui/styles";
 import { useOnline } from "@/shared/ui/use-online";
 
 import { parseSplitPercent } from "../payout";
 import type { SplitDto, SplitsDto } from "../server/splits";
-import { formatSplit } from "./ledger-format";
+import { capitalise, formatSplit } from "./ledger-format";
+
+/** How far back a split can start when no period is closed yet, and how far ahead. */
+const MONTHS_BACK = 60;
+const MONTHS_AHEAD = 12;
+
+/** The months a split may start in, newest first: from the first open month (or five years back) to a year ahead. */
+export function splitMonthOptions(defaultMonth: IsoMonth, earliestMonth: string | null): IsoMonth[] {
+  const first = earliestMonth !== null && isIsoMonth(earliestMonth) ? earliestMonth : addMonths(defaultMonth, -MONTHS_BACK);
+  const months: IsoMonth[] = [];
+  for (let month = addMonths(defaultMonth, MONTHS_AHEAD); month >= first; month = addMonths(month, -1)) {
+    months.push(month);
+  }
+  return months;
+}
 
 type SplitError = "split" | "month" | "closedPeriod" | "duplicate" | "failed";
 
@@ -34,7 +49,7 @@ function errorOf(result: Exclude<Result<SplitDto>, { ok: true }>): SplitError {
  * effective from the first day of a month and never rewriting a closed
  * period. The history shows every change, newest first.
  */
-export function SplitsSettings({ orgId, splits, defaultMonth, add }: { orgId: string; splits: SplitsDto; defaultMonth: string; add: (input: unknown) => Promise<Result<SplitDto>> }) {
+export function SplitsSettings({ orgId, splits, defaultMonth, add }: { orgId: string; splits: SplitsDto; defaultMonth: IsoMonth; add: (input: unknown) => Promise<Result<SplitDto>> }) {
   const t = useTranslations("Ledger");
   const locale = useLocale();
   const online = useOnline();
@@ -90,7 +105,7 @@ export function SplitsSettings({ orgId, splits, defaultMonth, add }: { orgId: st
                 <td className="px-3 py-2 text-fg-muted">
                   {advisor.history.length === 0
                     ? t("splits.none")
-                    : advisor.history.map((split) => t("splits.entry", { split: formatSplit(split.splitBp, locale), month: formatMonth(split.effectiveFrom, locale) })).join(" · ")}
+                    : advisor.history.map((split) => t("splits.entry", { split: formatSplit(split.splitBp, locale), month: formatMonthInSentence(split.effectiveFrom, locale) })).join(" · ")}
                 </td>
               </tr>
             ))}
@@ -125,18 +140,23 @@ export function SplitsSettings({ orgId, splits, defaultMonth, add }: { orgId: st
           <label htmlFor="split-from" className={LABEL_CLASSES}>
             {t("splits.from")}
           </label>
-          <input
+          {/* A native select of months in the UI language; `<input type=month>` follows the browser's locale (M9 review m9). */}
+          <select
             id="split-from"
             name="effectiveFrom"
-            type="month"
             defaultValue={defaultMonth}
-            min={splits.earliestMonth ?? undefined}
             aria-describedby="split-from-hint"
             aria-invalid={error === "month" || error === "closedPeriod"}
             className={`${INPUT_CLASSES} md:w-56`}
-          />
+          >
+            {splitMonthOptions(defaultMonth, splits.earliestMonth).map((month) => (
+              <option key={month} value={month}>
+                {capitalise(formatMonth(month, locale))}
+              </option>
+            ))}
+          </select>
           <span id="split-from-hint" className={DESCRIPTION_CLASSES}>
-            {splits.earliestMonth === null ? t("splits.fromHint") : t("splits.fromHintClosed", { month: formatMonth(splits.earliestMonth, locale) })}
+            {splits.earliestMonth === null ? t("splits.fromHint") : t("splits.fromHintClosed", { month: formatMonthInSentence(splits.earliestMonth, locale) })}
           </span>
         </div>
         {error === null ? null : (

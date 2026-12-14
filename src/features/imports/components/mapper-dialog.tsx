@@ -136,6 +136,7 @@ export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChan
   const missing = REQUIRED_FIELDS.filter((field) => spec.columns[field] === undefined);
   const specKey = JSON.stringify(spec);
   const canCheck = valid.success && insurerId !== NONE;
+  const stillMissing = [...(insurerId === NONE ? [t("mapper.insurer").toLowerCase()] : []), ...missing.map((field) => t(`fields.${field}`).toLowerCase())];
 
   useEffect(() => {
     if (!isOpen || !canCheck) {
@@ -232,7 +233,7 @@ export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChan
   })();
 
   return (
-    <AppDialog title={t("mapper.title", { name: fileName })} closeLabel={tc("close")} isOpen={isOpen} onOpenChange={onOpenChange} size="lg">
+    <AppDialog title={t("mapper.title", { name: fileName })} closeLabel={tc("close")} isOpen={isOpen} onOpenChange={onOpenChange} size="lg" anchor="top" phone="full">
       <div className="flex flex-col gap-4">
         {suggestFor === undefined ? null : (
           <MappingSuggestion orgId={suggestFor.orgId} headers={labels} rows={headerRow === 0 ? [] : rows.slice(headerRow - 1 + headerRows)} onSuggested={applySuggestion} />
@@ -350,9 +351,11 @@ export function MapperDialog({ fileName, statement, insurers, isOpen, onOpenChan
         ) : null}
 
         <div aria-live="polite" className="flex flex-col gap-1 text-sm">
-          {insurerId === NONE ? <p className={FIELD_ERROR_CLASSES}>{t("mapper.needsInsurer")}</p> : null}
-          {missing.length > 0 ? <p className={FIELD_ERROR_CLASSES}>{t("mapper.missing", { fields: missing.map((field) => t(`fields.${field}`)).join(", ") })}</p> : null}
-          {checkLine === null ? null : <p className="text-fg-muted">{checkLine}</p>}
+          {/* What is left is a neutral checklist, not an error before any input (03 §2, M9 review m12). */}
+          {stillMissing.length > 0 ? <p className="text-fg-muted">{t("mapper.stillMissing", { items: stillMissing.join(", ") })}</p> : null}
+          <p className="text-fg-muted" data-testid="mapper-preview">
+            {checkLine ?? t("mapper.previewPending")}
+          </p>
           {saveFailed ? <p className={FIELD_ERROR_CLASSES}>{t("mapper.saveFailed")}</p> : null}
         </div>
 

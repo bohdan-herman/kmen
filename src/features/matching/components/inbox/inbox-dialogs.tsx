@@ -7,6 +7,7 @@ import type { Result } from "@/server/errors";
 import { formatCount } from "@/shared/format";
 import { AppDialog } from "@/shared/ui/dialog";
 import { SelectField } from "@/shared/ui/select";
+import { shortInsurerName } from "@/shared/insurer-name";
 import { buttonClasses, DESCRIPTION_CLASSES, INPUT_CLASSES, LABEL_CLASSES } from "@/shared/ui/styles";
 
 import { ruleSentence } from "../../explain";
@@ -57,7 +58,7 @@ export function RuleDialog({ entry, onConfirm, onClose }: Closable & { entry: Li
             <li key={`${rule.op}-${index}`}>{tl(ruleSentence(rule).key, ruleSentence(rule).values)}</li>
           ))}
         </ol>
-        <p className="mt-3 text-base text-fg">{t("ruleDialog.preview", { count: entry.group.count, insurer: entry.group.insurerName ?? "" })}</p>
+        <p className="mt-3 text-base text-fg">{t("ruleDialog.preview", { count: entry.group.count, insurer: shortInsurerName(entry.group.insurerName ?? "") })}</p>
         <Footer onClose={onClose} submitLabel={t("ruleDialog.confirm")} />
       </form>
     </AppDialog>

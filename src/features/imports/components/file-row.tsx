@@ -218,7 +218,7 @@ export function FileRow({ entry, insurers, focused, onFocus, onRemove, onChooseI
         </span>
         {action}
       </div>
-      {entry.duplicateUploadedAt === null ? null : (
+      {entry.duplicateUploadedAt === null || entry.fromLibrary ? null : (
         <p className="pl-6 text-sm text-fg-muted">{t("state.duplicate", { date: formatDate(new Date(entry.duplicateUploadedAt), locale) })}</p>
       )}
       {encodingDoubt ? (

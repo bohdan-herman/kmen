@@ -42,22 +42,24 @@ export function BulkBar(props: BulkBarProps) {
   return (
     <div
       data-testid="bulk-bar"
-      className="fixed inset-x-2 bottom-(--k-tabbar) z-(--k-z-bulkbar) flex items-center gap-1 rounded-lg bg-raised p-1.5 pl-2 shadow-bar md:sticky md:inset-x-auto md:bottom-3 md:mx-3"
+      className="fixed inset-x-2 bottom-(--k-tabbar) z-(--k-z-bulkbar) flex flex-wrap items-center gap-1 rounded-lg bg-raised p-1.5 pl-2 shadow-bar md:sticky md:inset-x-auto md:bottom-3 md:mx-3"
     >
       <button type="button" onClick={props.onClear} aria-label={t("bulk.clear")} className={buttonClasses("ghost", "icon-sm")}>
         <X size={16} {...ICON} />
       </button>
-      <span className="mr-auto min-w-0 truncate pl-1 text-sm whitespace-nowrap">
+      {/* Count and sum never truncate (M9 review m4): the actions wrap to a second line before they do. */}
+      <span className="mr-auto pl-1 text-sm">
         {overLimit ? (
           <span className="text-danger-text">{t("bulk.limit", { max: formatCount(MAX_BULK, locale) })}</span>
         ) : (
           <>
-            <span className="font-medium tabular-nums">{t("bulk.selected", { count: props.count })}</span>
+            <span className="font-medium whitespace-nowrap tabular-nums">{t("bulk.selected", { count: props.count })}</span>
             {" · "}
-            <span className="text-fg-muted tabular-nums">{formatMoneyMinor(props.sumMinor, locale)}</span>
+            <span className="whitespace-nowrap text-fg-muted tabular-nums">{formatMoneyMinor(props.sumMinor, locale)}</span>
           </>
         )}
       </span>
+      <span className="flex shrink-0 items-center gap-1">
       {props.canConfirm ? (
         <button type="button" disabled={disabled} onClick={props.onConfirm} className={buttonClasses("primary")}>
           {t("bulk.confirm")}
@@ -90,6 +92,7 @@ export function BulkBar(props: BulkBarProps) {
           </MenuPopover>
         </MenuTrigger>
       ) : null}
+      </span>
     </div>
   );
 }

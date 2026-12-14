@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { type MouseEvent, useEffect, useEffectEvent, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 
 import type { Result } from "@/server/errors";
+import { buttonClasses } from "@/shared/ui/styles";
 import { AppToastRegion, closeToast, toast } from "@/shared/ui/toast";
 import { useOnline } from "@/shared/ui/use-online";
 
@@ -31,7 +32,7 @@ import {
   toggleGroup,
   visibleSelection,
 } from "./inbox-model";
-import { InboxToolbar } from "./inbox-toolbar";
+import { claimsHref, InboxToolbar } from "./inbox-toolbar";
 
 /**
  * The exceptions inbox (04-screens §6, US-21…24): split view from 1280 px,
@@ -73,6 +74,8 @@ type Dialog =
 
 const REMATCH_WATCH_MS = 60_000;
 const REFRESH_MS = 2_000;
+/** Longer than a dialog's exit (`dur-2`) and React Aria's focus restore after it. */
+const FOCUS_RESTORE_MS = 300;
 
 /** Enter and Space keep their meaning on buttons and links. */
 function onControl(target: EventTarget | null): boolean {
@@ -187,8 +190,29 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
    * optimistic `hide` inside the transition, so a failure brings them back.
    */
   const moveOn = (ids: readonly string[]) => {
-    setActiveId(nextAfterRemoval(rows, activeId, new Set(ids)));
+    const next = nextAfterRemoval(rows, activeId, new Set(ids));
+    setActiveId(next);
     setSelected(new Set());
+    focusList();
+  };
+
+  /**
+   * Keyboard focus goes back to the list after a decision or a dialog
+   * (03 §12, M9 review m19): the trigger has often left with the row, and
+   * focus on `body` would drop the next shortcut's context.
+   */
+  const focusList = () => {
+    // After a closing dialog's exit transition and its own focus restore: act only if focus was lost.
+    window.setTimeout(() => {
+      const lost = document.activeElement === null || document.activeElement === document.body;
+      if (lost) {
+        document.querySelector<HTMLElement>("[data-inbox-grid]")?.focus({ preventScroll: true });
+      }
+    }, FOCUS_RESTORE_MS);
+  };
+  const closeDialog = () => {
+    setDialog(null);
+    focusList();
   };
 
   const failToast = (code: string) => {
@@ -225,7 +249,7 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
       } else {
         const toastKey = toast({
           tone: "success",
-          message: t("toasts.resolved", { count: updated.length, resolution: t(`resolutions.${resolution}`) }),
+          message: resolution === "claim_raised" ? t("toasts.claimed", { count: updated.length }) : t("toasts.resolved", { count: updated.length, resolution: t(`resolutions.${resolution}`) }),
           action: { label: t("toasts.undo"), onAction: () => runUndo(updated) },
         });
         setUndo({ items: updated, toastKey });
@@ -247,7 +271,7 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
   };
 
   const runAssign = (target: readonly InboxRowDto[], assigneeId: string | null) => {
-    setDialog(null);
+    closeDialog();
     startTransition(async () => {
       const result = await actions.assign({ orgId, ids: target.map((row) => row.id), assigneeId });
       if (result.ok) {
@@ -259,7 +283,7 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
   };
 
   const runSnooze = (target: readonly InboxRowDto[], until: string | null) => {
-    setDialog(null);
+    closeDialog();
     const ids = target.map((row) => row.id);
     const leaving = until !== null && query.snoozed === undefined;
     if (leaving) {
@@ -295,7 +319,7 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
     });
   };
 
-  const runManual = (row: InboxRowDto, policy: PolicyOptionDto) => {
+  const runManual = (row: InboxRowDto, policy: Pick<PolicyOptionDto, "policyId" | "number">) => {
     setDialog(null);
     moveOn([row.id]);
     startTransition(async () => {
@@ -310,8 +334,10 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
   };
 
   const runRule = (entry: ListGroup) => {
-    setDialog(null);
     const groupKey = entry.group.groupKey;
+    // The group leaves while it re-matches: the cursor moves to the next row, not to "Vyberte výjimku" (m19).
+    setActiveId(nextAfterRemoval(rows, activeId, new Set(rows.filter((item) => item.groupKey === groupKey).map((item) => item.row.id))));
+    closeDialog();
     setRematching((current) => new Set(current).add(groupKey));
     startTransition(async () => {
       const result = await actions.createRule({ ...query, orgId, period: inbox.period, groupKey, expectedCount: entry.group.count });
@@ -361,6 +387,9 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
     }
     setActiveId(id);
     setShowDetail(true);
+    if (!window.matchMedia("(min-width: 80rem)").matches) {
+      window.scrollTo({ top: 0 });
+    }
   };
   const onCheck = (id: string, event: MouseEvent) => {
     setSelected(event.shiftKey ? extend(rows, selected, anchor, id) : toggle(selected, id));
@@ -479,6 +508,7 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
             setSelected(new Set());
           } else {
             setShowDetail(false);
+            focusList();
           }
           return true;
         default:
@@ -499,16 +529,38 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
   const listLabel = t("listLabel", { period: inbox.period });
   const position = active === null ? null : { index: (groups.find((entry) => entry.group.groupKey === active.groupKey)?.rows.findIndex((row) => row.id === active.id) ?? 0) + 1, count: groups.find((entry) => entry.group.groupKey === active.groupKey)?.group.count ?? 0 };
   const selectionCanConfirm = selection.length > 0 && selection.every((row) => row.kind === "suggested_match");
+  const activeRule = groups.find((entry) => entry.group.groupKey === active?.groupKey && entry.group.rule !== null);
+  const createPolicyHref = (() => {
+    const params = new URLSearchParams();
+    if (active !== null) {
+      params.set("insurer", active.insurerId);
+      if (active.policyNumber !== null) {
+        params.set("number", active.policyNumber);
+      }
+    }
+    const search = params.toString();
+    return `/app/${orgId}/book/new${search === "" ? "" : `?${search}`}`;
+  })();
 
   return (
-    <div className="-mx-4 -mt-6 flex flex-col md:-mx-5 xl:-mx-6">
-      <InboxToolbar orgId={orgId} inbox={{ ...inbox, openCount }} query={query} searchRef={searchRef} onHelp={() => setDialog({ type: "help" })} />
-      <InboxStatus inbox={inbox} openCount={openCount} rematching={rematching.size > 0} query={query} orgId={orgId} />
+    <div className="-mx-4 -mt-6 flex flex-col md:-mx-5 xl:-mx-6 xl:min-h-dvh">
+      {/* Below 1280 px the detail replaces list and toolbar, with its own way back (M9 review M10). */}
+      <div className={showDetail ? "hidden xl:block" : undefined}>
+        <InboxToolbar
+          orgId={orgId}
+          inbox={{ ...inbox, openCount }}
+          query={query}
+          searchRef={searchRef}
+          showClaims={!visibleGroups.some((entry) => entry.group.kind === "missing_payment")}
+          onHelp={() => setDialog({ type: "help" })}
+        />
+        <InboxStatus inbox={inbox} openCount={openCount} rematching={rematching.size > 0} query={query} orgId={orgId} />
+      </div>
       {openCount === 0 && rematching.size === 0 ? null : (
-        <div className="xl:grid xl:grid-cols-[minmax(420px,40%)_minmax(0,1fr)]">
-          <section aria-label={listLabel} className={`relative min-w-0 border-line-strong xl:border-r ${showDetail ? "hidden xl:block" : ""}`}>
-            <div className="flex items-center justify-end px-4 py-1 md:hidden">
-              <button type="button" onClick={() => setSelectMode((current) => !current)} aria-pressed={selectMode} className="text-sm font-medium text-accent-text">
+        <div className="xl:grid xl:flex-1 xl:grid-cols-[minmax(420px,40%)_minmax(0,1fr)]">
+          <section aria-label={listLabel} className={`relative min-w-0 border-line-strong xl:border-r xl:bg-sunken ${showDetail ? "hidden xl:block" : ""}`}>
+            <div className="flex items-center justify-end px-2 md:hidden">
+              <button type="button" onClick={() => setSelectMode((current) => !current)} aria-pressed={selectMode} className={`${buttonClasses("ghost", "sm")} min-h-(--k-control-lg) text-accent-text`}>
                 {selectMode ? t("selectDone") : t("selectMode")}
               </button>
             </div>
@@ -527,6 +579,8 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
               onCheck={onCheck}
               onRule={(entry) => setDialog({ type: "rule", entry })}
               onMore={loadMore}
+              claims={inbox.claims}
+              claimsHref={(insurerId) => claimsHref(orgId, insurerId, inbox.period)}
             />
             <BulkBar
               count={selection.length}
@@ -559,13 +613,17 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
                 onSnooze={() => setDialog({ type: "snooze", rows: targets() })}
                 onConfirm={() => runConfirm(targets())}
                 onManual={() => (active === null ? undefined : setDialog({ type: "manual", row: active }))}
+                onDecide={(resolution) => runResolve(targets(), resolution)}
+                onMatch={(policyId, number) => (active === null ? undefined : runManual(active, { policyId, number }))}
+                onRule={activeRule === undefined || !inbox.isManager || !canAct ? null : () => setDialog({ type: "rule", entry: activeRule })}
+                createPolicyHref={createPolicyHref}
               />
             </div>
           </section>
         </div>
       )}
 
-      {dialog?.type === "rule" ? <RuleDialog entry={dialog.entry} onConfirm={() => runRule(dialog.entry)} onClose={() => setDialog(null)} /> : null}
+      {dialog?.type === "rule" ? <RuleDialog entry={dialog.entry} onConfirm={() => runRule(dialog.entry)} onClose={closeDialog} /> : null}
       {dialog?.type === "resolve" ? (
         <ResolveDialog
           count={dialog.rows.length}
@@ -576,26 +634,26 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
             setDialog(row === undefined ? null : { type: "manual", row });
           }}
           onConfirm={(resolution, note) => {
-            setDialog(null);
+            closeDialog();
             runResolve(dialog.rows, resolution, note);
           }}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
         />
       ) : null}
       {dialog?.type === "assign" ? (
-        <AssignDialog count={dialog.rows.length} people={inbox.filters.assignees} onConfirm={(assigneeId) => runAssign(dialog.rows, assigneeId)} onClose={() => setDialog(null)} />
+        <AssignDialog count={dialog.rows.length} people={inbox.filters.assignees} onConfirm={(assigneeId) => runAssign(dialog.rows, assigneeId)} onClose={closeDialog} />
       ) : null}
       {dialog?.type === "snooze" ? (
-        <SnoozeDialog count={dialog.rows.length} today={new Date(`${today}T00:00:00Z`)} onConfirm={(until) => runSnooze(dialog.rows, until)} onClose={() => setDialog(null)} />
+        <SnoozeDialog count={dialog.rows.length} today={new Date(`${today}T00:00:00Z`)} onConfirm={(until) => runSnooze(dialog.rows, until)} onClose={closeDialog} />
       ) : null}
       {dialog?.type === "manual" ? (
         <ManualMatchDialog
           search={(q) => actions.searchPolicies({ orgId, insurerId: dialog.row.insurerId, q })}
           onConfirm={(policy) => runManual(dialog.row, policy)}
-          onClose={() => setDialog(null)}
+          onClose={closeDialog}
         />
       ) : null}
-      {dialog?.type === "help" ? <HelpDialog onClose={() => setDialog(null)} /> : null}
+      {dialog?.type === "help" ? <HelpDialog onClose={closeDialog} /> : null}
 
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}

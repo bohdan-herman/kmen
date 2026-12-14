@@ -35,6 +35,8 @@ export interface FileEntry {
   parseMs: number | null;
   /** Set by the server when these bytes were uploaded before (04-screens §4 "duplicate file"). */
   duplicateUploadedAt: string | null;
+  /** Loaded from the library's stored originals: already uploaded by design, never a "duplicate" (M9 review m3). */
+  fromLibrary: boolean;
   /** New for each import attempt; retries of one attempt reuse it. */
   idempotencyKey: string;
 }
@@ -61,7 +63,7 @@ export type ImportAction =
 export const initialImportState: ImportState = { files: [], focusedId: null };
 
 /** A dropped file; oversized ones never reach the worker (T-IN-02). */
-export function newEntry(file: File, id: string, idempotencyKey: string): FileEntry {
+export function newEntry(file: File, id: string, idempotencyKey: string, fromLibrary = false): FileEntry {
   return {
     id,
     file,
@@ -71,6 +73,7 @@ export function newEntry(file: File, id: string, idempotencyKey: string): FileEn
     parsed: null,
     parseMs: null,
     duplicateUploadedAt: null,
+    fromLibrary,
     idempotencyKey,
   };
 }
