@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCount, formatDate, formatFileSize, formatMoneyMinor, formatMonth, formatMonthShort } from "@/shared/format";
+import { formatCount, formatDate, formatFileSize, formatMoneyMinor, formatMonth, formatMonthInSentence, formatMonthShort } from "@/shared/format";
 
 const NBSP = " ";
 
@@ -25,8 +25,13 @@ const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
 describe("statement formatters", () => {
   it("formats haléře as crowns with two decimals, negative amounts included", () => {
     expect(plain(formatMoneyMinor(123_456, "cs"))).toBe("1 234,56 Kč");
-    expect(plain(formatMoneyMinor(-50, "cs"))).toBe("-0,50 Kč");
     expect(plain(formatMoneyMinor(123_456, "en"))).toBe("CZK 1,234.56");
+  });
+
+  it("writes negative money with the minus sign U+2212, never a hyphen", () => {
+    expect(plain(formatMoneyMinor(-50, "cs"))).toBe("\u22120,50 Kč");
+    expect(plain(formatMoneyMinor(-114_351, "en"))).toBe("\u2212CZK 1,143.51");
+    expect(formatMoneyMinor(-50, "cs")).not.toContain("-");
   });
 
   it("groups counts per locale", () => {
@@ -46,5 +51,11 @@ describe("statement formatters", () => {
     expect(formatMonth("2026-11", "en")).toBe("November 2026");
     expect(plain(formatMonthShort("2026-01", "en"))).toBe("Jan 26");
     expect(formatMonthShort("2026-12", "cs")).toMatch(/^\S+\s26$/);
+  });
+
+  it("names months in the genitive inside a Czech sentence", () => {
+    expect(plain(formatMonthInSentence("2019-01", "cs"))).toBe("ledna 2019");
+    expect(plain(formatMonthInSentence("2026-11", "cs"))).toBe("listopadu 2026");
+    expect(formatMonthInSentence("2026-11", "en")).toBe("November 2026");
   });
 });
