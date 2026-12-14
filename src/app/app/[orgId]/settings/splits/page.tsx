@@ -6,7 +6,7 @@ import { addSplitAction } from "@/features/ledger/server/actions";
 import { listSplits } from "@/features/ledger/server/splits";
 import { requireMembership } from "@/server/auth/context";
 import { getDb } from "@/server/db/client";
-import { monthOf } from "@/shared/period";
+import { isIsoMonth, monthOf } from "@/shared/period";
 import { PermissionMessage } from "@/shared/ui/permission-message";
 
 export async function generateMetadata() {
@@ -32,7 +32,7 @@ export default async function SplitsPage({ params }: PageProps<"/app/[orgId]/set
           <h1 className="text-xl font-semibold">{t("splits.title")}</h1>
           <p className="text-sm text-fg-muted">{t("splits.lead")}</p>
         </div>
-        <SplitsSettings orgId={orgId} splits={splits.value} defaultMonth={earliest !== null && earliest > thisMonth ? earliest : thisMonth} add={addSplitAction} />
+        <SplitsSettings orgId={orgId} splits={splits.value} defaultMonth={earliest !== null && isIsoMonth(earliest) && earliest > thisMonth ? earliest : thisMonth} add={addSplitAction} />
       </div>
     </NextIntlClientProvider>
   );

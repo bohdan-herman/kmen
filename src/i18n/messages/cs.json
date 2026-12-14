@@ -950,7 +950,8 @@
       "preview": "Výplaty poradcům (náhled)",
       "noAdvisors": "V tomto období zatím nikdo nemá spárovanou provizi.",
       "house": "{name} (vlastní)",
-      "linesOf": "Řádky za poradce {name}"
+      "linesOf": "Řádky za poradce {name}",
+      "cardBreakdown": "Provize {commission} · storna {clawbacks} · úpravy {adjustments}"
     },
     "close": {
       "open": "Uzavřít období",

@@ -26,6 +26,8 @@ export interface ClosePeriodProps {
   inboxHref: string;
   /** False while an earlier period is open or statements are still being matched; the page says why. */
   canClose: boolean;
+  /** Arrived from the periods list's *Uzavřít …* (04 §9.1): open the dialog at once. */
+  initiallyOpen?: boolean;
   close: (input: unknown) => Promise<Result<ClosedPeriodDto>>;
 }
 
@@ -59,7 +61,7 @@ export function ClosePeriod(props: ClosePeriodProps) {
   const t = useTranslations("Ledger");
   const locale = useLocale();
   const online = useOnline();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(props.initiallyOpen === true && props.canClose);
   const [writeOff, setWriteOff] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [pending, startTransition] = useTransition();

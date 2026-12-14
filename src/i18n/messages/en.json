@@ -950,7 +950,8 @@
       "preview": "Advisor payouts (preview)",
       "noAdvisors": "Nobody has matched commission in this period yet.",
       "house": "{name} (house)",
-      "linesOf": "Lines of {name}"
+      "linesOf": "Lines of {name}",
+      "cardBreakdown": "Commission {commission} · clawbacks {clawbacks} · adjustments {adjustments}"
     },
     "close": {
       "open": "Close period",

@@ -24,7 +24,7 @@ export interface PeriodActions {
  * the snapshots once closed), adjustments, and the close flow. A closed
  * period is read-only with its banner and the payout export.
  */
-export async function PeriodDetail({ orgId, detail, actions }: { orgId: string; detail: PeriodDetailDto; actions: PeriodActions }) {
+export async function PeriodDetail({ orgId, detail, actions, openClose = false }: { orgId: string; detail: PeriodDetailDto; actions: PeriodActions; openClose?: boolean }) {
   const [t, locale] = await Promise.all([getTranslations("Ledger"), getLocale()]);
   const { period } = detail;
   const month = formatMonth(period.month, locale);
@@ -34,7 +34,7 @@ export async function PeriodDetail({ orgId, detail, actions }: { orgId: string; 
   const inboxHref = `/app/${orgId}/exceptions?period=${period.month}`;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <Link href={`/app/${orgId}/periods`} className="text-sm text-fg-muted underline-offset-2 hover:underline">
@@ -59,6 +59,7 @@ export async function PeriodDetail({ orgId, detail, actions }: { orgId: string; 
             openExceptionsMinor={period.openExceptionsMinor}
             inboxHref={inboxHref}
             canClose={detail.canClose && detail.matchingInsurers.length === 0}
+            initiallyOpen={openClose}
             close={actions.close}
           />
         )}
@@ -116,59 +117,100 @@ export async function PeriodDetail({ orgId, detail, actions }: { orgId: string; 
         {detail.advisors.length === 0 ? (
           <p className="text-sm text-fg-muted">{t("detail.noAdvisors")}</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-line">
-            <table className="w-full text-sm" data-testid="advisor-payouts">
-              <thead className="bg-sunken text-left text-fg-muted">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">{t("columns.advisor")}</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">{t("columns.split")}</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">{t("columns.commission")}</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">{t("columns.clawbacks")}</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">{t("columns.adjustments")}</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">{t("columns.payout")}</th>
-                  <th scope="col" className="w-10 px-3 py-2">
-                    <span className="sr-only">{t("columns.lines")}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {detail.advisors.map((row) => (
-                  <tr key={row.advisorId} className="border-t border-line hover:bg-hover">
-                    <th scope="row" className="px-3 py-2 text-left font-medium">
-                      {row.isHouse ? t("detail.house", { name: row.name }) : row.name}
+          <>
+            {/* Phones: one card per advisor, the payout first (03 §9.5, M9 review B2). */}
+            <ul className="flex flex-col divide-y divide-line rounded-lg border border-line md:hidden" data-testid="advisor-payout-cards">
+              {detail.advisors.map((row) => {
+                const name = row.isHouse ? t("detail.house", { name: row.name }) : row.name;
+                const body = (
+                  <>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 truncate font-medium">{name}</span>
+                        <span className="shrink-0 text-lg font-semibold tabular-nums">{money(row.shareMinor)}</span>
+                      </span>
+                      <span className="text-sm text-fg-muted tabular-nums">
+                        {t("detail.cardBreakdown", { commission: money(row.grossMinor), clawbacks: money(row.clawbacksMinor), adjustments: money(row.adjustmentsMinor) })}
+                      </span>
+                    </span>
+                    {row.isHouse ? null : <ChevronRight size={16} {...ICON} className="shrink-0 text-fg-subtle" />}
+                  </>
+                );
+                return (
+                  <li key={row.advisorId}>
+                    {row.isHouse ? (
+                      <div className="flex items-center gap-2 px-4 py-3">{body}</div>
+                    ) : (
+                      <Link
+                        href={`/app/${orgId}/payouts?advisor=${row.advisorId}&month=${period.month}`}
+                        aria-label={`${name}, ${t("columns.payout")} ${money(row.shareMinor)}`}
+                        className="flex items-center gap-2 px-4 py-3 hover:bg-hover"
+                      >
+                        {body}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+              <li className="flex items-baseline justify-between gap-3 px-4 py-3">
+                <span className="font-medium">{t("columns.total")}</span>
+                <span className="text-lg font-semibold tabular-nums">{money(payoutsMinor)}</span>
+              </li>
+            </ul>
+            <div className="hidden min-w-0 overflow-x-auto rounded-lg border border-line md:block">
+              <table className="w-full text-sm" data-testid="advisor-payouts">
+                <thead className="bg-sunken text-left text-fg-muted">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 font-medium">{t("columns.advisor")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("columns.split")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("columns.commission")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("columns.clawbacks")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("columns.adjustments")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("columns.payout")}</th>
+                    <th scope="col" className="w-10 px-3 py-2">
+                      <span className="sr-only">{t("columns.lines")}</span>
                     </th>
-                    <td className="px-3 py-2 text-right tabular-nums">{row.isHouse ? "—" : formatSplit(row.splitBp, locale)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{money(row.grossMinor)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{money(row.clawbacksMinor)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{money(row.adjustmentsMinor)}</td>
-                    <td className="px-3 py-2 text-right font-medium tabular-nums">{money(row.shareMinor)}</td>
-                    <td className="px-3 py-2 text-right">
-                      {row.isHouse ? null : (
-                        <Link
-                          href={`/app/${orgId}/payouts?advisor=${row.advisorId}&month=${period.month}`}
-                          aria-label={t("detail.linesOf", { name: row.name })}
-                          className={buttonClasses("ghost", "icon-sm")}
-                        >
-                          <ChevronRight size={16} {...ICON} />
-                        </Link>
-                      )}
-                    </td>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-line-strong">
-                  <th scope="row" colSpan={5} className="px-3 py-2 text-left font-medium">
-                    {t("columns.total")}
-                  </th>
-                  <td className="px-3 py-2 text-right font-semibold tabular-nums" data-testid="payouts-total">
-                    {money(payoutsMinor)}
-                  </td>
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {detail.advisors.map((row) => (
+                    <tr key={row.advisorId} className="border-t border-line hover:bg-hover">
+                      <th scope="row" className="px-3 py-2 text-left font-medium">
+                        {row.isHouse ? t("detail.house", { name: row.name }) : row.name}
+                      </th>
+                      <td className="px-3 py-2 text-right tabular-nums">{row.isHouse ? "—" : formatSplit(row.splitBp, locale)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{money(row.grossMinor)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{money(row.clawbacksMinor)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{money(row.adjustmentsMinor)}</td>
+                      <td className="px-3 py-2 text-right font-medium tabular-nums">{money(row.shareMinor)}</td>
+                      <td className="px-3 py-2 text-right">
+                        {row.isHouse ? null : (
+                          <Link
+                            href={`/app/${orgId}/payouts?advisor=${row.advisorId}&month=${period.month}`}
+                            aria-label={t("detail.linesOf", { name: row.name })}
+                            className={buttonClasses("ghost", "icon-sm")}
+                          >
+                            <ChevronRight size={16} {...ICON} />
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-line-strong">
+                    <th scope="row" colSpan={5} className="px-3 py-2 text-left font-medium">
+                      {t("columns.total")}
+                    </th>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums" data-testid="payouts-total">
+                      {money(payoutsMinor)}
+                    </td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

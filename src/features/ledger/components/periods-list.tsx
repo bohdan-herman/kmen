@@ -16,7 +16,8 @@ import { capitalise, formatShare } from "./ledger-format";
 export async function PeriodsList({ orgId, periods }: { orgId: string; periods: PeriodRowDto[] }) {
   const [t, locale] = await Promise.all([getTranslations("Ledger"), getLocale()]);
   const href = (period: PeriodRowDto) => `/app/${orgId}/periods/${period.id}`;
-  const money = (value: number | null) => (value === null ? "—" : formatMoneyMinor(value, locale));
+  // An empty month has no money yet: a dash, like its other columns (M9 review n6).
+  const money = (value: number | null, period: PeriodRowDto) => (value === null || period.lineCount === 0 ? "—" : formatMoneyMinor(value, locale));
   const oldestOpen = periods.filter((period) => period.status === "open").at(-1);
 
   if (periods.every((period) => period.lineCount === 0)) {
@@ -36,7 +37,7 @@ export async function PeriodsList({ orgId, periods }: { orgId: string; periods: 
     <div className="flex flex-col gap-4">
       {oldestOpen === undefined || oldestOpen.lineCount === 0 ? null : (
         <div>
-          <Link href={href(oldestOpen)} className={buttonClasses("primary")}>
+          <Link href={`${href(oldestOpen)}?close=1`} className={buttonClasses("primary")}>
             {t("periods.closeOldest", { month: formatMonth(oldestOpen.month, locale) })}
           </Link>
         </div>
@@ -70,8 +71,8 @@ export async function PeriodsList({ orgId, periods }: { orgId: string; periods: 
                 <td className="px-3 py-2 text-right tabular-nums">{`${period.statementsReceived}/${period.statementsExpected}`}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatShare(period.matchedCount, period.lineCount, locale) ?? "—"}</td>
                 <td className="px-3 py-2 text-right tabular-nums">{formatCount(period.openExceptions, locale)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{money(period.commissionMinor)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{money(period.payoutsMinor)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{money(period.commissionMinor, period)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{money(period.payoutsMinor, period)}</td>
                 <td className="px-3 py-2">{period.closedByName ?? "—"}</td>
                 <td className="px-3 py-2 tabular-nums">{period.closedAt === null ? "—" : formatDate(new Date(period.closedAt), locale)}</td>
               </tr>
@@ -93,7 +94,7 @@ export async function PeriodsList({ orgId, periods }: { orgId: string; periods: 
                     open: formatCount(period.openExceptions, locale),
                   })}
                 </span>
-                <span className="text-sm tabular-nums">{t("periods.cardMoney", { commission: money(period.commissionMinor), payouts: money(period.payoutsMinor) })}</span>
+                <span className="text-sm tabular-nums">{t("periods.cardMoney", { commission: money(period.commissionMinor, period), payouts: money(period.payoutsMinor, period) })}</span>
               </span>
               <ChevronRight size={20} {...ICON} className="shrink-0 text-fg-subtle" />
             </Link>

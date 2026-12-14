@@ -6,12 +6,14 @@ import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-compone
 
 import { buttonClasses, ICON } from "./styles";
 
+// Phones: the sheet is pinned to the viewport's bottom edge and never wider than
+// it (M9 review B2), whatever the page beneath it measures.
 const OVERLAY =
-  "fixed inset-0 z-(--k-z-overlay) flex items-end justify-center bg-scrim transition duration-(--k-dur-3) ease-enter md:items-center md:p-6 " +
+  "fixed inset-0 z-(--k-z-overlay) bg-scrim transition duration-(--k-dur-3) ease-enter md:flex md:items-center md:justify-center md:p-6 " +
   "data-entering:opacity-0 data-exiting:opacity-0 data-exiting:duration-(--k-dur-2) data-exiting:ease-exit";
 
 const MODAL =
-  "flex max-h-11/12 w-full flex-col rounded-t-lg bg-raised shadow-dialog outline-none transition duration-(--k-dur-3) ease-enter " +
+  "fixed inset-x-0 bottom-0 flex max-h-9/10 w-full flex-col rounded-t-lg bg-raised md:static md:max-h-11/12 shadow-dialog outline-none transition duration-(--k-dur-3) ease-enter " +
   "md:rounded-lg data-entering:translate-y-(--k-shift-md) data-exiting:translate-y-(--k-shift-md) data-exiting:duration-(--k-dur-2)";
 
 const WIDTHS = { sm: "md:max-w-dialog-sm", md: "md:max-w-dialog-md", lg: "md:max-w-dialog-lg" } as const;
