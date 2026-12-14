@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleAlert } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -14,7 +14,7 @@ import { AppDialog } from "@/shared/ui/dialog";
 import { buttonClasses, ICON, INPUT_CLASSES, LABEL_CLASSES } from "@/shared/ui/styles";
 import { useOnline } from "@/shared/ui/use-online";
 
-import { groupDeadlines } from "../grouping";
+import { groupDeadlines, SECTION_PAGE, takeFromGroups } from "../grouping";
 import { DEADLINE_KINDS, type DeadlineFilter, deadlineSearchParams } from "../schemas";
 import { deadlineAction } from "../server/actions";
 import type { DeadlineItemDto, DeadlinesDto } from "../server/deadlines";
@@ -27,11 +27,16 @@ interface Message {
   undo?: () => void;
 }
 
+type SectionId = "overdue" | "week" | "next" | "later" | "snoozed" | "done";
+
 /**
  * Deadlines (04-screens §10, US-50): overdue, this week day by day, next
- * week, later, then snoozed and done. Filters in the URL (*Vše | Moje*, kind,
- * advisor); actions are optimistic and roll back on failure. Keys: j/k move,
- * d done, Enter expands, m toggles *Moje*.
+ * week, later, then snoozed and done. Each section shows its first ten rows
+ * with *Zobrazit všech N*; *Později* pages with *Načíst další*; on phones
+ * the overdue section is one summary row so *Tento týden* comes first
+ * (M9 review M5). Filters in the URL (*Vše | Moje*, kind, advisor), in a
+ * *Filtry* sheet on phones; actions are optimistic and roll back on
+ * failure. Keys: j/k move, d done, Enter expands, m toggles *Moje*.
  */
 export function DeadlinesScreen({ orgId, data, filter, role }: { orgId: string; data: DeadlinesDto; filter: DeadlineFilter; role: "owner" | "manager" | "advisor" }) {
   const t = useTranslations("Deadlines");
@@ -50,6 +55,9 @@ export function DeadlinesScreen({ orgId, data, filter, role }: { orgId: string; 
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [message, setMessage] = useState<Message | null>(null);
+  const [shown, setShown] = useState<Partial<Record<SectionId, number>>>({});
+  const [overdueOpen, setOverdueOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   useEffect(() => {
     if (message === null || message.tone === "error") {
       return undefined;
@@ -127,7 +135,16 @@ export function DeadlinesScreen({ orgId, data, filter, role }: { orgId: string; 
     }
   };
 
-  const order = [...sections.overdue, ...sections.thisWeek.flatMap((group) => group.items), ...sections.nextWeek, ...sections.later, ...sections.snoozed, ...sections.done].map((item) => item.key);
+  const limit = (id: SectionId) => shown[id] ?? SECTION_PAGE;
+  const visible = {
+    overdue: sections.overdue.slice(0, limit("overdue")),
+    week: takeFromGroups(sections.thisWeek, limit("week")),
+    next: sections.nextWeek.slice(0, limit("next")),
+    later: sections.later.slice(0, limit("later")),
+    snoozed: sections.snoozed.slice(0, limit("snoozed")),
+    done: sections.done.slice(0, limit("done")),
+  };
+  const order = [...visible.overdue, ...visible.week.flatMap((group) => group.items), ...visible.next, ...visible.later, ...visible.snoozed, ...visible.done].map((item) => item.key);
   const activeKey = focusKey ?? order[0] ?? null;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement || event.metaKey || event.ctrlKey || event.altKey) {
@@ -170,15 +187,52 @@ export function DeadlinesScreen({ orgId, data, filter, role }: { orgId: string; 
       onAction={onAction}
     />
   );
-  const section = (id: string, title: string, list: DeadlineItemDto[], quiet = false) =>
+  /** *Zobrazit všech N* for every section; *Později* loads ten more at a time (03 §26). */
+  const more = (id: SectionId, total: number, paged = false) =>
+    limit(id) >= total ? null : (
+      <button type="button" onClick={() => setShown((current) => ({ ...current, [id]: paged ? limit(id) + SECTION_PAGE : total }))} className={`${buttonClasses("ghost", "sm")} self-start`}>
+        {paged ? t("loadMore") : t("showAll", { count: total })}
+      </button>
+    );
+  const section = (id: SectionId, title: string, list: DeadlineItemDto[], options: { quiet?: boolean; paged?: boolean; className?: string } = {}) =>
     list.length === 0 ? null : (
-      <section aria-labelledby={`${uid}-${id}`} className="flex flex-col gap-1">
-        <h2 id={`${uid}-${id}`} className={`text-sm font-semibold ${quiet ? "text-fg-muted" : "text-fg"}`}>
+      <section aria-labelledby={`${uid}-${id}`} className={`flex-col gap-1 ${options.className ?? "flex"}`}>
+        <h2 id={`${uid}-${id}`} className={`text-sm font-semibold ${options.quiet === true ? "text-fg-muted" : "text-fg"}`}>
           {title} ({list.length})
         </h2>
-        <ul className="flex flex-col gap-2 md:gap-0">{list.map(row)}</ul>
+        <ul className="flex flex-col gap-2 md:gap-0">{list.slice(0, limit(id)).map(row)}</ul>
+        {more(id, list.length, options.paged)}
       </section>
     );
+  const filterCount = (filter.kind === null ? 0 : 1) + (filter.advisor === null ? 0 : 1);
+  const filterFields = (
+    <>
+      <label className="flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
+        <span className={LABEL_CLASSES}>{t("kind")}</span>
+        <select value={filter.kind ?? ""} onChange={(event) => navigate({ ...filter, kind: DEADLINE_KINDS.find((kind) => kind === event.target.value) ?? null })} className={`${INPUT_CLASSES} md:w-auto`}>
+          <option value="">{t("anyKind")}</option>
+          {DEADLINE_KINDS.map((kind) => (
+            <option key={kind} value={kind}>
+              {t(`kinds.${kind}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {isManager ? (
+        <label className="flex flex-col gap-1 md:flex-row md:items-center md:gap-2">
+          <span className={LABEL_CLASSES}>{t("advisor")}</span>
+          <select value={filter.advisor ?? ""} onChange={(event) => navigate({ ...filter, advisor: event.target.value === "" ? null : event.target.value })} className={`${INPUT_CLASSES} md:w-auto`}>
+            <option value="">{t("anyAdvisor")}</option>
+            {data.advisors.map((advisor) => (
+              <option key={advisor.id} value={advisor.id}>
+                {advisor.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+    </>
+  );
 
   const monday = weekStart(data.today);
   const weekEnd = addDays(monday, 6);
@@ -203,31 +257,16 @@ export function DeadlinesScreen({ orgId, data, filter, role }: { orgId: string; 
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
-        <label className="flex items-center gap-2">
-          <span className={LABEL_CLASSES}>{t("kind")}</span>
-          <select value={filter.kind ?? ""} onChange={(event) => navigate({ ...filter, kind: DEADLINE_KINDS.find((kind) => kind === event.target.value) ?? null })} className={`${INPUT_CLASSES} w-auto`}>
-            <option value="">{t("anyKind")}</option>
-            {DEADLINE_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {t(`kinds.${kind}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {isManager ? (
-          <label className="flex items-center gap-2">
-            <span className={LABEL_CLASSES}>{t("advisor")}</span>
-            <select value={filter.advisor ?? ""} onChange={(event) => navigate({ ...filter, advisor: event.target.value === "" ? null : event.target.value })} className={`${INPUT_CLASSES} w-auto`}>
-              <option value="">{t("anyAdvisor")}</option>
-              {data.advisors.map((advisor) => (
-                <option key={advisor.id} value={advisor.id}>
-                  {advisor.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        {/* Phones: one *Filtry (n)* button and a sheet (m18); wider screens: inline. */}
+        <button type="button" onClick={() => setFiltersOpen(true)} className={`${buttonClasses("secondary")} md:hidden`}>
+          <SlidersHorizontal size={16} {...ICON} />
+          {t("filters", { count: filterCount })}
+        </button>
+        <div className="hidden md:contents">{filtersOpen ? null : filterFields}</div>
       </div>
+      <AppDialog title={t("filtersTitle")} closeLabel={tc("close")} isOpen={filtersOpen} onOpenChange={setFiltersOpen} size="sm">
+        <div className="flex flex-col gap-4">{filterFields}</div>
+      </AppDialog>
 
       <p role="status" className={message === null ? "sr-only" : `flex items-center gap-1.5 text-sm ${message.tone === "success" ? "text-success-text" : "text-danger-text"}`}>
         {message === null ? null : message.tone === "success" ? <Check size={16} {...ICON} /> : <CircleAlert size={16} {...ICON} />}
@@ -253,7 +292,20 @@ export function DeadlinesScreen({ orgId, data, filter, role }: { orgId: string; 
         <p className="py-8 text-base text-fg-muted">{t("noResults")}</p>
       ) : (
         <>
-          {section("overdue", t("sections.overdue"), sections.overdue)}
+          {sections.overdue.length === 0 || overdueOpen ? null : (
+            <button
+              type="button"
+              onClick={() => setOverdueOpen(true)}
+              className="flex min-h-(--k-control-lg) items-center justify-between gap-3 rounded-md border border-line px-4 text-left text-sm md:hidden"
+            >
+              <span className="font-semibold text-danger-text">{t("overdueSummary", { count: sections.overdue.length })}</span>
+              <span className="flex items-center gap-1 text-fg-muted">
+                {t("show")}
+                <ChevronRight size={16} {...ICON} />
+              </span>
+            </button>
+          )}
+          {section("overdue", t("sections.overdue"), sections.overdue, { className: overdueOpen ? "flex" : "hidden md:flex" })}
           <section aria-labelledby={`${uid}-week`} className="flex flex-col gap-2">
             <h2 id={`${uid}-week`} className="text-sm font-semibold">
               {t("sections.thisWeek", { from: day(monday), to: day(weekEnd) })}
@@ -263,17 +315,18 @@ export function DeadlinesScreen({ orgId, data, filter, role }: { orgId: string; 
                 {sections.nearest === null ? t("nothingThisWeek") : t("nothingThisWeekNearest", { date: day(sections.nearest.dueOn), what: sections.nearest.clientName ?? sections.nearest.insurerName ?? "" })}
               </p>
             ) : (
-              sections.thisWeek.map((group) => (
+              visible.week.map((group) => (
                 <ul key={group.day} className="flex flex-col gap-2 md:gap-0">
                   {group.items.map(row)}
                 </ul>
               ))
             )}
+            {more("week", sections.thisWeek.reduce((sum, group) => sum + group.items.length, 0))}
           </section>
           {section("next", t("sections.nextWeek"), sections.nextWeek)}
-          {section("later", t("sections.later"), sections.later)}
-          {section("snoozed", t("sections.snoozed"), sections.snoozed, true)}
-          {section("done", t("sections.done"), sections.done, true)}
+          {section("later", t("sections.later"), sections.later, { paged: true })}
+          {section("snoozed", t("sections.snoozed"), sections.snoozed, { quiet: true })}
+          {section("done", t("sections.done"), sections.done, { quiet: true })}
         </>
       )}
 

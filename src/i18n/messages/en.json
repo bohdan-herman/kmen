@@ -1446,7 +1446,7 @@
       "today": "today",
       "tomorrow": "tomorrow",
       "inDays": "in {count, plural, one {# day} other {# days}}",
-      "overdue": "overdue by {count, plural, one {# day} other {# days}}"
+      "overdue": "{count, plural, one {# day} other {# days}} late"
     },
     "sentences": {
       "renewal": "Send notice: {client}",
@@ -1493,6 +1493,12 @@
     "noResults": "No deadline matches the filters.",
     "nothingThisWeek": "Nothing this week.",
     "nothingThisWeekNearest": "Nothing this week. Next: {date} — {what}.",
-    "loadFailed": "Deadlines could not be loaded."
+    "loadFailed": "Deadlines could not be loaded.",
+    "showAll": "Show all {count}",
+    "loadMore": "Load more",
+    "overdueSummary": "Overdue {count}",
+    "show": "show",
+    "filters": "Filters{count, plural, =0 {} other { (#)}}",
+    "filtersTitle": "Filters"
   }
 }

@@ -1493,6 +1493,12 @@
     "noResults": "Žádný termín neodpovídá filtrům.",
     "nothingThisWeek": "Tento týden nic.",
     "nothingThisWeekNearest": "Tento týden nic. Nejbližší: {date} — {what}.",
-    "loadFailed": "Termíny se nepodařilo načíst."
+    "loadFailed": "Termíny se nepodařilo načíst.",
+    "showAll": "Zobrazit všech {count}",
+    "loadMore": "Načíst další",
+    "overdueSummary": "Po termínu {count}",
+    "show": "zobrazit",
+    "filters": "Filtry{count, plural, =0 {} other { (#)}}",
+    "filtersTitle": "Filtry"
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysUntil, effectiveStatus, type Groupable, groupDeadlines } from "@/features/deadlines/grouping";
+import { daysUntil, effectiveStatus, type Groupable, groupDeadlines, takeFromGroups } from "@/features/deadlines/grouping";
 import { deadlineActionSchema, deadlineSearchParams, parseDeadlineSearchParams } from "@/features/deadlines/schemas";
 import { nextPayout, statementDueDay } from "@/features/deadlines/server/deadlines";
 
@@ -82,5 +82,25 @@ describe("deadline inputs", () => {
     expect(deadlineActionSchema.safeParse({ ...base, kind: "renewal_notice", subjectKey: "payout:2026-11" }).success).toBe(false);
     expect(deadlineActionSchema.safeParse({ ...base, kind: "payout_due", subjectKey: "payout:2026-11" }).success).toBe(true);
     expect(deadlineActionSchema.safeParse({ ...base, kind: "statement_overdue", subjectKey: "insurer:not-a-uuid:2026-11" }).success).toBe(false);
+  });
+});
+
+describe("takeFromGroups", () => {
+  const groups = [
+    { day: "2026-12-07", items: ["a", "b", "c"] },
+    { day: "2026-12-08", items: ["d", "e"] },
+    { day: "2026-12-09", items: ["f"] },
+  ];
+
+  it("keeps the day grouping while taking the first items", () => {
+    expect(takeFromGroups(groups, 4)).toEqual([
+      { day: "2026-12-07", items: ["a", "b", "c"] },
+      { day: "2026-12-08", items: ["d"] },
+    ]);
+  });
+
+  it("returns every group when the limit is not reached", () => {
+    expect(takeFromGroups(groups, 10)).toEqual(groups);
+    expect(takeFromGroups(groups, 0)).toEqual([]);
   });
 });
