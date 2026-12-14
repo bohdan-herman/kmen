@@ -1,8 +1,9 @@
 /**
  * Signed keyset cursors (architecture §8.1). A cursor is
- * `base64url(json).base64url(hmac)`: the JSON carries the scope it was made
- * for (screen, sort and filter fingerprint) and the last row's sort value and
- * id. The HMAC (SHA-256, key derived from BETTER_AUTH_SECRET with its own
+ * `base64url(json).base64url(hmac)`: the JSON carries a SHA-256 of the scope
+ * it was made for (screen, sort and filter) and the last row's sort value and
+ * id. Only the digest travels, so a cursor stays short however many filter
+ * values the scope holds (QA-02). The HMAC (SHA-256, key derived from BETTER_AUTH_SECRET with its own
  * label) stops a client from forging a cursor into another sort or filter;
  * the caller still validates the decoded values with zod.
  */
@@ -39,8 +40,12 @@ async function cursorKey(secret: string): Promise<CryptoKey> {
 /** Cursors are short; anything longer is not one of ours. */
 export const MAX_CURSOR_LENGTH = 600;
 
+async function scopeDigest(scope: string): Promise<string> {
+  return toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(scope))));
+}
+
 export async function signCursor(secret: string, scope: string, payload: unknown): Promise<string> {
-  const body = encoder.encode(JSON.stringify({ s: scope, p: payload }));
+  const body = encoder.encode(JSON.stringify({ s: await scopeDigest(scope), p: payload }));
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", await cursorKey(secret), body));
   return `${toBase64Url(body)}.${toBase64Url(mac)}`;
 }
@@ -62,7 +67,7 @@ export async function verifyCursor(secret: string, scope: string, cursor: string
   }
   try {
     const decoded: unknown = JSON.parse(new TextDecoder().decode(body));
-    if (typeof decoded === "object" && decoded !== null && "s" in decoded && decoded.s === scope && "p" in decoded) {
+    if (typeof decoded === "object" && decoded !== null && "s" in decoded && decoded.s === (await scopeDigest(scope)) && "p" in decoded) {
       return decoded.p;
     }
     return null;
