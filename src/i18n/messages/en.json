@@ -115,6 +115,7 @@
     "advisorBody": "Once a manager imports the first statements, your deadlines and payouts appear here.",
     "loadingSample": "Creating the sample…",
     "sandboxCap": "25 samples are running right now, we can't run more at once. Try again in an hour, or look around the shared demo.",
+    "sandboxExists": "You already have a sample — find it in the organisation switcher. You can load another once it is deleted or expires.",
     "openSharedDemo": "Open the shared demo",
     "sandboxRateLimited": "Too many attempts. Try again in a minute.",
     "sandboxDemoLocked": "The shared demo cannot create another organisation.",
@@ -204,6 +205,7 @@
     "submitting": "Creating…",
     "nameInvalid": "The name needs 2 to 120 characters.",
     "failed": "The organisation couldn't be created. Try again.",
+    "limit": "You can create at most 5 organisations. Delete one you no longer need in its settings.",
     "noOrganizations": "You're not a member of any organisation yet. Create your own, or open an invitation link from a colleague.",
     "cancel": "Cancel"
   },
@@ -442,6 +444,7 @@
       "rows": "row counts differ (server {server}, file {file}).",
       "network": "the connection could not be restored.",
       "periodClosed": "the month is closed.",
+      "quota": "the organisation has used up its space for statements. Discard old statements or contact the administrator.",
       "rejected": "the server refused the file ({code}).",
       "unavailable": "the service is temporarily unavailable.",
       "matching": "matching could not be finished. Try again."

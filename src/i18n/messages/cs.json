@@ -115,6 +115,7 @@
     "advisorBody": "Až manažer nahraje první výpisy, uvidíte tu své termíny a výplaty.",
     "loadingSample": "Vytvářím ukázku…",
     "sandboxCap": "Právě běží 25 ukázek, víc najednou neumíme. Zkuste to za hodinu, nebo si projděte sdílenou ukázku.",
+    "sandboxExists": "Jednu ukázku už máte — najdete ji v přepínači organizací. Další můžete načíst, až ji smažete nebo vyprší.",
     "openSharedDemo": "Otevřít sdílenou ukázku",
     "sandboxRateLimited": "Příliš mnoho pokusů. Zkuste to za minutu.",
     "sandboxDemoLocked": "Ve sdílené ukázce nejde vytvořit další organizaci.",
@@ -204,6 +205,7 @@
     "submitting": "Zakládám…",
     "nameInvalid": "Název má mít 2 až 120 znaků.",
     "failed": "Organizaci se nepodařilo založit. Zkuste to znovu.",
+    "limit": "Založit můžete nejvýš 5 organizací. Pokud některou nepotřebujete, smažte ji v jejím nastavení.",
     "noOrganizations": "Zatím nejste členem žádné organizace. Založte vlastní, nebo otevřete odkaz s pozvánkou od kolegy.",
     "cancel": "Zrušit"
   },
@@ -442,6 +444,7 @@
       "rows": "počet řádků nesedí (server {server}, soubor {file}).",
       "network": "spojení se nepodařilo obnovit.",
       "periodClosed": "měsíc je uzavřený.",
+      "quota": "organizace vyčerpala místo pro výpisy. Vyřaďte staré výpisy, nebo se ozvěte správci.",
       "rejected": "server soubor odmítl ({code}).",
       "unavailable": "služba je dočasně nedostupná.",
       "matching": "párování se nepodařilo dokončit. Zkuste to znovu."

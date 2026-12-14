@@ -17,6 +17,10 @@ export const ERROR_CODES = [
   "RESET_LINK_INVALID",
   "DEMO_LOCKED",
   "SANDBOX_CAP",
+  // The user already has a live sandbox (one per user, SEC-02)
+  "SANDBOX_EXISTS",
+  // A per-organisation or per-user quota (SEC-01): files, bytes, lines, organisations
+  "QUOTA_EXCEEDED",
   "UNAVAILABLE",
   "INTERNAL",
   // Statement import (M2, ADR 0007, ADR 0008)
@@ -59,6 +63,8 @@ export const HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   RESET_LINK_INVALID: 410,
   DEMO_LOCKED: 403,
   SANDBOX_CAP: 503,
+  SANDBOX_EXISTS: 409,
+  QUOTA_EXCEEDED: 403,
   UNAVAILABLE: 503,
   INTERNAL: 500,
   PERIOD_CLOSED: 409,
@@ -107,7 +113,10 @@ export function expectedDbError(error: unknown): ErrorCode | undefined {
       // The closed-period trigger (ADR 0010); append-only refusals stay unexpected.
       return info.message.includes("period is closed") ? "PERIOD_CLOSED" : undefined;
     case "53400":
-      return "SANDBOX_CAP";
+      return info.message.includes("sandbox per user") ? "SANDBOX_EXISTS" : "SANDBOX_CAP";
+    case "54000":
+      // The quota triggers and app.create_organization() (migration tenant_quotas).
+      return info.message.includes("quota exceeded") ? "QUOTA_EXCEEDED" : undefined;
     case "53000":
       // Neon's monthly compute quota is used up (architecture §11.3).
       return "UNAVAILABLE";

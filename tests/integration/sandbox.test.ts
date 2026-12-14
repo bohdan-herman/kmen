@@ -69,14 +69,34 @@ describe("creating a sandbox", () => {
   });
 
   it("caps live sandboxes at 25 across all tenants, in SQL and for the action", async () => {
-    const { outsider } = h.world();
-    await fillToCap(outsider);
+    // Other users' sandboxes fill the cap; the outsider has none of their own (one per user, SEC-02).
+    const { outsider, ownerY } = h.world();
+    await fillToCap(ownerY);
     try {
       const outcome = await h.attempt(outsider, null, (tx) => tx.$queryRaw`SELECT app.create_organization(${"Ukázka"}, 'sandbox')`);
       expect(!outcome.ok && sqlStateOf(outcome.error)).toBe("53400");
       const queue = new FakeQueue();
       expect(await createSandbox(h.db(), userCtx(outsider), queue.asBinding(), NOW)).toEqual({ ok: false, code: "SANDBOX_CAP" });
       expect(queue.sent).toEqual([]);
+    } finally {
+      await h.owner().organization.deleteMany({ where: { createdById: ownerY, kind: "sandbox" } });
+    }
+  });
+
+  it("a user has at most one live sandbox (SEC-02), in SQL and for the action", async () => {
+    const { outsider } = h.world();
+    const queue = new FakeQueue();
+    const first = await createSandbox(h.db(), userCtx(outsider), queue.asBinding(), NOW);
+    try {
+      expect(first.ok).toBe(true);
+      expect(await createSandbox(h.db(), userCtx(outsider), queue.asBinding(), NOW)).toEqual({ ok: false, code: "SANDBOX_EXISTS" });
+      const outcome = await h.attempt(outsider, null, (tx) => tx.$queryRaw`SELECT app.create_organization(${"Ukázka"}, 'sandbox')`);
+      expect(!outcome.ok && sqlStateOf(outcome.error)).toBe("53400");
+      expect(queue.sent).toHaveLength(1);
+      // An expired sandbox no longer counts: the user may load a new one.
+      await h.owner().organization.updateMany({ where: { createdById: outsider, kind: "sandbox" }, data: { expiresAt: new Date(Date.now() - 1_000) } });
+      const again = await createSandbox(h.db(), userCtx(outsider), queue.asBinding(), NOW);
+      expect(again.ok).toBe(true);
     } finally {
       await h.owner().organization.deleteMany({ where: { createdById: outsider, kind: "sandbox" } });
     }

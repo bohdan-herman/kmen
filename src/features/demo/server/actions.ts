@@ -11,7 +11,7 @@ import { allowAttempt, clientIp } from "@/server/security/rate-limit";
 import { createSandbox } from "./sandbox";
 
 export interface SandboxFormState {
-  error: "SANDBOX_CAP" | "RATE_LIMITED" | "DEMO_LOCKED" | "FAILED" | null;
+  error: "SANDBOX_CAP" | "SANDBOX_EXISTS" | "RATE_LIMITED" | "DEMO_LOCKED" | "FAILED" | null;
 }
 
 /**
@@ -36,7 +36,7 @@ export async function createSandboxAction(): Promise<SandboxFormState> {
   }
   const result = await createSandbox(getDb(), user, env.JOBS);
   if (!result.ok) {
-    const known = result.code === "SANDBOX_CAP" || result.code === "DEMO_LOCKED" ? result.code : "FAILED";
+    const known = result.code === "SANDBOX_CAP" || result.code === "SANDBOX_EXISTS" || result.code === "DEMO_LOCKED" ? result.code : "FAILED";
     return { error: known };
   }
   redirect(`/app/${result.value.orgId}`);

@@ -68,6 +68,8 @@ export function FileRow({ entry, insurers, focused, onFocus, onRemove, onChooseI
       }
       case "period_closed":
         return t("failure.periodClosed");
+      case "quota":
+        return t("failure.quota");
       case "network":
         return t("failure.network");
       case "unavailable":

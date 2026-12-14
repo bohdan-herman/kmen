@@ -65,3 +65,9 @@ export async function jobHealth(db: Db, since: Date): Promise<JobHealth> {
     SELECT dead_jobs, stuck_jobs FROM app.maintenance_job_health(${since})`;
   return { deadJobs: Number(row?.dead_jobs ?? 0n), stuckJobs: Number(row?.stuck_jobs ?? 0n) };
 }
+
+/** Size of the database in bytes, for the self-check's storage alarm (SEC-01). */
+export async function databaseBytes(db: Db): Promise<number> {
+  const [row] = await db.$queryRaw<{ bytes: bigint }[]>`SELECT app.maintenance_database_bytes() AS bytes`;
+  return Number(row?.bytes ?? 0n);
+}

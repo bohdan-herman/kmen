@@ -41,6 +41,7 @@ export function createOrganizationCopy({ locale, messages }: IntlSource): Create
     name: t("name"),
     nameInvalid: t("nameInvalid"),
     failed: t("failed"),
+    limit: t("limit"),
     submit: t("submit"),
     submitting: t("submitting"),
     offlineReason: tc("offlineReason"),

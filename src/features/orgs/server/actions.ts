@@ -42,7 +42,7 @@ export async function createFirstOrganizationAction(input: unknown): Promise<Res
 }
 
 export interface CreateOrganizationFormState {
-  error: "VALIDATION" | "FAILED" | null;
+  error: "VALIDATION" | "LIMIT" | "FAILED" | null;
   name: string;
 }
 
@@ -58,7 +58,8 @@ export async function createOrganizationFormAction(
   }
   const result = await createOrganization(getDb(), user, { name });
   if (!result.ok) {
-    return { error: result.code === "VALIDATION" ? "VALIDATION" : "FAILED", name };
+    const error = result.code === "VALIDATION" ? "VALIDATION" : result.code === "QUOTA_EXCEEDED" ? "LIMIT" : "FAILED";
+    return { error, name };
   }
   redirect(`/app/${result.value.orgId}`);
 }

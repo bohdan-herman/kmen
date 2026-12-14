@@ -10,6 +10,8 @@ import { chunkIdempotencyKey } from "@/features/imports/schemas";
 export type UploadFailure =
   | { kind: "totals"; field: "amount" | "rows"; server: number; file: number }
   | { kind: "period_closed" }
+  /** The organisation's storage quota (files, bytes or lines) is used up. */
+  | { kind: "quota" }
   | { kind: "rejected"; code: string }
   | { kind: "network" }
   | { kind: "unavailable" }
@@ -75,6 +77,9 @@ function failureFor(answer: JsonAnswer): UploadFailure {
   const code = typeof answer.body.code === "string" ? answer.body.code : String(answer.status);
   if (code === "PERIOD_CLOSED") {
     return { kind: "period_closed" };
+  }
+  if (code === "QUOTA_EXCEEDED") {
+    return { kind: "quota" };
   }
   if (answer.status === 503) {
     return { kind: "unavailable" };

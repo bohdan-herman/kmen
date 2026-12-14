@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Db } from "../db/create";
 import { errorFields, log } from "../log";
-import { jobHealth } from "./maintenance";
+import { databaseBytes, jobHealth } from "./maintenance";
 import { type JobQueue, sendJob } from "./producer";
 import { listStaleJobs, requeueStaleJob } from "./runs";
 import type { ScheduledTask } from "./scheduled";
@@ -47,10 +47,16 @@ export const staleJobsTask: ScheduledTask = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Neon Free stores 1 GB per project (architecture §11.3). */
+export const DATABASE_PLAN_BYTES = 1024 ** 3;
+/** Above this share of the plan the self-check raises the storage alarm. */
+const STORAGE_ALARM_SHARE = 0.7;
+
 /**
  * The daily self-check (architecture §12 alerts): jobs that died in the last
- * day (the dead-letter consumer marks them) or have been stuck for an hour
- * log an ERROR that Workers Logs alerting can pick up. Counts only.
+ * day (the dead-letter consumer marks them) or have been stuck for an hour,
+ * and a database above 70 % of the plan's storage (SEC-01), log an ERROR that
+ * Workers Logs alerting can pick up. Counts only.
  */
 export const selfCheckTask: ScheduledTask = {
   name: "self_check",
@@ -62,6 +68,11 @@ export const selfCheckTask: ScheduledTask = {
     if (health.stuckJobs > 0) {
       log.error("cron.self_check.stuck_jobs", { cron, count: health.stuckJobs });
     }
-    return health.deadJobs + health.stuckJobs;
+    const bytes = await databaseBytes(db);
+    const storageAlarm = bytes > DATABASE_PLAN_BYTES * STORAGE_ALARM_SHARE;
+    if (storageAlarm) {
+      log.error("cron.self_check.storage", { cron, count: Math.round(bytes / 1024 ** 2) });
+    }
+    return health.deadJobs + health.stuckJobs + (storageAlarm ? 1 : 0);
   },
 };

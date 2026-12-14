@@ -12,6 +12,8 @@ export interface CreateOrganizationCopy {
   name: string;
   nameInvalid: string;
   failed: string;
+  /** The per-user limit of organisations (SEC-01). */
+  limit: string;
   submit: string;
   submitting: string;
   offlineReason: string;
@@ -31,9 +33,9 @@ export function CreateOrganizationForm({ copy, action, initialError }: CreateOrg
 
   return (
     <form action={formAction} noValidate className="flex flex-col gap-4">
-      {state.error === "FAILED" ? (
+      {state.error === "FAILED" || state.error === "LIMIT" ? (
         <p role="alert" className="rounded-md bg-danger-subtle px-3 py-2 text-sm text-fg">
-          {copy.failed}
+          {state.error === "LIMIT" ? copy.limit : copy.failed}
         </p>
       ) : null}
       <div className="flex flex-col gap-1">

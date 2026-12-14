@@ -13,7 +13,7 @@ import type { StaleJob } from "@/server/jobs/runs";
  */
 
 const runs = vi.hoisted(() => ({ listStaleJobs: vi.fn(), requeueStaleJob: vi.fn() }));
-const maintenance = vi.hoisted(() => ({ jobHealth: vi.fn() }));
+const maintenance = vi.hoisted(() => ({ jobHealth: vi.fn(), databaseBytes: vi.fn() }));
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
 
 vi.mock("@/server/jobs/runs", () => runs);
@@ -52,6 +52,7 @@ function queue(failFor: ReadonlySet<string> = new Set()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  maintenance.databaseBytes.mockResolvedValue(150 * 1024 ** 2);
 });
 
 describe("sweepStaleJobs", () => {
@@ -103,9 +104,17 @@ describe("selfCheckTask", () => {
     expect(log.error).toHaveBeenCalledWith("cron.self_check.stuck_jobs", { cron: "15 1 * * *", count: 1 });
   });
 
-  it("stays quiet when every job is healthy", async () => {
+  it("stays quiet when every job is healthy and the database is well inside the plan", async () => {
     maintenance.jobHealth.mockResolvedValue({ deadJobs: 0, stuckJobs: 0 });
+    maintenance.databaseBytes.mockResolvedValue(Math.floor(0.7 * 1024 ** 3));
     expect(await selfCheckTask.run({ cron: "15 1 * * *", db, env: {} as JobEnv, now: NOW })).toBe(0);
     expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("raises the storage alarm above 70 % of the plan's 1 GB, in MiB (SEC-01)", async () => {
+    maintenance.jobHealth.mockResolvedValue({ deadJobs: 0, stuckJobs: 0 });
+    maintenance.databaseBytes.mockResolvedValue(800 * 1024 ** 2);
+    expect(await selfCheckTask.run({ cron: "15 1 * * *", db, env: {} as JobEnv, now: NOW })).toBe(1);
+    expect(log.error).toHaveBeenCalledWith("cron.self_check.storage", { cron: "15 1 * * *", count: 800 });
   });
 });

@@ -34,7 +34,7 @@ export async function FirstRun({ orgId, orgName, isOwner, demoEnabled }: { orgId
           load: t("loadSample"),
           loading: t("loadingSample"),
           note: t("sandboxNote"),
-          errors: { SANDBOX_CAP: t("sandboxCap"), RATE_LIMITED: t("sandboxRateLimited"), DEMO_LOCKED: t("sandboxDemoLocked"), FAILED: t("sandboxFailed") },
+          errors: { SANDBOX_CAP: t("sandboxCap"), SANDBOX_EXISTS: t("sandboxExists"), RATE_LIMITED: t("sandboxRateLimited"), DEMO_LOCKED: t("sandboxDemoLocked"), FAILED: t("sandboxFailed") },
         }}
         capAction={demoEnabled ? <DemoSignInForm account="manager" label={t("openSharedDemo")} /> : null}
       >
