@@ -197,6 +197,24 @@ describe("statement files", () => {
     expect((await h.owner().statementFile.findUnique({ where: { id: typed } }))?.status).toBe("uploading");
   });
 
+  it("stores originals under the canonical organisation prefix, and the database refuses any other (SEC-05)", async () => {
+    const { orgX } = h.world();
+    const fileId = await storedFile(managerDeps());
+    expect((await h.owner().statementFile.findUniqueOrThrow({ where: { id: fileId } })).r2Key.startsWith(`org/${orgX}/`)).toBe(true);
+
+    // A member context that carried the caller's spelling of the id (before getMembership returned the canonical one).
+    const upper = orgX.toUpperCase();
+    const spelled = deps(h.world().managerX, { [upper]: memberCtx(h.world().managerX, upper, "manager") });
+    const bytes = new TextEncoder().encode("jiný obsah;1\n");
+    await expect(
+      handleRegisterStatement(
+        json("POST", "/api/statements", { orgId: upper, insurerId: h.seed().insurers.x, period: "2026-11", originalName: "velka.csv", fileKind: "csv", sizeBytes: bytes.byteLength, sha256: await sha256Hex(bytes) }),
+        spelled,
+      ),
+    ).rejects.toThrow(/statement_files_r2_key_prefix/);
+    expect(await h.owner().statementFile.count({ where: { orgId: orgX, r2Key: { startsWith: `org/${upper}/` } } })).toBe(0);
+  });
+
   it("discards a file with its imports and lines, and a later upload of the same bytes revives it", async () => {
     const d = managerDeps();
     const bytes = csvBytes();

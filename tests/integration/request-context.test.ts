@@ -111,6 +111,11 @@ describe("request context", () => {
     expect(context.hasRole({ role: "advisor" }, "owner", "manager")).toBe(false);
   });
 
+  it("returns the canonical organisation id whatever the caller's spelling (SEC-05)", async () => {
+    as(true);
+    expect((await context.getMembership(orgId.toUpperCase()))?.orgId).toBe(orgId);
+  });
+
   it("answers 404 alike for a malformed id, a foreign organisation and no session", async () => {
     as(true);
     expect(await context.getMembership("not-a-uuid")).toBeNull();

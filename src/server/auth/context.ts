@@ -61,7 +61,10 @@ export async function requireUser(returnTo: string): Promise<SessionUser> {
 /**
  * The caller's membership in `orgId`, read through RLS, or null. A malformed
  * id, a foreign organisation and a missing one all look the same, so ids do
- * not reveal whether an organisation exists (architecture §6.1).
+ * not reveal whether an organisation exists (architecture §6.1). The
+ * returned `orgId` is the database's canonical lower-case form, never the
+ * caller's spelling: storage keys and rate-limit buckets are built from it
+ * (SEC-05).
  */
 export const getMembership = cache(async (orgId: string): Promise<MemberContext | null> => {
   const user = await getRequestContext();
@@ -71,7 +74,7 @@ export const getMembership = cache(async (orgId: string): Promise<MemberContext 
   const membership = await withUserTx(getDb(), { ...user, orgId }, (tx) =>
     tx.membership.findFirst({
       where: { orgId, userId: user.userId },
-      select: { id: true, role: true, advisorId: true, org: { select: { name: true, kind: true } } },
+      select: { id: true, orgId: true, role: true, advisorId: true, org: { select: { name: true, kind: true } } },
     }),
   );
   if (membership === null) {
@@ -80,7 +83,7 @@ export const getMembership = cache(async (orgId: string): Promise<MemberContext 
   return {
     userId: user.userId,
     requestId: user.requestId,
-    orgId,
+    orgId: membership.orgId,
     orgName: membership.org.name,
     orgKind: membership.org.kind,
     role: membership.role,

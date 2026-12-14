@@ -122,7 +122,9 @@ describe("expiry and file clean-up", () => {
 
     const bucket = new MemoryBucket();
     const gone = [`org/${sandbox.id}/statements/${randomUUID()}/a.csv`, `org/${sandbox.id}/statements/${randomUUID()}/b.xlsx`];
-    const kept = [`org/${orgX}/statements/${randomUUID()}/c.csv`, `org/${orgY}/statements/${randomUUID()}/d.csv`, "org/not-an-id/e.csv", "other/f.csv"];
+    const kept = [`org/${orgX}/statements/${randomUUID()}/c.csv`, `org/${orgY}/statements/${randomUUID()}/d.csv`, "org/not-an-id/e.csv", "other/f.csv",
+      // A live organisation's id in upper case never matches Postgres's spelling; it is left alone (SEC-05).
+      `org/${orgX.toUpperCase()}/statements/${randomUUID()}/g.csv`];
     for (const key of [...gone, ...kept]) {
       await bucket.put(key, "x");
     }

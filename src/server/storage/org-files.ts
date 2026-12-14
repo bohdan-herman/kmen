@@ -12,6 +12,11 @@ import type { ScheduledTask } from "../jobs/scheduled";
  * removes its rows by cascade, and this nightly sweep removes the prefixes
  * whose organisation no longer exists — whether the owner deleted it or a
  * sandbox expired. Listing and deleting go through the R2 binding only.
+ * Only canonical (lower-case) ids are considered: Postgres returns ids in
+ * that form, so an upper-case prefix would never match and would be deleted
+ * although its organisation exists (SEC-05). Keys are built from canonical
+ * ids and the database refuses any other prefix, so such a prefix is left
+ * alone rather than guessed at.
  */
 
 export type OrgFilesBucket = Pick<R2Bucket, "list" | "delete">;
@@ -19,6 +24,10 @@ export type OrgFilesBucket = Pick<R2Bucket, "list" | "delete">;
 const ROOT = "org/";
 const PAGE = 1_000;
 const orgIdSchema = z.uuid();
+
+function isCanonicalOrgId(id: string): boolean {
+  return id === id.toLowerCase() && orgIdSchema.safeParse(id).success;
+}
 
 /** Deletes every object under `prefix`, a page of up to 1,000 keys at a time. */
 export async function deletePrefix(bucket: OrgFilesBucket, prefix: string): Promise<number> {
@@ -42,7 +51,7 @@ export async function sweepOrphanedOrgFiles(db: Db, bucket: OrgFilesBucket): Pro
   let cursor: string | undefined;
   do {
     const page = await bucket.list({ prefix: ROOT, delimiter: "/", limit: PAGE, ...(cursor === undefined ? {} : { cursor }) });
-    const ids = page.delimitedPrefixes.map((prefix) => prefix.slice(ROOT.length, -1)).filter((id) => orgIdSchema.safeParse(id).success);
+    const ids = page.delimitedPrefixes.map((prefix) => prefix.slice(ROOT.length, -1)).filter(isCanonicalOrgId);
     const existing = await existingOrgs(db, ids);
     for (const id of ids) {
       if (!existing.has(id)) {
