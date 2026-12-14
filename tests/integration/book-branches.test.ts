@@ -185,12 +185,33 @@ describe("getPolicyDetail", () => {
         detail: {},
       },
     });
+    // September's instalment never arrived: a month with no line at all (M9 review m14).
+    await h.owner().exception.create({
+      data: {
+        orgId: h.world().orgX,
+        importId,
+        insurerId: policy.insurerId,
+        period: new Date("2026-09-01T00:00:00Z"),
+        kind: "missing_payment",
+        groupKey: "missing_payment",
+        dedupeKey: `missing_payment:${id}:2026-09`,
+        policyId: id,
+        advisorId: h.world().advisorIdA,
+        expectedAmountMinor: 2_000n,
+        detail: {},
+      },
+    });
 
     const detail = await getPolicyDetail(db(), ctx().manager, id, TODAY);
     if (!detail.ok) throw new Error(detail.code);
-    expect(detail.value.history).toEqual([{ month: "2026-10", receivedMinor: 3_500, expectedMinor: 3_000 }]);
+    // Expected = the lines' expectation plus missing payments; received = what the lines brought.
+    expect(detail.value.history).toEqual([
+      { month: "2026-09", receivedMinor: 0, expectedMinor: 2_000 },
+      { month: "2026-10", receivedMinor: 3_500, expectedMinor: 4_000 },
+    ]);
     expect(detail.value.openExceptions.map((row) => [row.kind, row.deltaMinor]).toSorted()).toEqual([
       ["amount_mismatch", -500],
+      ["missing_payment", null],
       ["missing_payment", null],
     ]);
     const manager = await h.owner().profile.findUniqueOrThrow({ where: { id: h.world().managerX }, select: { displayName: true } });
@@ -199,7 +220,7 @@ describe("getPolicyDetail", () => {
 
     // Advisors see their policy's payments but not the audit log.
     const asAdvisor = await getPolicyDetail(db(), ctx().advisorA, id, TODAY);
-    expect(asAdvisor).toMatchObject({ ok: true, value: { changes: [], history: [{ month: "2026-10" }] } });
+    expect(asAdvisor).toMatchObject({ ok: true, value: { changes: [], history: [{ month: "2026-09" }, { month: "2026-10" }] } });
   });
 
   it("answers NOT_FOUND for a malformed id", async () => {

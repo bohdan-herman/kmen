@@ -50,12 +50,34 @@ export interface PolicyDetailDto {
   /** Null for fixed terms and ended policies; `missingRule` when the law table has no rule for the date. */
   citation: NoticeCitation | null;
   missingRule: boolean;
+  /** Months with a line or a missing payment: what was expected and what arrived (04 §7, M9 review m14). */
   history: { month: string; receivedMinor: number; expectedMinor: number | null }[];
   openExceptions: { id: string; kind: ExceptionKind; month: string; deltaMinor: number | null }[];
   changes: { action: string; actorName: string | null; at: string; field: string | null }[];
 }
 
 const HISTORY_MONTHS = 12;
+
+interface LineMonth {
+  period: Date;
+  _sum: { amountMinor: bigint | null; expectedAmountMinor: bigint | null };
+}
+
+/** Lines per month plus the expected amounts of missing payments, oldest first. */
+function mergeMissing(lines: readonly LineMonth[], missing: readonly { period: Date; _sum: { expectedAmountMinor: bigint | null } }[]): PolicyDetailDto["history"] {
+  const months = new Map<string, { receivedMinor: bigint; expectedMinor: bigint | null }>();
+  for (const row of lines) {
+    months.set(monthOf(row.period), { receivedMinor: row._sum.amountMinor ?? 0n, expectedMinor: row._sum.expectedAmountMinor });
+  }
+  for (const row of missing) {
+    const month = monthOf(row.period);
+    const current = months.get(month) ?? { receivedMinor: 0n, expectedMinor: null };
+    months.set(month, { ...current, expectedMinor: (current.expectedMinor ?? 0n) + (row._sum.expectedAmountMinor ?? 0n) });
+  }
+  return [...months.entries()]
+    .toSorted(([a], [b]) => a.localeCompare(b))
+    .map(([month, row]) => ({ month, receivedMinor: minorToNumber(row.receivedMinor), expectedMinor: row.expectedMinor === null ? null : minorToNumber(row.expectedMinor) }));
+}
 
 const auditDetail = z.object({ field: z.string().max(40).optional() }).catch({});
 
@@ -77,7 +99,7 @@ export async function getPolicyDetail(db: Db, member: MemberContext, rawId: unkn
     if (policy === null) {
       return null;
     }
-    const [rules, margin, history, exceptions, events] = await Promise.all([
+    const [rules, margin, history, missing, exceptions, events] = await Promise.all([
       loadNoticeRules(tx),
       sendByMarginDays(tx, member.orgId),
       tx.statementLine.groupBy({
@@ -85,6 +107,12 @@ export async function getPolicyDetail(db: Db, member: MemberContext, rawId: unkn
         where: { orgId: member.orgId, policyId: policy.id, period: { gte: dateOf(`${from}-01`) } },
         _sum: { amountMinor: true, expectedAmountMinor: true },
         orderBy: { period: "asc" },
+      }),
+      // A missing payment has no line: its expected instalment would otherwise not show at all.
+      tx.exception.groupBy({
+        by: ["period"],
+        where: { orgId: member.orgId, policyId: policy.id, kind: "missing_payment", status: { not: "dismissed" }, period: { gte: dateOf(`${from}-01`) } },
+        _sum: { expectedAmountMinor: true },
       }),
       tx.exception.findMany({
         where: { orgId: member.orgId, policyId: policy.id, status: "open" },
@@ -102,7 +130,7 @@ export async function getPolicyDetail(db: Db, member: MemberContext, rawId: unkn
     ]);
     const actorIds = [...new Set(events.flatMap((event) => (event.actorId === null ? [] : [event.actorId])))];
     const actors = actorIds.length === 0 ? [] : await tx.profile.findMany({ where: { id: { in: actorIds } }, select: { id: true, displayName: true } });
-    return { policy, rules, margin, history, exceptions, events, actors };
+    return { policy, rules, margin, history: mergeMissing(history, missing), exceptions, events, actors };
   });
   if (loaded === null) {
     return fail("NOT_FOUND");
@@ -137,11 +165,7 @@ export async function getPolicyDetail(db: Db, member: MemberContext, rawId: unkn
     sendByDate: policy.sendByDate === null ? null : dayOf(policy.sendByDate),
     citation,
     missingRule: citation === null && policy.status === "active" && policy.termKind !== "fixed",
-    history: history.map((row) => ({
-      month: monthOf(row.period),
-      receivedMinor: minorToNumber(row._sum.amountMinor ?? 0n),
-      expectedMinor: row._sum.expectedAmountMinor === null ? null : minorToNumber(row._sum.expectedAmountMinor),
-    })),
+    history,
     openExceptions: exceptions.map((row) => ({
       id: row.id,
       kind: row.kind,

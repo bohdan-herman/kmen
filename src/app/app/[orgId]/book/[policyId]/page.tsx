@@ -33,6 +33,7 @@ export default async function PolicyPage({ params }: PageProps<"/app/[orgId]/boo
         {t("detail.back")}
       </Link>
       <PolicyDetail
+        orgId={orgId}
         policy={result.value}
         actions={
           <Link href={`/app/${orgId}/book/${policyId}/edit`} className={buttonClasses("secondary", "sm")}>

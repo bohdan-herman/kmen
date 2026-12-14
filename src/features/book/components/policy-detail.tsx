@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { LegalCitation, MissingLegalRule } from "@/features/legal/components/legal-citation";
 import { dateOf } from "@/shared/calendar-day";
 import { formatDate, formatMoneyMinor, formatMonth } from "@/shared/format";
+import { buttonClasses } from "@/shared/ui/styles";
 
 import type { PolicyDetailDto } from "../server/detail";
 
@@ -32,7 +34,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  * of the notice dates, commission of the last 12 months, open exceptions and
  * the change history. The same component fills the side panel and the page.
  */
-export function PolicyDetail({ policy, actions }: { policy: PolicyDetailDto; actions?: ReactNode }) {
+export function PolicyDetail({ orgId, policy, actions }: { orgId: string; policy: PolicyDetailDto; actions?: ReactNode }) {
   const t = useTranslations("Book");
   const locale = useLocale();
   const day = (value: string) => formatDate(dateOf(value), locale);
@@ -121,8 +123,10 @@ export function PolicyDetail({ policy, actions }: { policy: PolicyDetailDto; act
           <ul className="flex flex-col gap-1 text-sm">
             {policy.openExceptions.map((exception) => (
               <li key={exception.id}>
-                {t(`exceptionKinds.${exception.kind}`)} · {formatMonth(exception.month, locale)}
-                {exception.deltaMinor === null ? null : <span className="tabular-nums"> · {money(exception.deltaMinor)}</span>}
+                <Link href={`/app/${orgId}/exceptions?${new URLSearchParams({ period: exception.month, q: policy.policyNumber }).toString()}`} className={buttonClasses("link")}>
+                  {t(`exceptionKinds.${exception.kind}`)} · {formatMonth(exception.month, locale)}
+                  {exception.deltaMinor === null ? null : <span className="tabular-nums"> · {money(exception.deltaMinor)}</span>}
+                </Link>
               </li>
             ))}
           </ul>

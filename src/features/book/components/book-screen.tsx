@@ -552,6 +552,7 @@ function DetailBody({ orgId, detail, onClose }: { orgId: string; detail: DetailS
   }
   return (
     <PolicyDetail
+      orgId={orgId}
       policy={detail.policy}
       actions={
         <>
