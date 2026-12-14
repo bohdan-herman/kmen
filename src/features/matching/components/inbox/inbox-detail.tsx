@@ -14,6 +14,7 @@ import { ruleSentence } from "../../explain";
 import { type Resolution, RESOLUTIONS } from "../../schemas";
 import type { ExceptionDetailDto } from "../../server/exception-detail";
 import { formatValues } from "../sentence-values";
+import { sourceValues } from "../source-values";
 import { Kbd, KIND_ICONS } from "./inbox-list";
 
 /**
@@ -292,12 +293,21 @@ export function InboxDetail(props: InboxDetailProps) {
         <table className="mt-6 w-full text-sm">
           <caption className="pb-1 text-left text-fg-muted">{tl("rawCaption")}</caption>
           <tbody>
-            {Object.entries(detail.line.raw).map(([label, value]) => (
-              <tr key={label} className="border-t border-line">
-                <th scope="row" className="py-1 pr-3 text-left font-normal text-fg-muted">
-                  {label}
+            {sourceValues(detail.line.raw, { amountMinor: detail.actualMinor, period: detail.period, policyNumber: detail.policy?.number ?? null }, locale).map((cell) => (
+              <tr key={cell.label} className="border-t border-line">
+                <th scope="row" className="py-1 pr-3 text-left align-top font-normal text-fg-muted">
+                  {cell.label}
                 </th>
-                <td className="py-1 font-mono break-all">{value}</td>
+                <td className="py-1 break-all">
+                  {cell.parsed === null ? (
+                    <span className="font-mono">{cell.raw}</span>
+                  ) : (
+                    <>
+                      <span className="block tabular-nums">{cell.parsed}</span>
+                      <span className="block font-mono text-xs text-fg-muted">{cell.raw}</span>
+                    </>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

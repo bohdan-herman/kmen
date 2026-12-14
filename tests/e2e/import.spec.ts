@@ -104,7 +104,7 @@ test.describe("statement import (US-11)", () => {
     await expect(page.getByText(/^Číslo „.+“ \(klíč .+\) v kmeni není\.$/)).toBeVisible();
     await expectAccessible(page);
 
-    await page.getByRole("link", { name: "← Zpět na výpisy" }).click();
+    await page.getByRole("link", { name: "Zpět na výpisy" }).click();
     await expect(page).toHaveURL(new RegExp(`/app/${orgId}/statements\\?month=2026-11$`));
     const viewport = page.viewportSize();
     if (viewport !== null && viewport.width >= 768) {

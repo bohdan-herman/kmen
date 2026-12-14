@@ -7,6 +7,7 @@ import { buttonClasses } from "@/shared/ui/styles";
 import { explainLine, rulesOf, ruleSentence } from "../explain";
 import type { ImportFactsDto, ImportLineDto, LineDetailDto } from "../server/import-view";
 import { formatValues, intlLocale } from "./sentence-values";
+import { sourceValues } from "./source-values";
 
 /**
  * The import summary (04-screens §5): the facts line, a proportion bar,
@@ -34,7 +35,22 @@ export function ImportHeader({ facts, downloadHref, inboxHref = null }: { facts:
   let offset = 0;
   return (
     <header className="flex flex-col gap-3">
-      <h1 className="text-xl font-semibold">{t("title", { insurer: facts.insurerName, month: formatMonth(facts.month, locale) })}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-xl font-semibold">{t("title", { insurer: facts.insurerName, month: formatMonth(facts.month, locale) })}</h1>
+        {/* The page's actions in one row beside the title (04 §5, M9 review m2). */}
+        <div className="flex flex-wrap items-center gap-2">
+          {downloadHref === null ? null : (
+            <a href={downloadHref} className={buttonClasses("secondary")} download>
+              {t("download")}
+            </a>
+          )}
+          {facts.openExceptions === 0 || inboxHref === null ? null : (
+            <Link href={inboxHref} className={buttonClasses("primary")}>
+              {t("openExceptions", { count: facts.openExceptions })}
+            </Link>
+          )}
+        </div>
+      </div>
       <p className="text-sm text-fg-muted tabular-nums">
         {[
           t("rows", { count: facts.totalLines }),
@@ -46,25 +62,13 @@ export function ImportHeader({ facts, downloadHref, inboxHref = null }: { facts:
           .filter((part) => part !== null)
           .join(" · ")}
       </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <svg role="img" aria-label={t("proportion", { matched: facts.byStatus.matched, exceptions: exceptionLines, ignored: facts.byStatus.ignored })} className="h-2 w-full max-w-xl overflow-hidden rounded-full bg-fill" viewBox={`0 0 ${total} 1`} preserveAspectRatio="none">
-          {segments.map((segment) => {
-            const x = offset;
-            offset += segment.count;
-            return segment.count === 0 ? null : <rect key={segment.key} x={x} y={0} width={segment.count} height={1} className={segment.className} />;
-          })}
-        </svg>
-        {downloadHref === null ? null : (
-          <a href={downloadHref} className={buttonClasses("secondary", "sm")} download>
-            {t("download")}
-          </a>
-        )}
-      </div>
-      {facts.openExceptions === 0 || inboxHref === null ? null : (
-        <Link href={inboxHref} className={`${buttonClasses("primary", "md")} self-start`}>
-          {t("openExceptions", { count: facts.openExceptions })}
-        </Link>
-      )}
+      <svg role="img" aria-label={t("proportion", { matched: facts.byStatus.matched, exceptions: exceptionLines, ignored: facts.byStatus.ignored })} className="h-2 w-full max-w-xl overflow-hidden rounded-full bg-fill" viewBox={`0 0 ${total} 1`} preserveAspectRatio="none">
+        {segments.map((segment) => {
+          const x = offset;
+          offset += segment.count;
+          return segment.count === 0 ? null : <rect key={segment.key} x={x} y={0} width={segment.count} height={1} className={segment.className} />;
+        })}
+      </svg>
       {facts.openExceptions === 0 ? null : (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label={t("exceptionsByKind")}>
           {EXCEPTION_KINDS.filter((kind) => (facts.openExceptionsByKind[kind] ?? 0) > 0).map((kind) => (
@@ -128,7 +132,7 @@ export function LinesTable({ lines, lineHref, selectedId, matching }: { lines: I
               <td className="px-2 py-1 text-right tabular-nums">{money(line.premiumBaseMinor)}</td>
               <td className="px-2 py-1 text-right tabular-nums">{money(line.amountMinor)}</td>
               <td className="px-2 py-1 text-right tabular-nums">{money(line.expectedAmountMinor)}</td>
-              <td className="px-2 py-1 text-right tabular-nums">{line.expectedAmountMinor === null ? "—" : money(line.amountMinor - line.expectedAmountMinor)}</td>
+              <td className="px-2 py-1 text-right tabular-nums">{line.expectedAmountMinor === null ? "—" : line.amountMinor === line.expectedAmountMinor ? "" : money(line.amountMinor - line.expectedAmountMinor)}</td>
               <td className="px-2 py-1">{matching ? t("matchingCell") : <StatusCell line={line} />}</td>
               <td className="px-2 py-1 text-fg-muted">{line.matchMethod === null ? "—" : t(`methods.${line.matchMethod}`)}</td>
             </tr>
@@ -139,12 +143,12 @@ export function LinesTable({ lines, lineHref, selectedId, matching }: { lines: I
   );
 }
 
-export function ExplanationPanel({ line, closeHref }: { line: LineDetailDto; closeHref: string }) {
+export function ExplanationPanel({ line, month, closeHref }: { line: LineDetailDto; month: string; closeHref: string }) {
   const t = useTranslations("Lines");
   const locale = useLocale();
   const explanation = explainLine(line.reason, line.amountMinor);
   const rules = rulesOf(line.reason);
-  const cells = Object.entries(line.raw);
+  const cells = sourceValues(line.raw, { amountMinor: line.amountMinor, period: month, policyNumber: line.policyNumber }, locale);
   return (
     <aside aria-labelledby="explanation-title" className="flex w-full flex-col gap-4 rounded-lg border border-line bg-raised p-4 lg:w-120 lg:shrink-0">
       <div className="flex items-start justify-between gap-2">
@@ -175,10 +179,19 @@ export function ExplanationPanel({ line, closeHref }: { line: LineDetailDto; clo
         <table className="w-full text-sm">
           <caption className="pb-1 text-left text-fg-muted">{t("rawCaption")}</caption>
           <tbody>
-            {cells.map(([label, value]) => (
-              <tr key={label} className="border-t border-line">
-                <th scope="row" className="py-1 pr-3 text-left font-normal text-fg-muted">{label}</th>
-                <td className="py-1 font-mono break-all">{value}</td>
+            {cells.map((cell) => (
+              <tr key={cell.label} className="border-t border-line">
+                <th scope="row" className="py-1 pr-3 text-left align-top font-normal text-fg-muted">{cell.label}</th>
+                <td className="py-1 break-all">
+                  {cell.parsed === null ? (
+                    <span className="font-mono">{cell.raw}</span>
+                  ) : (
+                    <>
+                      <span className="block tabular-nums">{cell.parsed}</span>
+                      <span className="block font-mono text-xs text-fg-muted">{cell.raw}</span>
+                    </>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

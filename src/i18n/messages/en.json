@@ -569,7 +569,7 @@
   "Lines": {
     "metaTitle": "Statement import",
     "managersOnly": "Only managers can see this part.",
-    "back": "← Back to statements",
+    "back": "Back to statements",
     "title": "{insurer} · {month}",
     "rows": "{count, plural, one {# line} other {# lines}}",
     "matchedShare": "{share} matched",
@@ -591,7 +591,7 @@
     "whyLine": "Why line {line} looks like this",
     "whyException": "Why this exception is here",
     "policy": "Policy in the book: {number}",
-    "rawCaption": "The line as it is in the file",
+    "rawCaption": "Values from the file",
     "columns": {
       "policy": "Policy number",
       "client": "Client",
