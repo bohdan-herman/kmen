@@ -75,7 +75,8 @@
     "enterAsAdvisor": "Vstoupit jako poradce",
     "demoNote": "Sdílená data, každou noc se obnoví.",
     "demoRateLimited": "Příliš mnoho pokusů. Zkuste to znovu za 60 s.",
-    "demoUnavailable": "Ukázka se obnovuje. Za pár minut bude zpátky s čerstvými daty."
+    "demoUnavailable": "Ukázka se obnovuje. Za pár minut bude zpátky s čerstvými daty.",
+    "demoTurnstile": "Nepodařilo se ověřit, že nejste robot. Obnovte stránku a zkuste to znovu."
   },
   "Shell": {
     "nav": "Hlavní navigace",

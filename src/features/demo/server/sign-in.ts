@@ -6,6 +6,7 @@ import { AUTH_BASE_PATH } from "@/server/auth/better-auth";
 import { handleAuthRequest } from "@/server/auth/handler";
 import { log } from "@/server/log";
 import { hasTrustedOrigin } from "@/server/security/origin";
+import { verifyTurnstile } from "@/server/security/turnstile";
 import { DEMO_ACCOUNT_KINDS, DEMO_ACCOUNTS } from "@/shared/demo-accounts";
 
 import type { DemoSignInProblem } from "../schemas";
@@ -15,7 +16,9 @@ import type { DemoSignInProblem } from "../schemas";
  * plain form, so they work before any JavaScript loads. The handler signs in
  * through Better Auth's own endpoint — behind the same origin check and
  * per-IP limit as the sign-in form (`handleAuthRequest`) — with the password
- * from the Worker secret, which therefore never reaches the browser. On
+ * from the Worker secret, which therefore never reaches the browser. Anyone
+ * can enter the shared demo, so each entry also needs a passing Turnstile
+ * check (SEC-01): a script cannot open demo sessions in a loop. On
  * success it forwards the session cookie and opens the app; otherwise it
  * returns to the sign-in page with a reason the panel explains.
  */
@@ -26,6 +29,8 @@ export interface DemoSignInDependencies {
   appUrl: string;
   /** `DEMO_ACCOUNT_PASSWORD`; unset = the demo is off. */
   password: string | undefined;
+  /** `TURNSTILE_SECRET_KEY` and the siteverify call (injectable for tests). */
+  turnstile: { secretKey: string; fetch?: typeof fetch };
 }
 
 const demoSignInForm = z.object({ account: z.enum(DEMO_ACCOUNT_KINDS) });
@@ -66,6 +71,9 @@ export async function handleDemoSignIn(request: Request, deps: DemoSignInDepende
   const parsed = demoSignInForm.safeParse({ account: form.get("account") });
   if (!parsed.success) {
     return Response.json({ code: "VALIDATION" }, { status: 422, headers: { "Cache-Control": "no-store" } });
+  }
+  if (!(await verifyTurnstile(form.get("turnstileToken"), deps.turnstile.secretKey, request.headers.get("cf-connecting-ip"), deps.turnstile.fetch))) {
+    return backToSignIn("turnstile");
   }
   const { email } = DEMO_ACCOUNTS[parsed.data.account];
   const signIn = new Request(new URL(`${AUTH_BASE_PATH}/sign-in/email`, deps.appUrl), {

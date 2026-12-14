@@ -22,7 +22,7 @@ export function seedJobKey(orgId: string, payload: SeedSandboxPayload): string {
   return `seed:${orgId}:${payload.anchor}:${payload.stage === "month" ? payload.month : payload.stage}`;
 }
 
-const demoSignInProblemSchema = z.enum(["rate_limited", "unavailable"]);
+const demoSignInProblemSchema = z.enum(["rate_limited", "unavailable", "turnstile"]);
 export type DemoSignInProblem = z.infer<typeof demoSignInProblemSchema>;
 
 /** The `?demo=` reason the demo sign-in returned with; anything else is ignored. */

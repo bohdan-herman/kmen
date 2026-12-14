@@ -1,9 +1,9 @@
 import { getTranslations } from "next-intl/server";
 
 import { DEMO_ACCOUNT_KINDS, type DemoAccountKind } from "@/shared/demo-accounts";
-import { buttonClasses } from "@/shared/ui/styles";
 
 import type { DemoSignInProblem } from "../schemas";
+import { DemoSignInForm, type DemoTurnstile } from "./demo-sign-in-form";
 
 const LABELS: Record<DemoAccountKind, { who: "demoManager" | "demoAdvisor"; enter: "enterAsManager" | "enterAsAdvisor" }> = {
   manager: { who: "demoManager", enter: "enterAsManager" },
@@ -12,11 +12,11 @@ const LABELS: Record<DemoAccountKind, { who: "demoManager" | "demoAdvisor"; ente
 
 /**
  * "Vyzkoušejte ukázku" beside the sign-in form (04-screens §1, US-03). Each
- * button is a plain form posting to `/api/demo/sign-in`, so it works without
- * JavaScript and adds none to the entry page (ADR 0016); the password stays
- * on the server. `problem` is the reason the last attempt came back.
+ * button is a plain form posting to `/api/demo/sign-in` with a Turnstile
+ * token (SEC-01); the password stays on the server. `problem` is the reason
+ * the last attempt came back.
  */
-export async function DemoPanel({ problem }: { problem: DemoSignInProblem | null }) {
+export async function DemoPanel({ problem, turnstile }: { problem: DemoSignInProblem | null; turnstile: DemoTurnstile }) {
   const t = await getTranslations("Auth");
   return (
     <section aria-labelledby="demo-title" className="flex flex-col gap-4 rounded-lg bg-sunken p-6">
@@ -25,30 +25,18 @@ export async function DemoPanel({ problem }: { problem: DemoSignInProblem | null
       </h2>
       {problem === null ? null : (
         <p role="alert" className="text-sm text-danger-text">
-          {problem === "rate_limited" ? t("demoRateLimited") : t("demoUnavailable")}
+          {problem === "rate_limited" ? t("demoRateLimited") : problem === "turnstile" ? t("demoTurnstile") : t("demoUnavailable")}
         </p>
       )}
       <ul className="flex flex-col gap-4">
         {DEMO_ACCOUNT_KINDS.map((kind) => (
           <li key={kind} className="flex flex-col gap-2">
             <p className="text-base text-fg">{t(LABELS[kind].who)}</p>
-            <DemoSignInForm account={kind} label={t(LABELS[kind].enter)} />
+            <DemoSignInForm account={kind} label={t(LABELS[kind].enter)} turnstile={turnstile} />
           </li>
         ))}
       </ul>
       <p className="text-sm text-fg-muted">{t("demoNote")}</p>
     </section>
-  );
-}
-
-/** One demo account's sign-in: a plain form, so it needs no JavaScript. */
-export function DemoSignInForm({ account, label }: { account: DemoAccountKind; label: string }) {
-  return (
-    <form method="post" action="/api/demo/sign-in">
-      <input type="hidden" name="account" value={account} />
-      <button type="submit" className={`${buttonClasses("secondary")} w-full lg:w-auto`}>
-        {label}
-      </button>
-    </form>
   );
 }

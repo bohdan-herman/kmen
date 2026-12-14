@@ -46,7 +46,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
       </div>
       {demoEnabled ? (
         <div className="max-w-dialog-sm lg:col-span-2 lg:col-start-4">
-          <DemoPanel problem={demoSignInProblem(demo)} />
+          <DemoPanel problem={demoSignInProblem(demo)} turnstile={{ siteKey: getServerEnv().TURNSTILE_SITE_KEY, language: intl.locale }} />
         </div>
       ) : null}
     </div>

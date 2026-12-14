@@ -1,9 +1,10 @@
 import { Building2, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
-import { DemoSignInForm } from "@/features/demo/components/demo-panel";
+import { DemoSignInForm } from "@/features/demo/components/demo-sign-in-form";
 import { SandboxForm } from "@/features/demo/components/sandbox-form";
+import { getServerEnv } from "@/server/env";
 import { buttonClasses, ICON } from "@/shared/ui/styles";
 
 /**
@@ -12,7 +13,8 @@ import { buttonClasses, ICON } from "@/shared/ui/styles";
  * of its own; adding an insurer starts the real setup.
  */
 export async function FirstRun({ orgId, orgName, isOwner, demoEnabled }: { orgId: string; orgName: string; isOwner: boolean; demoEnabled: boolean }) {
-  const t = await getTranslations("Overview");
+  const [t, locale] = await Promise.all([getTranslations("Overview"), getLocale()]);
+  const turnstile = { siteKey: getServerEnv().TURNSTILE_SITE_KEY, language: locale };
   return (
     <section aria-labelledby="welcome" className="flex max-w-prose flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -36,7 +38,7 @@ export async function FirstRun({ orgId, orgName, isOwner, demoEnabled }: { orgId
           note: t("sandboxNote"),
           errors: { SANDBOX_CAP: t("sandboxCap"), SANDBOX_EXISTS: t("sandboxExists"), RATE_LIMITED: t("sandboxRateLimited"), DEMO_LOCKED: t("sandboxDemoLocked"), FAILED: t("sandboxFailed") },
         }}
-        capAction={demoEnabled ? <DemoSignInForm account="manager" label={t("openSharedDemo")} /> : null}
+        capAction={demoEnabled ? <DemoSignInForm account="manager" label={t("openSharedDemo")} turnstile={turnstile} /> : null}
       >
         <Link href={`/app/${orgId}/settings/insurers?new=1`} className={buttonClasses("secondary", "md")}>
           <Building2 size={16} {...ICON} className="shrink-0" />

@@ -75,7 +75,8 @@
     "enterAsAdvisor": "Enter as advisor",
     "demoNote": "Shared data, reset every night.",
     "demoRateLimited": "Too many attempts. Try again in 60 s.",
-    "demoUnavailable": "The demo is resetting. It will be back in a few minutes with fresh data."
+    "demoUnavailable": "The demo is resetting. It will be back in a few minutes with fresh data.",
+    "demoTurnstile": "We could not verify that you are not a robot. Reload the page and try again."
   },
   "Shell": {
     "nav": "Main navigation",
