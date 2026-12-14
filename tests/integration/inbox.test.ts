@@ -150,6 +150,18 @@ describe("inbox queries", () => {
     expect(forB.value.groups[0]?.rows.filter((row) => row.canDecide)).toHaveLength(1);
   });
 
+  it("names the client as the book does on a matched line, and as printed on an unknown number (M9 review m17)", async () => {
+    const month = "2025-05-01";
+    await exception({ month, kind: "amount_mismatch", groupKey: "amount_mismatch", clientName: "NOVOTNA EVA", expected: 10_000n, actual: 9_000n, delta: -1_000n });
+    await exception({ month, kind: "unknown_policy", groupKey: "unknown_policy", clientName: "Svoboda Ivo" });
+    const inbox = await getInbox(h.db(), manager(), { period: "2025-05" });
+    if (!inbox.ok) throw new Error(inbox.code);
+    expect(inbox.value.groups.map((group) => [group.groupKey, group.rows.map((row) => row.clientName)])).toEqual([
+      ["amount_mismatch", ["Novotná Eva"]],
+      ["unknown_policy", ["Svoboda Ivo"]],
+    ]);
+  });
+
   it("explains one exception with its policy history, and hides another tenant's", async () => {
     const created = await exception({ month: "2025-03-01", kind: "missing_payment", groupKey: "missing_payment", expected: 10_000n, detail: { basis: "renewal", rateBp: 1_000, baseMinor: 100_000, policyYear: 2, frequency: "monthly", expectedMinor: 10_000 } });
     const detail = await getExceptionDetail(h.db(), manager(), { orgId: h.world().orgX, id: created.id });

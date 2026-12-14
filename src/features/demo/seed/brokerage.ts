@@ -553,7 +553,8 @@ function personName(random: Random): { name: string; statementName: string } {
   const isMale = random.chance(0.5);
   const first = isMale ? random.pick(FIRST_NAMES_MALE) : random.pick(FIRST_NAMES_FEMALE);
   const last = isMale ? male : female;
-  return { name: `${first} ${last}`, statementName: `${last} ${first}` };
+  // Lists show people surname first, as Czech lists and the insurers' statements do (04 §2, M9 review m17).
+  return { name: `${last} ${first}`, statementName: `${last} ${first}` };
 }
 
 /** Invented words (`Bravotek s.r.o.`): no real company names in demo data. */

@@ -125,6 +125,9 @@ function initials(name: string | null | undefined): string | null {
   return letters.slice(0, 2).join("") || null;
 }
 
+/** Kinds whose policy is a suggestion, not the line's matched policy. */
+const CANDIDATE_KINDS: ReadonlySet<InboxExceptionKind> = new Set(["unknown_policy", "suggested_match"]);
+
 function rowAmount(row: Pick<RowRecord, "kind" | "expectedAmountMinor" | "actualAmountMinor" | "amountDeltaMinor">): number | null {
   const value =
     row.kind === "missing_payment" ? row.expectedAmountMinor : row.kind === "amount_mismatch" || row.kind === "unexpected_clawback" ? row.amountDeltaMinor : row.actualAmountMinor;
@@ -137,8 +140,9 @@ export function toRow(row: RowRecord, member: MemberContext): InboxRowDto {
     version: row.version,
     kind: row.kind,
     groupKey: row.groupKey,
-    // A statement line names the client as the insurer printed it; a missing payment only has the book's.
-    clientName: row.line?.clientNameRaw ?? row.policy?.client.displayName ?? null,
+    // The book's name wherever the policy is the line's own (M9 review m17); for an unknown number the
+    // policy is only a candidate, so the row keeps the name as the insurer printed it.
+    clientName: (CANDIDATE_KINDS.has(row.kind) ? (row.line?.clientNameRaw ?? row.policy?.client.displayName) : (row.policy?.client.displayName ?? row.line?.clientNameRaw)) ?? null,
     policyNumber: row.line?.policyNumberRaw ?? row.policy?.policyNumber ?? null,
     productLine: row.policy?.productLine ?? null,
     insurerId: row.insurerId,
