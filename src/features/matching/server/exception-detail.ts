@@ -9,7 +9,7 @@ import { withUserTx } from "@/server/db/tx";
 import { fail, ok, type Result } from "@/server/errors";
 import type { NormalizationRule } from "@/shared/policy-key";
 
-import { type Explanation, explainLine, explainMissing, rulesOf } from "../explain";
+import { type Explanation, explainLine, explainMissing, LINE_HIDDEN, rulesOf } from "../explain";
 import { exceptionIdInput, type InboxExceptionKind, matchReasonSchema, missingDetailSchema } from "../schemas";
 
 /**
@@ -82,6 +82,7 @@ export async function getExceptionDetail(db: Db, member: MemberContext, input: u
         id: true,
         version: true,
         kind: true,
+        lineId: true,
         status: true,
         resolution: true,
         groupKey: true,
@@ -115,12 +116,17 @@ export async function getExceptionDetail(db: Db, member: MemberContext, input: u
       return fail("NOT_FOUND");
     }
     const period = row.period.toISOString().slice(0, 7);
-    const reason = row.line === null ? null : matchReasonSchema.safeParse(row.line.matchReason);
+    // RLS shows an advisor only lines paid to their book; for an unmatched line of their exception the
+    // exception's own detail is the line's match reason (copied by the matching job), so explain from it.
+    const lineHidden = row.lineId !== null && row.line === null;
+    const reason = row.line !== null ? matchReasonSchema.safeParse(row.line.matchReason) : lineHidden ? matchReasonSchema.safeParse(row.detail) : null;
     const missing = row.kind === "missing_payment" ? missingDetailSchema.safeParse(row.detail) : null;
     const explanation: Explanation =
       missing?.success === true
         ? explainMissing(missing.data)
-        : explainLine(reason?.success === true ? reason.data : null, Number(row.line?.amountMinor ?? row.actualAmountMinor ?? 0n));
+        : lineHidden && reason?.success !== true
+          ? LINE_HIDDEN
+          : explainLine(reason?.success === true ? reason.data : null, Number(row.line?.amountMinor ?? row.actualAmountMinor ?? 0n));
     const suggestion = reason?.success === true && reason.data.step === "suggestion" ? reason.data : null;
 
     const months = monthsBefore(period, 5);

@@ -658,6 +658,7 @@
     },
     "explain": {
       "pending": "This line is still being matched.",
+      "lineHidden": "A manager sees the line's details.",
       "key": "Matched by policy number: “{raw}” gives the key {key}, which is in the book.",
       "keyWithRules": "Matched by policy number: after {count, plural, one {# rule} other {# rules}} (v. {version}) “{raw}” gives the key {key}, which is in the book.",
       "expected": {

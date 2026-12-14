@@ -658,6 +658,7 @@
     },
     "explain": {
       "pending": "Řádek se ještě páruje.",
+      "lineHidden": "Podrobnosti řádku vidí manažer.",
       "key": "Spárováno podle čísla smlouvy: „{raw}“ dává klíč {key}, který je v kmeni.",
       "keyWithRules": "Spárováno podle čísla smlouvy: „{raw}“ dává po {count, plural, one {# pravidle} other {# pravidlech}} (v. {version}) klíč {key}, který je v kmeni.",
       "expected": {

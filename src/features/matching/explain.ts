@@ -11,6 +11,7 @@ import type { ClawbackReason, ExpectedReason, MatchReason, MissingDetail } from 
 /** Message keys of the `Lines` namespace a sentence can use. */
 export type SentenceKey =
   | "explain.pending"
+  | "explain.lineHidden"
   | "explain.key"
   | "explain.keyWithRules"
   | `explain.expected.${ExpectedReason["basis"]}`
@@ -57,6 +58,9 @@ function clawbackSentence(clawback: ClawbackReason): Sentence {
     },
   };
 }
+
+/** An advisor's exception whose statement line they may not read and whose own record holds no reason (M9 review M9). */
+export const LINE_HIDDEN: Explanation = { sentences: [{ key: "explain.lineHidden", values: {} }], deltaMinor: null };
 
 export function explainLine(reason: MatchReason | null, amountMinor: number): Explanation {
   if (reason === null) {

@@ -164,6 +164,21 @@ describe("inbox queries", () => {
     expect(await getExceptionDetail(h.db(), strangerY(), { orgId: h.world().orgX, id: created.id })).toEqual({ ok: false, code: "NOT_FOUND" });
     expect(await getExceptionDetail(h.db(), advisorB(), { orgId: h.world().orgX, id: created.id })).toEqual({ ok: false, code: "NOT_FOUND" });
   });
+
+  it("explains an advisor's exception on a line they cannot read from the exception's own record, never as still matching (M9 review M9)", async () => {
+    const reason = { step: "suggestion", raw: "INB 1001", key: "INB1001", rulesVersion: 1, candidatePolicyId: policyA, nameScore: 0.9, runnerUpScore: null, premiumBaseMinor: null, instalmentMinor: 10_000 };
+    const suggested = await exception({ month: "2025-04-01", kind: "suggested_match", groupKey: "suggested_match", detail: reason });
+    const bare = await exception({ month: "2025-04-01", kind: "unknown_policy", groupKey: "unknown_policy" });
+    // The unmatched line carries no advisor, so RLS hides it from advisor A.
+    expect(await h.owner().statementLine.findUniqueOrThrow({ where: { id: suggested.lineId }, select: { advisorId: true } })).toEqual({ advisorId: null });
+
+    const forA = await getExceptionDetail(h.db(), advisorA(), { orgId: h.world().orgX, id: suggested.id });
+    if (!forA.ok) throw new Error(forA.code);
+    expect(forA.value.line).toBeNull();
+    expect(forA.value.explanation.sentences.map((sentence) => sentence.key)).toEqual(["explain.unknownNumber", "explain.nameSuggestion"]);
+    const bareForA = await getExceptionDetail(h.db(), advisorA(), { orgId: h.world().orgX, id: bare.id });
+    expect(bareForA.ok && bareForA.value.explanation.sentences.map((sentence) => sentence.key)).toEqual(["explain.lineHidden"]);
+  });
 });
 
 describe("resolving", () => {
