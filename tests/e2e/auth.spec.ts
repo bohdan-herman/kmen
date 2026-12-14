@@ -117,6 +117,15 @@ test.describe("sign-in and sign-out", () => {
     expect(page.url().startsWith(`${baseURL ?? ""}/app/`)).toBe(true);
   });
 
+  test("keeps a signed-in visitor on this origin for a next path with a tab or newline (SEC-03)", async ({ page, baseURL }) => {
+    await signUp(page, { name: "Jana Horáková", org: "Kancelář T", email: uniqueEmail("tab") });
+    for (const next of ["%2F%09%2Fexample.org", "%2F%0A%2Fexample.org"]) {
+      await page.goto(`/sign-in?next=${next}`);
+      await page.waitForURL(/\/app/);
+      expect(new URL(page.url()).origin).toBe(new URL(baseURL ?? "").origin);
+    }
+  });
+
   test("never lets a form submit before hydration, and never by GET (no credentials in URLs)", async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
     const page = await context.newPage();

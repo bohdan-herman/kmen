@@ -27,12 +27,23 @@ describe("safeNextPath", () => {
     expect(safeNextPath(next)).toBe(expected);
   });
 
-  it.each([null, undefined, "", "https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)"])(
+  it.each([null, undefined, "", "https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)", "/app/../evil", "/settings", "/invitex"])(
     "falls back to /app for %s",
     (next) => {
       expect(safeNextPath(next)).toBe("/app");
     },
   );
+});
+
+describe("safeNextPath against control characters (SEC-03)", () => {
+  // The WHATWG URL parser removes tab and newline, so these resolve to another origin.
+  it.each(["/\t/evil.example", "/\n/evil.example", "/\r/evil.example", "/\u0000/evil.example", "/\u007f/evil.example", "/app\t"])("falls back to /app for %j", (next) => {
+    expect(safeNextPath(next)).toBe("/app");
+  });
+
+  it("keeps the query and the fragment of an allowed path", () => {
+    expect(safeNextPath("/app/x/book?q=1#top")).toBe("/app/x/book?q=1#top");
+  });
 });
 
 describe("tokens", () => {
