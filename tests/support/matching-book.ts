@@ -143,7 +143,7 @@ export async function createImportWithLines(
       contentType: "text/csv",
       sizeBytes: 10,
       sha256: sha,
-      r2Key: `orgs/${orgId}/statements/${randomUUID()}`,
+      r2Key: `org/${orgId}/statements/${randomUUID()}`,
       uploadedById: createdById,
     },
   });
