@@ -165,6 +165,22 @@ describe("inbox queries", () => {
     expect(await getExceptionDetail(h.db(), advisorB(), { orgId: h.world().orgX, id: created.id })).toEqual({ ok: false, code: "NOT_FOUND" });
   });
 
+  it("marks only a due, unpaid instalment as missing in the payment history (M9 review M6)", async () => {
+    const annual = await createPolicy(h.owner(), h.world().orgX, insurer, { number: "INB-3003", clientName: "Roční Hana", advisorId: h.world().advisorIdA, start: "2024-07-01", frequency: "annual", premiumAnnualMinor: 240_000n });
+    // June's payment arrived under a number the book does not know, with this policy as the candidate.
+    await exception({ month: "2025-06-01", kind: "unknown_policy", groupKey: "unknown_policy", policyId: annual });
+    const missing = await exception({ month: "2025-07-01", kind: "missing_payment", groupKey: "missing_payment", policyId: annual, expected: 24_000n });
+    const detail = await getExceptionDetail(h.db(), manager(), { orgId: h.world().orgX, id: missing.id });
+    if (!detail.ok) throw new Error(detail.code);
+    expect(detail.value.history.map(({ month, paidMinor, expected, elsewhere }) => [month, paidMinor, expected, elsewhere])).toEqual([
+      ["2025-03", null, false, false],
+      ["2025-04", null, false, false],
+      ["2025-05", null, false, false],
+      ["2025-06", null, false, true],
+      ["2025-07", null, true, false],
+    ]);
+  });
+
   it("explains an advisor's exception on a line they cannot read from the exception's own record, never as still matching (M9 review M9)", async () => {
     const reason = { step: "suggestion", raw: "INB 1001", key: "INB1001", rulesVersion: 1, candidatePolicyId: policyA, nameScore: 0.9, runnerUpScore: null, premiumBaseMinor: null, instalmentMinor: 10_000 };
     const suggested = await exception({ month: "2025-04-01", kind: "suggested_match", groupKey: "suggested_match", detail: reason });

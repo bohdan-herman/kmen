@@ -7,6 +7,7 @@ import type { Db } from "@/server/db/client";
 import type { ExceptionResolution, ExceptionStatus, LineKind, ProductLine } from "@/server/db/generated/client";
 import { withUserTx } from "@/server/db/tx";
 import { fail, ok, type Result } from "@/server/errors";
+import { instalmentDue } from "@/shared/commission";
 import type { NormalizationRule } from "@/shared/policy-key";
 
 import { type Explanation, explainLine, explainMissing, LINE_HIDDEN, rulesOf } from "../explain";
@@ -50,7 +51,13 @@ export interface ExceptionDetailDto {
   line: { lineId: string; lineNo: number; importId: string; kind: LineKind; raw: Record<string, string> } | null;
   /** The matched policy, or the candidate of a suggestion (`isCandidate`). */
   policy: (PolicySummaryDto & { isCandidate: boolean }) | null;
-  history: { month: string; paidMinor: number | null }[];
+  /**
+   * The policy's last five months (03 §30, M9 review M6): what was matched,
+   * whether an instalment was due at all, and whether a line arrived under
+   * another number (an open unknown-number or suggested-match exception for
+   * the policy). Only a due, unpaid month with nothing elsewhere is missing.
+   */
+  history: { month: string; paidMinor: number | null; expected: boolean; elsewhere: boolean }[];
   assigneeName: string | null;
   snoozedUntil: string | null;
   note: string | null;
@@ -106,6 +113,8 @@ export async function getExceptionDetail(db: Db, member: MemberContext, input: u
             paymentFrequency: true,
             premiumAnnualMinor: true,
             status: true,
+            startDate: true,
+            endDate: true,
             client: { select: { displayName: true } },
             advisor: { select: { displayName: true } },
           },
@@ -130,15 +139,33 @@ export async function getExceptionDetail(db: Db, member: MemberContext, input: u
     const suggestion = reason?.success === true && reason.data.step === "suggestion" ? reason.data : null;
 
     const months = monthsBefore(period, 5);
-    const history =
+    const window = { gte: new Date(`${months[0] ?? period}-01T00:00:00Z`), lte: row.period };
+    const [history, unmatched] =
       row.policy === null
-        ? []
-        : await tx.statementLine.groupBy({
-            by: ["period"],
-            where: { orgId: member.orgId, policyId: row.policy.id, matchStatus: "matched", period: { gte: new Date(`${months[0] ?? period}-01T00:00:00Z`), lte: row.period } },
-            _sum: { amountMinor: true },
-          });
+        ? [[], []]
+        : await Promise.all([
+            tx.statementLine.groupBy({
+              by: ["period"],
+              where: { orgId: member.orgId, policyId: row.policy.id, matchStatus: "matched", period: window },
+              _sum: { amountMinor: true },
+            }),
+            tx.exception.groupBy({
+              by: ["period"],
+              where: { orgId: member.orgId, policyId: row.policy.id, kind: { in: ["unknown_policy", "suggested_match"] }, period: window },
+            }),
+          ]);
     const paid = new Map(history.map((item) => [item.period.toISOString().slice(0, 7), Number(item._sum.amountMinor ?? 0n)]));
+    const elsewhere = new Set(unmatched.map((item) => item.period.toISOString().slice(0, 7)));
+    const policy = row.policy;
+    const monthHistory =
+      policy === null
+        ? []
+        : months.map((month) => ({
+            month,
+            paidMinor: paid.get(month) ?? null,
+            expected: instalmentDue(policy.startDate.toISOString().slice(0, 10), policy.endDate === null ? null : policy.endDate.toISOString().slice(0, 10), policy.paymentFrequency, `${month}-01`),
+            elsewhere: elsewhere.has(month),
+          }));
 
     return ok({
       id: row.id,
@@ -184,7 +211,7 @@ export async function getExceptionDetail(db: Db, member: MemberContext, input: u
               status: row.policy.status,
               isCandidate: row.kind === "suggested_match" || row.kind === "unknown_policy",
             },
-      history: row.policy === null ? [] : months.map((month) => ({ month, paidMinor: paid.get(month) ?? null })),
+      history: monthHistory,
       assigneeName: row.assignee?.displayName ?? null,
       snoozedUntil: row.snoozedUntil === null ? null : row.snoozedUntil.toISOString().slice(0, 10),
       note: row.note,

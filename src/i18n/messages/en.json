@@ -804,7 +804,9 @@
       "state": "State",
       "notPaid": "not received",
       "missing": "Missing",
-      "matched": "Matched"
+      "matched": "Matched",
+      "elsewhere": "arrived under another number",
+      "notExpected": "not expected"
     },
     "openLine": "{insurer} statement for {month}",
     "selectHint": "Pick an exception in the list.",

@@ -804,7 +804,9 @@
       "state": "Stav",
       "notPaid": "nepřišlo",
       "missing": "Chybí",
-      "matched": "Spárováno"
+      "matched": "Spárováno",
+      "elsewhere": "přišlo pod jiným číslem",
+      "notExpected": "neočekáváno"
     },
     "openLine": "Výpis {insurer} za {month}",
     "selectHint": "Vyberte výjimku v seznamu.",

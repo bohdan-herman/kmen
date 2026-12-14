@@ -325,6 +325,27 @@ describe("InboxScreen", () => {
     expect(screen.queryByRole("link", { name: /Uzavřít/ })).toBeNull();
   });
 
+  it("marks only a due, unpaid month as missing in the payment history (M9 review M6)", async () => {
+    const only = MISSING[0];
+    if (only === undefined) throw new Error("fixtures");
+    const history = [
+      { month: "2026-09", paidMinor: 3_184_00, expected: true, elsewhere: false },
+      { month: "2026-10", paidMinor: null, expected: false, elsewhere: false },
+      { month: "2026-11", paidMinor: null, expected: false, elsewhere: true },
+      { month: "2026-12", paidMinor: null, expected: true, elsewhere: false },
+    ];
+    const detail = vi.fn(async () => ({ ok: true as const, value: { ...detailOf(only), history } }));
+    renderInbox(inbox([group("missing_payment", [only])]), actions({ detail }));
+    const panel = await screen.findByTestId("exception-detail");
+    const rows = within(await within(panel).findByRole("table")).getAllByRole("row").slice(1);
+    expect(rows.map((item) => item.textContent)).toEqual([
+      expect.stringMatching(/prosinec\s2026.*nepřišlo.*Chybí/),
+      expect.stringMatching(/listopad\s2026—přišlo pod jiným číslem/),
+      expect.stringMatching(/říjen\s2026—neočekáváno/),
+      expect.stringMatching(/září\s2026.*Spárováno/),
+    ]);
+  });
+
   it("hides decisions in a closed period", async () => {
     renderInbox(inbox([group("missing_payment", MISSING)], { periodClosed: true }));
     expect(screen.getByText("Období je uzavřené.")).toBeVisible();

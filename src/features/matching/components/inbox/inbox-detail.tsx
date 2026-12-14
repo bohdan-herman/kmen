@@ -240,27 +240,35 @@ function History({ detail }: { detail: ExceptionDetailDto }) {
           </tr>
         </thead>
         <tbody>
-          {[...detail.history].reverse().map((month) => (
-            <tr key={month.month} className="border-b border-line">
-              <td className="py-1.5 pr-4 text-sm text-fg">{formatMonth(month.month, locale)}</td>
-              <td className={`py-1.5 text-right text-sm tabular-nums ${month.paidMinor === null ? "text-danger-text" : "text-fg"}`}>
-                {month.paidMinor === null ? t("history.notPaid") : formatMoneyMinor(month.paidMinor, locale)}
-              </td>
-              <td className="py-1.5 pl-3 text-sm">
-                {month.paidMinor === null ? (
-                  <span className="inline-flex items-center gap-1 text-danger-text">
-                    <CircleAlert size={12} {...ICON} />
-                    {t("history.missing")}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-success-text">
-                    <CircleCheck size={12} {...ICON} />
-                    {t("history.matched")}
-                  </span>
-                )}
-              </td>
-            </tr>
-          ))}
+          {[...detail.history].reverse().map((month) => {
+            // Only a due instalment that arrived nowhere is missing (M9 review M6).
+            const state = month.paidMinor !== null ? "matched" : month.elsewhere ? "elsewhere" : month.expected ? "missing" : "notExpected";
+            return (
+              <tr key={month.month} className="border-b border-line">
+                <td className="py-1.5 pr-4 text-sm text-fg">{formatMonth(month.month, locale)}</td>
+                <td className={`py-1.5 text-right text-sm tabular-nums ${state === "missing" ? "text-danger-text" : state === "matched" ? "text-fg" : "text-fg-muted"}`}>
+                  {month.paidMinor !== null ? formatMoneyMinor(month.paidMinor, locale) : state === "missing" ? t("history.notPaid") : "—"}
+                </td>
+                <td className="py-1.5 pl-3 text-sm">
+                  {state === "missing" ? (
+                    <span className="inline-flex items-center gap-1 text-danger-text">
+                      <CircleAlert size={12} {...ICON} />
+                      {t("history.missing")}
+                    </span>
+                  ) : state === "matched" ? (
+                    <span className="inline-flex items-center gap-1 text-success-text">
+                      <CircleCheck size={12} {...ICON} />
+                      {t("history.matched")}
+                    </span>
+                  ) : state === "elsewhere" ? (
+                    <span className="text-warning-text">{t("history.elsewhere")}</span>
+                  ) : (
+                    <span className="text-fg-muted">{t("history.notExpected")}</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </>
