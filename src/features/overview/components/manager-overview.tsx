@@ -97,7 +97,18 @@ async function Figures({ base, figures, deadlines }: { base: string; figures: Ma
     deadlines === null ? (
       <FigureFailed label={t("figures.deadlines")} retryHref={base} />
     ) : (
-      <Figure label={t("figures.deadlines")} value={formatCount(deadlines.count, locale)} hint={kinds.length === 0 ? t("figures.noneThisWeek") : kinds.join(", ")} />
+      <Figure
+        label={t("figures.deadlines")}
+        value={formatCount(deadlines.count, locale)}
+        hint={kinds.length === 0 ? t("figures.noneThisWeek") : kinds.join(", ")}
+        extra={
+          deadlines.overdue === 0 ? null : (
+            <Link href={`${base}/deadlines?show=overdue`} className={buttonClasses("link")}>
+              {t("figures.overdue", { count: deadlines.overdue })}
+            </Link>
+          )
+        }
+      />
     );
   if (figures === null) {
     return (

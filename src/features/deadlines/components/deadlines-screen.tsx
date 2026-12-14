@@ -38,7 +38,19 @@ type SectionId = "overdue" | "week" | "next" | "later" | "snoozed" | "done";
  * *Filtry* sheet on phones; actions are optimistic and roll back on
  * failure. Keys: j/k move, d done, Enter expands, m toggles *Moje*.
  */
-export function DeadlinesScreen({ orgId, data, filter, role }: { orgId: string; data: DeadlinesDto; filter: DeadlineFilter; role: "owner" | "manager" | "advisor" }) {
+export function DeadlinesScreen({
+  orgId,
+  data,
+  filter,
+  role,
+  showOverdue = false,
+}: {
+  orgId: string;
+  data: DeadlinesDto;
+  filter: DeadlineFilter;
+  role: "owner" | "manager" | "advisor";
+  showOverdue?: boolean;
+}) {
   const t = useTranslations("Deadlines");
   const tc = useTranslations("Common");
   const locale = useLocale();
@@ -56,7 +68,7 @@ export function DeadlinesScreen({ orgId, data, filter, role }: { orgId: string; 
   const [dialog, setDialog] = useState<Dialog>(null);
   const [message, setMessage] = useState<Message | null>(null);
   const [shown, setShown] = useState<Partial<Record<SectionId, number>>>({});
-  const [overdueOpen, setOverdueOpen] = useState(false);
+  const [overdueOpen, setOverdueOpen] = useState(showOverdue);
   const [filtersOpen, setFiltersOpen] = useState(false);
   useEffect(() => {
     if (message === null || message.tone === "error") {

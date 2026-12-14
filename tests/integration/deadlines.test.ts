@@ -84,6 +84,29 @@ describe("deadlines list", () => {
   });
 });
 
+describe("clawback expectations", () => {
+  it("leave the list once the month the storno was due in is closed (M9 review M4)", async () => {
+    const id = await renewal(h.world().advisorIdA);
+    const endedOn = addDays(TODAY, -10);
+    await h.owner().policy.update({ where: { id }, data: { status: "ended", endReason: "notice_client", endDate: new Date(`${endedOn}T00:00:00Z`) } });
+    const key = `clawback_expected|clawback:${id}:${endedOn}`;
+    const before = await listDeadlines(db(), ctx().manager, { kind: "clawback_expected" }, TODAY);
+    const item = before.items.find((entry) => entry.key === key);
+    expect(item?.dueOn).toBe(addDays(endedOn, 60));
+
+    const dueMonth = new Date(`${(item?.dueOn ?? "").slice(0, 7)}-01T00:00:00Z`);
+    const closed = await h.owner().period.create({ data: { orgId: h.world().orgX, month: dueMonth, status: "closed", closedAt: new Date() }, select: { id: true } });
+    try {
+      const after = await listDeadlines(db(), ctx().manager, { kind: "clawback_expected" }, TODAY);
+      expect(after.items.map((entry) => entry.key)).not.toContain(key);
+    } finally {
+      await h.owner().period.delete({ where: { id: closed.id } });
+    }
+    const reopened = await listDeadlines(db(), ctx().manager, { kind: "clawback_expected" }, TODAY);
+    expect(reopened.items.map((entry) => entry.key)).toContain(key);
+  });
+});
+
 describe("deadline actions", () => {
   it("marks done, refuses a stale version, reopens and snoozes", async () => {
     const id = await renewal(h.world().advisorIdA);

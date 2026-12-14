@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 
 import { buttonClasses } from "@/shared/ui/styles";
 
 /** One overview figure (04-screens §2): label, `text-2xl` value, one quiet line under it. */
-export function Figure({ label, value, hint }: { label: string; value: string; hint: string | null }) {
+export function Figure({ label, value, hint, extra = null }: { label: string; value: string; hint: string | null; extra?: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 pr-4">
       <dt className="text-sm text-fg-muted">{label}</dt>
       <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
       {hint === null ? null : <dd className="text-sm text-fg-muted">{hint}</dd>}
+      {extra === null ? null : <dd className="text-sm text-fg-muted">{extra}</dd>}
     </div>
   );
 }

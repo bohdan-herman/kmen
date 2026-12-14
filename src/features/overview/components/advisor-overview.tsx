@@ -23,7 +23,7 @@ export async function AdvisorOverview({ orgId, orgName, data }: { orgId: string;
   const [t, td, locale] = await Promise.all([getTranslations("Overview"), getTranslations("Deadlines"), getLocale()]);
   const base = `/app/${orgId}`;
   const due = data.deadlines;
-  const next = due === null ? null : (due.rows[0] ?? due.nearest);
+  const next = due?.next ?? null;
   const estimate = data.payout?.estimate ?? null;
   const empty = due !== null && next === null && data.openExceptions === 0 && (estimate === null || estimate.amountMinor === 0);
   if (empty) {

@@ -172,11 +172,12 @@
       "exceptionsOpen": "otevřené",
       "afterImport": "po importu",
       "deadlines": "Termíny tento týden",
-      "noneThisWeek": "nic po termínu",
+      "noneThisWeek": "tento týden nic",
       "missing": "Chybějící provize",
       "missingPeriod": "za {month}",
       "failed": "nepodařilo se načíst",
-      "retry": "zkusit znovu"
+      "retry": "zkusit znovu",
+      "overdue": "+ {count} po termínu"
     },
     "kindCounts": {
       "renewal_notice": "{count, plural, one {# výpověď} few {# výpovědi} other {# výpovědí}}",

@@ -172,11 +172,12 @@
       "exceptionsOpen": "open",
       "afterImport": "after import",
       "deadlines": "Deadlines this week",
-      "noneThisWeek": "nothing overdue",
+      "noneThisWeek": "nothing this week",
       "missing": "Missing commission found",
       "missingPeriod": "for {month}",
       "failed": "could not load",
-      "retry": "try again"
+      "retry": "try again",
+      "overdue": "+ {count} overdue"
     },
     "kindCounts": {
       "renewal_notice": "{count, plural, one {# notice} other {# notices}}",

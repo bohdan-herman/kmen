@@ -51,13 +51,17 @@ export interface ManagerFiguresDto {
 
 export interface OverviewDeadlinesDto {
   today: string;
-  /** Overdue first, then this week, at most five. */
+  /** Open items due from today to Sunday, in date order, at most five. */
   rows: DeadlineItemDto[];
-  /** Everything overdue or due this week. */
+  /** Open items due from today to Sunday. */
   count: number;
   byKind: Partial<Record<DeadlineItemDto["kind"], number>>;
+  /** Open items past their due date: a second line under the figure, never in the rows (04 §2, M9 review M4). */
+  overdue: number;
   /** The first open item after this week, when nothing is due this week. */
   nearest: DeadlineItemDto | null;
+  /** The advisor's *Nejbližší termín*: the earliest upcoming item they can act on, a renewal before anything else. */
+  next: DeadlineItemDto | null;
 }
 
 export interface ManagerOverviewDto {
@@ -176,15 +180,22 @@ export async function managerFigures(db: Db, member: MemberContext): Promise<Man
   };
 }
 
-/** This week's part of the deadlines screen (04-screens §10), open items only. */
+/**
+ * This week's part of the deadlines screen (04-screens §2 as changed in the
+ * M9 review, M4): the figure and the rows are what is due from today to
+ * Sunday; overdue items are only counted, so a backlog never pushes this
+ * week's work out of sight.
+ */
 export function summariseDeadlines(items: readonly DeadlineItemDto[], today: string): OverviewDeadlinesDto {
   const sections = groupDeadlines(items, today);
-  const due = [...sections.overdue, ...sections.thisWeek.flatMap((day) => day.items)];
+  const due = sections.thisWeek.flatMap((day) => day.items);
   const byKind: OverviewDeadlinesDto["byKind"] = {};
   for (const item of due) {
     byKind[item.kind] = (byKind[item.kind] ?? 0) + 1;
   }
-  return { today, rows: due.slice(0, DEADLINE_ROWS), count: due.length, byKind, nearest: due.length === 0 ? sections.nearest : null };
+  const upcoming = [...due, ...sections.nextWeek, ...sections.later].filter((item) => item.canAct);
+  const next = upcoming.find((item) => item.kind === "renewal_notice") ?? upcoming[0] ?? null;
+  return { today, rows: due.slice(0, DEADLINE_ROWS), count: due.length, byKind, overdue: sections.overdue.length, nearest: due.length === 0 ? sections.nearest : null, next };
 }
 
 async function deadlines(db: Db, member: MemberContext, today: string): Promise<OverviewDeadlinesDto> {

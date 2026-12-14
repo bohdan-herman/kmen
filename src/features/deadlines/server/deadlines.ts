@@ -159,7 +159,14 @@ async function renewalItems(tx: Tx, member: MemberContext, today: string, margin
   });
 }
 
+/**
+ * Ended policies whose storno has not arrived. The wait ends when the storno
+ * line arrives or when the month it was due in is closed: a closed month
+ * will never carry it, so the item leaves the deadlines (M9 review M4).
+ */
 async function clawbackItems(tx: Tx, member: MemberContext, today: string): Promise<Base[]> {
+  const lastClosed = await tx.period.findFirst({ where: { orgId: member.orgId, status: "closed" }, orderBy: { month: "desc" }, select: { month: true } });
+  const closedThrough = lastClosed === null ? null : monthOf(lastClosed.month);
   const ended = await tx.policy.findMany({
     where: {
       orgId: member.orgId,
@@ -192,12 +199,16 @@ async function clawbackItems(tx: Tx, member: MemberContext, today: string): Prom
       return [];
     }
     const endDate = dayOf(policy.endDate);
+    const dueOn = addDays(endDate, CLAWBACK_EXPECTED_DAYS);
+    if (closedThrough !== null && dueOn.slice(0, 7) <= closedThrough) {
+      return [];
+    }
     return [
       {
         ...EMPTY,
         kind: "clawback_expected" as const,
         subjectKey: `clawback:${policy.id}:${endDate}`,
-        dueOn: addDays(endDate, CLAWBACK_EXPECTED_DAYS),
+        dueOn,
         advisorId: policy.advisorId,
         advisorName: policy.advisor.displayName,
         policyId: policy.id,
