@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
+import { StatementDropZone } from "@/features/imports/components/dropzone";
 import { FileRow } from "@/features/imports/components/file-row";
 import { type FileEntry, type FilePhase, newEntry } from "@/features/imports/components/import-state";
 import { MapperDialog, sampleLabels } from "@/features/imports/components/mapper-dialog";
@@ -236,5 +237,29 @@ describe("MapperDialog (04-screens §4.1)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Uložit šablonu" }));
     expect(await screen.findByText("Šablonu se nepodařilo uložit. Zkuste to znovu.")).toBeVisible();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+});
+
+describe("StatementDropZone", () => {
+  it("opens the picker from its button and never shows the browser's file input (M9 review M1)", async () => {
+    const user = userEvent.setup();
+    const onFiles = vi.fn();
+    const { container } = wrap(<StatementDropZone onFiles={onFiles} compact={false} />);
+    const inputs = Array.from(container.querySelectorAll<HTMLInputElement>("input[type=file]"));
+    expect(inputs.length).toBeGreaterThan(0);
+    for (const input of inputs) {
+      expect(input).toHaveClass("hidden");
+      expect(input).not.toHaveAttribute("style");
+      expect(input).toHaveAttribute("tabindex", "-1");
+    }
+    const [first] = inputs;
+    if (first === undefined) throw new Error("no file input");
+    const click = vi.spyOn(first, "click");
+    await user.click(screen.getAllByRole("button", { name: "Vybrat soubory" })[0] ?? document.body);
+    expect(click).toHaveBeenCalledTimes(1);
+    const file = new File(["a;b"], "Lipova_2026-11.csv", { type: "text/csv" });
+    await user.upload(first, file);
+    expect(onFiles).toHaveBeenCalledWith([file]);
+    expect(first.value).toBe("");
   });
 });

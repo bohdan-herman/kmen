@@ -2,8 +2,8 @@
 
 import { FileSpreadsheet } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { Button, DropZone, FileTrigger, isFileDropItem, Text } from "react-aria-components";
+import { useRef, useState } from "react";
+import { Button, DropZone, isFileDropItem, Text } from "react-aria-components";
 
 import { buttonClasses, ICON } from "@/shared/ui/styles";
 import { useHydrated } from "@/shared/ui/use-hydrated";
@@ -28,9 +28,11 @@ interface StatementDropZoneProps {
 /**
  * Drop zone and picker (03-components §27): the zone is a button that opens
  * the picker, so dragging is never the only way; phones get the button only.
- * Until hydration it is a disabled look-alike: FileTrigger's hidden input and
- * DropZone's hidden button carry inline `style` attributes, which the CSP
- * blocks in server HTML (ADR 0015) — the input would then show unlabelled.
+ * Until hydration it is a disabled look-alike: DropZone's hidden button
+ * carries an inline `style` attribute, which the CSP blocks in server HTML
+ * (ADR 0015). The picker is our own: React Aria's FileTrigger hides its
+ * input with an inline style the CSP refused, so the browser's English
+ * "Choose Files" control showed (M9 review M1); ours is hidden by a class.
  */
 export function StatementDropZone({ onFiles, compact, isDisabled = false }: StatementDropZoneProps) {
   const t = useTranslations("Import");
@@ -58,13 +60,7 @@ export function StatementDropZone({ onFiles, compact, isDisabled = false }: Stat
     );
   }
 
-  const picker = (
-    <FileTrigger acceptedFileTypes={ACCEPTED_TYPES} allowsMultiple onSelect={(list) => list !== null && onFiles(Array.from(list))}>
-      <Button className={buttonClass} isDisabled={isDisabled}>
-        {t("choose")}
-      </Button>
-    </FileTrigger>
-  );
+  const picker = <FilePicker label={t("choose")} className={buttonClass} isDisabled={isDisabled} onFiles={onFiles} />;
 
   return (
     <>
@@ -87,6 +83,35 @@ export function StatementDropZone({ onFiles, compact, isDisabled = false }: Stat
         <p className="text-sm text-fg-muted">{t("dropTypes")}</p>
         {picker}
       </DropZone>
+    </>
+  );
+}
+
+/** A button that opens the browser's file picker; the input itself is never shown. */
+function FilePicker({ label, className, isDisabled, onFiles }: { label: string; className: string; isDisabled: boolean; onFiles: (files: File[]) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Button className={className} isDisabled={isDisabled} onPress={() => input.current?.click()}>
+        {label}
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept={ACCEPTED_TYPES.join(",")}
+        tabIndex={-1}
+        aria-hidden
+        className="hidden"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          // Cleared so that picking the same file again still reports it.
+          event.currentTarget.value = "";
+          if (files.length > 0) {
+            onFiles(files);
+          }
+        }}
+      />
     </>
   );
 }

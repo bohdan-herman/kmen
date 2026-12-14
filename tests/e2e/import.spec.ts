@@ -66,6 +66,13 @@ test.describe("statement import (US-11)", () => {
     await page.goto(`/app/${orgId}/statements/import?month=2026-11`);
     await expect(page.getByRole("heading", { name: /^Importovat výpisy · listopad\s2026$/ })).toBeVisible();
     await expectAccessible(page);
+    // After hydration only our button shows, never the browser's own file control (M9 review M1).
+    await expect(page.getByRole("button", { name: "Vybrat soubory" }).filter({ visible: true }).first()).toBeEnabled();
+    const fileInputs = page.locator("input[type=file]");
+    expect(await fileInputs.count()).toBeGreaterThan(0);
+    for (const input of await fileInputs.all()) {
+      await expect(input).toBeHidden();
+    }
 
     await pick(page, statementPaths());
     const files = page.getByRole("list").filter({ has: page.locator("[data-file-id]") });
