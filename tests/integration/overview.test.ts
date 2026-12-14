@@ -46,6 +46,7 @@ describe("manager overview", () => {
         matchedCount: matched,
         openExceptions: open,
         missingCommissionMinor: 0,
+        shortPaidMinor: 0,
       },
     });
   });
@@ -74,10 +75,15 @@ describe("manager overview", () => {
     expect(overview.seed).toBeNull();
   });
 
-  it("sums missing payments and short payments that are open or claimed as missing commission", async () => {
+  it("counts open, awake missing payments as missing commission, the inbox's figure, and short payments apart (M9 review M15)", async () => {
     const { ownerX, orgX, periodMonth } = h.world();
     const seed = h.seed();
-    const exception = (kind: "missing_payment" | "amount_mismatch", amounts: { expected?: bigint; delta?: bigint }, status: "open" | "resolved" | "dismissed" = "open") => ({
+    const exception = (
+      kind: "missing_payment" | "amount_mismatch",
+      amounts: { expected?: bigint; delta?: bigint },
+      status: "open" | "resolved" | "dismissed" = "open",
+      snoozedUntil: Date | null = null,
+    ) => ({
       orgId: orgX,
       importId: seed.imports.x,
       insurerId: seed.insurers.x,
@@ -89,6 +95,7 @@ describe("manager overview", () => {
       dedupeKey: `${kind}:${randomUUID()}`,
       expectedAmountMinor: amounts.expected ?? null,
       amountDeltaMinor: amounts.delta ?? null,
+      snoozedUntil,
       detail: {},
     });
     await h.owner().exception.createMany({
@@ -97,10 +104,14 @@ describe("manager overview", () => {
         exception("amount_mismatch", { expected: 200_00n, delta: -50_00n }, "resolved"),
         exception("amount_mismatch", { expected: 100_00n, delta: 30_00n }),
         exception("missing_payment", { expected: 999_00n }, "dismissed"),
+        exception("missing_payment", { expected: 333_00n }, "resolved"),
+        exception("missing_payment", { expected: 777_00n }, "open", new Date("2099-01-01T00:00:00Z")),
+        exception("amount_mismatch", { expected: 300_00n, delta: -70_00n }),
       ],
     });
     const figures = await managerFigures(h.db(), memberCtx(ownerX, orgX, "owner"));
-    expect(figures.period?.missingCommissionMinor).toBe(462_00);
+    expect(figures.period?.missingCommissionMinor).toBe(412_00);
+    expect(figures.period?.shortPaidMinor).toBe(70_00);
   });
 
   it("shows another tenant nothing of org X", async () => {

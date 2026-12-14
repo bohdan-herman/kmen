@@ -35,8 +35,10 @@ export interface OverviewPeriodDto {
   lineCount: number;
   matchedCount: number;
   openExceptions: number;
-  /** Missing payments plus amounts paid short, open or claimed; null until the period has lines. */
+  /** Open, awake missing payments — the inbox's *chybí* (04 §2, M9 review M15); null until the period has lines. */
   missingCommissionMinor: number | null;
+  /** What open amount mismatches paid short, shown as a muted line under the figure; null until the period has lines. */
+  shortPaidMinor: number | null;
 }
 
 export interface ManagerFiguresDto {
@@ -109,9 +111,10 @@ interface FiguresRow {
   matched_count: number;
   period_open_exceptions: number;
   missing_minor: bigint;
+  short_minor: bigint;
 }
 
-export async function managerFigures(db: Db, member: MemberContext): Promise<ManagerFiguresDto> {
+export async function managerFigures(db: Db, member: MemberContext, today = todayInPrague()): Promise<ManagerFiguresDto> {
   const [row] = await withUserTx(
     db,
     member,
@@ -138,7 +141,8 @@ export async function managerFigures(db: Db, member: MemberContext): Promise<Man
              coalesce(l.line_count, 0)::int AS line_count,
              coalesce(l.matched_count, 0)::int AS matched_count,
              coalesce(e.open_count, 0)::int AS period_open_exceptions,
-             coalesce(e.missing, 0)::bigint AS missing_minor
+             coalesce(e.missing, 0)::bigint AS missing_minor,
+             coalesce(e.short, 0)::bigint AS short_minor
       FROM (SELECT 1) one
       LEFT JOIN next_period np ON true
       LEFT JOIN LATERAL (
@@ -147,10 +151,13 @@ export async function managerFigures(db: Db, member: MemberContext): Promise<Man
       ) l ON true
       LEFT JOIN LATERAL (
         SELECT count(*) FILTER (WHERE x.status = 'open') AS open_count,
-               sum(CASE WHEN x.kind = 'missing_payment' THEN coalesce(x.expected_amount_minor, 0)
-                        ELSE greatest(-coalesce(x.amount_delta_minor, 0), 0) END)
-                 FILTER (WHERE x.kind IN ('missing_payment', 'amount_mismatch') AND (x.status = 'open' OR x.resolution = 'claim_raised')) AS missing
-        FROM public.exceptions x WHERE x.org_id = ${member.orgId}::uuid AND x.period = np.month
+               sum(coalesce(x.expected_amount_minor, 0)) FILTER (WHERE x.kind = 'missing_payment' AND x.awake) AS missing,
+               sum(greatest(-coalesce(x.amount_delta_minor, 0), 0)) FILTER (WHERE x.kind = 'amount_mismatch' AND x.awake) AS short
+        FROM (
+          -- Open and not snoozed: the rows the inbox shows by default (inboxWhere).
+          SELECT x.*, x.status = 'open' AND (x.snoozed_until IS NULL OR x.snoozed_until <= ${today}::date) AS awake
+          FROM public.exceptions x WHERE x.org_id = ${member.orgId}::uuid AND x.period = np.month
+        ) x
       ) e ON true`,
   );
   if (row === undefined) {
@@ -170,6 +177,7 @@ export async function managerFigures(db: Db, member: MemberContext): Promise<Man
           matchedCount: row.matched_count,
           openExceptions: row.period_open_exceptions,
           missingCommissionMinor: row.line_count === 0 ? null : minor(row.missing_minor),
+          shortPaidMinor: row.line_count === 0 ? null : minor(row.short_minor),
         };
   return {
     insurers: row.insurers,
@@ -206,7 +214,7 @@ async function deadlines(db: Db, member: MemberContext, today: string): Promise<
 export async function managerOverview(db: Db, member: MemberContext, today = todayInPrague()): Promise<ManagerOverviewDto> {
   const [seed, figures, due] = await Promise.all([
     block(member, "seed", () => seedProgress(db, member)),
-    block(member, "figures", () => managerFigures(db, member)),
+    block(member, "figures", () => managerFigures(db, member, today)),
     block(member, "deadlines", () => deadlines(db, member, today)),
   ]);
   return { view: "manager", seed, figures, deadlines: due, next: figures === null ? null : nextStep(figures) };

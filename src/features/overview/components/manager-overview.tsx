@@ -140,6 +140,7 @@ async function Figures({ base, figures, deadlines }: { base: string; figures: Ma
         label={t("figures.missing")}
         value={period?.missingCommissionMinor == null ? "—" : formatMoneyMinor(period.missingCommissionMinor, locale)}
         hint={period?.missingCommissionMinor == null ? t("figures.afterImport") : t("figures.missingPeriod", { month: formatMonth(period.month, locale) })}
+        extra={period?.shortPaidMinor == null || period.shortPaidMinor === 0 ? null : t("figures.shortPaid", { amount: formatMoneyMinor(period.shortPaidMinor, locale) })}
       />
     </dl>
   );

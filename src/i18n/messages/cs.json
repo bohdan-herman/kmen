@@ -177,7 +177,8 @@
       "missingPeriod": "za {month}",
       "failed": "nepodařilo se načíst",
       "retry": "zkusit znovu",
-      "overdue": "+ {count} po termínu"
+      "overdue": "+ {count} po termínu",
+      "shortPaid": "+ {amount} v rozdílech částek"
     },
     "kindCounts": {
       "renewal_notice": "{count, plural, one {# výpověď} few {# výpovědi} other {# výpovědí}}",

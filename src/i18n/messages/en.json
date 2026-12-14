@@ -177,7 +177,8 @@
       "missingPeriod": "for {month}",
       "failed": "could not load",
       "retry": "try again",
-      "overdue": "+ {count} overdue"
+      "overdue": "+ {count} overdue",
+      "shortPaid": "+ {amount} in amount differences"
     },
     "kindCounts": {
       "renewal_notice": "{count, plural, one {# notice} other {# notices}}",
