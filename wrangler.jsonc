@@ -27,7 +27,10 @@
   // Run the fetch handler next to Neon (Frankfurt): 4–6 DB round trips per request.
   "placement": { "region": "aws:eu-central-1" },
   "limits": { "cpu_ms": 30000 },
-  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // Workers Logs keep our structured, allowlisted log lines only. Invocation
+  // logs record each request URL, and search terms (client names, policy
+  // numbers) travel in query strings, so they are off (SEC-07, T-PRIV-01).
+  "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": false } },
 
   // Hyperdrive MUST be created with --caching-disabled (threat T-DB-03).
   // The connection string (login role kmen_app + password, Neon DIRECT host)
@@ -99,7 +102,7 @@
       "name": "kmen-preview",
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "kmen-preview" }],
       "placement": { "region": "aws:eu-central-1" },
-      "observability": { "enabled": true, "head_sampling_rate": 1 },
+      "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": false } },
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
