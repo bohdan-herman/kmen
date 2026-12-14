@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { type Auth, createAuth } from "@/server/auth/better-auth";
+import { type Auth, createAuth, withoutDemoClient } from "@/server/auth/better-auth";
 import { handleAuthRequest } from "@/server/auth/handler";
 import type { PrismaClient } from "@/server/db/generated/client";
 import { parseServerEnv } from "@/server/env";
@@ -267,5 +267,32 @@ describe("account endpoints", () => {
     expect(await call(auth, "/change-password", { body, cookie })).toMatchObject({ status: 403, json: { code: "DEMO_LOCKED" } });
     await owner.profile.updateMany({ where: { email }, data: { isDemo: false } });
     expect((await call(auth, "/change-password", { body, cookie })).status).toBe(200);
+  });
+});
+
+describe("session management endpoints (SEC-04)", () => {
+  it("are switched off: nobody can list or revoke sessions, not even their own", async () => {
+    const { email, response } = await signUp();
+    expect(response.status).toBe(200);
+    const fromA = await call(auth, "/sign-in/email", { body: { email, password: "kůň skáče přes 3 ploty" }, ip: "198.51.100.201" });
+    const fromB = await call(auth, "/sign-in/email", { body: { email, password: "kůň skáče přes 3 ploty" }, ip: "198.51.100.202" });
+    const cookie = sessionCookie(fromB.headers);
+    const listed = await call(auth, "/list-sessions", { cookie, method: "GET" });
+    expect(listed.status).toBe(404);
+    expect(JSON.stringify(listed.json)).not.toContain("198.51.100.201");
+    for (const path of ["/revoke-sessions", "/revoke-other-sessions"]) {
+      expect((await call(auth, path, { cookie, body: {} })).status).toBe(404);
+    }
+    expect((await call(auth, "/revoke-session", { cookie, body: { token: sessionCookie(fromA.headers).split("=")[1] ?? "" } })).status).toBe(404);
+    const user = await owner.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    expect(await owner.session.count({ where: { userId: user.id } })).toBe(3);
+  });
+
+  it("stores no IP address or user agent for the shared demo accounts", () => {
+    const session = { userId: "u", ipAddress: "198.51.100.9", userAgent: "Firefox" };
+    expect(withoutDemoClient(session, "petra@example.com")).toEqual({ userId: "u", ipAddress: null, userAgent: null });
+    expect(withoutDemoClient(session, " Tomas@Example.com ")).toEqual({ userId: "u", ipAddress: null, userAgent: null });
+    expect(withoutDemoClient(session, "jana@kancelar.cz")).toBe(session);
+    expect(withoutDemoClient(session, null)).toBe(session);
   });
 });

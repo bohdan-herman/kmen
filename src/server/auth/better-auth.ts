@@ -22,7 +22,10 @@ const DAY_SECONDS = 24 * 60 * 60;
  * Better Auth endpoints Kmen does not use. Disabled so they are not attack
  * surface: no e-mail in the MVP (verification, reset, change e-mail), no
  * social sign-in, no account deletion by the user, and the profile lives in
- * `public.profiles`, not in Better Auth's user record.
+ * `public.profiles`, not in Better Auth's user record. Session listing and
+ * revocation are off too: everyone who enters the shared demo signs in as the
+ * same user, and those endpoints would show them each other's IP addresses
+ * and user agents and let them sign each other out (SEC-04).
  */
 const DISABLED_PATHS = [
   "/account-info",
@@ -33,10 +36,14 @@ const DISABLED_PATHS = [
   "/get-access-token",
   "/link-social",
   "/list-accounts",
+  "/list-sessions",
   "/refresh-token",
   "/request-password-reset",
   "/reset-password",
   "/reset-password/:token",
+  "/revoke-other-sessions",
+  "/revoke-session",
+  "/revoke-sessions",
   "/send-verification-email",
   "/sign-in/social",
   "/unlink-account",
@@ -45,6 +52,14 @@ const DISABLED_PATHS = [
   "/verify-email",
   "/verify-password",
 ];
+
+/**
+ * A demo session keeps no IP address or user agent (SEC-04): the shared demo
+ * accounts are used by every visitor, and those are personal data.
+ */
+export function withoutDemoClient<T extends { ipAddress?: string | null; userAgent?: string | null }>(session: T, email: string | null): T {
+  return email !== null && isDemoEmail(email) ? { ...session, ipAddress: null, userAgent: null } : session;
+}
 
 function stringFromBody(body: unknown, field: "email" | "password" | "newPassword"): string | undefined {
   if (typeof body === "object" && body !== null && field in body) {
@@ -95,6 +110,16 @@ export function createAuth(db: Db, env: ServerEnv) {
       defaultCookieAttributes: { httpOnly: true, secure, sameSite: "lax", path: "/" },
     },
     disabledPaths: DISABLED_PATHS,
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const user = await db.user.findUnique({ where: { id: session.userId }, select: { email: true } });
+            return { data: withoutDemoClient(session, user?.email ?? null) };
+          },
+        },
+      },
+    },
     telemetry: { enabled: false },
     // Better Auth's messages can contain e-mail addresses; only the level and
     // the safe fields of an error reach our logs (T-PRIV-01).

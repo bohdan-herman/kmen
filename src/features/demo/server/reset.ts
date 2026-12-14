@@ -42,6 +42,8 @@ export async function resetDemo(db: Db, queue: JobQueue, password: string, now: 
   const passwordHash = await hashPassword(password);
   const managerId = await ensureDemoAccount(db, "manager", passwordHash);
   const advisorId = await ensureDemoAccount(db, "advisor", passwordHash);
+  // Yesterday's visitors are signed out with yesterday's demo (SEC-04).
+  await db.session.deleteMany({ where: { userId: { in: [managerId, advisorId] } } });
   const orgId = await db.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT set_config('statement_timeout', ${RESET_STATEMENT_TIMEOUT}, true)`;

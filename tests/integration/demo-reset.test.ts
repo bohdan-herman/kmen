@@ -65,10 +65,18 @@ describe("nightly demo reset", () => {
 
   it("replaces yesterday's demo, so exactly one demo organisation exists", async () => {
     const first = await reset();
+    // Yesterday's visitors' sessions go with yesterday's demo (SEC-04); other users keep theirs.
+    const { ownerX } = h.world();
+    const expiresAt = new Date(Date.now() + 86_400_000);
+    await h.owner().session.createMany({
+      data: [first.manager.id, first.advisor.id, ownerX].map((userId) => ({ userId, token: `t-${crypto.randomUUID()}`, expiresAt, ipAddress: "198.51.100.7" })),
+    });
     const second = await reset();
     expect(second.orgId).not.toBe(first.orgId);
     expect(await h.owner().organization.findMany({ where: { kind: "demo" }, select: { id: true } })).toEqual([{ id: second.orgId }]);
     expect(second.manager.id).toBe(first.manager.id);
+    expect(await h.owner().session.count({ where: { userId: { in: [first.manager.id, first.advisor.id] } } })).toBe(0);
+    expect(await h.owner().session.count({ where: { userId: ownerX, ipAddress: "198.51.100.7" } })).toBe(1);
   });
 
   it("refuses to turn an account of a real organisation into a demo account", async () => {
