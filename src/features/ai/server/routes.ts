@@ -16,7 +16,7 @@ export interface SuggestRouteDeps {
   db: Db;
   appUrl: string;
   enabled: boolean;
-  /** RL_AI: 10 requests per 60 s per organisation. */
+  /** RL_AI: 10 requests per 60 s per organisation and per user (SEC-06). */
   limit: RateLimit;
   monthlyBudgetUsd: number;
   model(): MappingModel;
@@ -48,7 +48,7 @@ export async function handleSuggestMapping(request: Request, deps: SuggestRouteD
   if (member === null || member.role === "advisor" || !deps.enabled) {
     return errorResponse("NOT_FOUND");
   }
-  if (!(await allowAttempt(deps.limit, `ai:${member.orgId}`))) {
+  if (!(await allowAttempt(deps.limit, `ai:${member.orgId}`)) || !(await allowAttempt(deps.limit, `ai-user:${member.userId}`))) {
     return rateLimitedResponse(AI_RETRY_AFTER_SECONDS);
   }
   const parsed = suggestMappingRequestSchema.safeParse(body.value);

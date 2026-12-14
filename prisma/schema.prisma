@@ -1148,6 +1148,8 @@ model AiUsage {
 
   @@index([orgId, createdAt])
   @@index([createdAt])
+  // The per-user daily cap (app.ai_calls_today_by_current_user, SEC-06).
+  @@index([userId, createdAt])
   @@map("ai_usage")
   @@schema("public")
 }

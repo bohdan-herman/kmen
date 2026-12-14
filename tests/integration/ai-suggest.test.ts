@@ -121,6 +121,26 @@ describe("suggest-mapping route", () => {
     expect(await (await handleSuggestMapping(post(payload()), deps({ model: () => timingOut }))).json()).toEqual({ status: "failed" });
   });
 
+  it("rate-limits per user as well as per organisation (SEC-06)", async () => {
+    const keys: string[] = [];
+    const perUserDenied: RateLimit = { limit: ({ key }) => (keys.push(key), Promise.resolve({ success: !key.startsWith("ai-user:") })) };
+    const response = await handleSuggestMapping(post(payload()), deps({ limit: perUserDenied }));
+    expect(response.status).toBe(429);
+    expect(keys).toEqual([`ai:${h.world().orgX}`, `ai-user:${h.world().managerX}`]);
+  });
+
+  it("stops a user at 30 calls a day across organisations, below the organisation's cap (SEC-06)", async () => {
+    const { orgX, orgY, managerX } = h.world();
+    const record = { model: MODEL, inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, costMicroUsd: 1n, stopReason: "end_turn", latencyMs: 1 };
+    const inX = await usageCount();
+    const byUser = await h.owner().aiUsage.count({ where: { userId: managerX } });
+    expect(inX).toBeLessThan(30);
+    // The same user's calls in another organisation (written as the owner role: managerX is not a member of Y).
+    await h.owner().aiUsage.createMany({ data: Array.from({ length: 30 - byUser }, () => ({ ...record, orgId: orgY, userId: managerX, feature: "mapping_suggestion" })) });
+    expect(await (await handleSuggestMapping(post(payload({ orgId: orgX })), deps())).json()).toEqual({ status: "budget", scope: "day" });
+    expect(await usageCount()).toBe(inX);
+  });
+
   it("stops at the monthly budget and at 30 suggestions per organisation per day", async () => {
     expect(await (await handleSuggestMapping(post(payload()), deps({ monthlyBudgetUsd: 0.000_001 }))).json()).toEqual({ status: "budget", scope: "month" });
 
