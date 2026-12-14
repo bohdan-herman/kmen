@@ -22,12 +22,13 @@ const LINKS = [
 function renderSheet(actions: { signOut?: () => Promise<void>; setLocale?: (form: FormData) => Promise<void> } = {}) {
   const signOut = actions.signOut ?? vi.fn().mockResolvedValue(undefined);
   const setLocale = actions.setLocale ?? vi.fn().mockResolvedValue(undefined);
+  const setTheme = vi.fn<(form: FormData) => Promise<void>>().mockResolvedValue(undefined);
   render(
     <NextIntlClientProvider locale="cs" messages={messages} timeZone="Europe/Prague">
-      <MoreSheet links={LINKS} signOut={signOut} setLocale={setLocale} />
+      <MoreSheet links={LINKS} signOut={signOut} setLocale={setLocale} setTheme={setTheme} theme="system" />
     </NextIntlClientProvider>,
   );
-  return { signOut, setLocale };
+  return { signOut, setLocale, setTheme };
 }
 
 describe("MoreSheet", () => {
@@ -73,5 +74,20 @@ describe("MoreSheet", () => {
     await user.click(screen.getByRole("button", { name: "Více" }));
     await user.click(screen.getByRole("button", { name: "Odhlásit se" }));
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  });
+
+  it("switches the theme on the page at once and stores it (M9 review B1)", async () => {
+    const user = userEvent.setup();
+    pathname = "/app/o/book";
+    const { setTheme } = renderSheet();
+    await user.click(screen.getByRole("button", { name: "Více" }));
+    expect(screen.getByRole("button", { name: "Podle systému" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Tmavý" }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(screen.getByRole("button", { name: "Tmavý" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(setTheme).toHaveBeenCalledTimes(1));
+    expect(setTheme.mock.calls[0]?.[0].get("theme")).toBe("dark");
+    await user.click(screen.getByRole("button", { name: "Podle systému" }));
+    expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 });

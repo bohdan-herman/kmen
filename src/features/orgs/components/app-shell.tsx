@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 
 import type { MemberContext } from "@/server/auth/context";
+import type { Theme } from "@/shared/theme";
 import { Banner } from "@/shared/ui/banner";
 import { OfflineBanner } from "@/shared/ui/offline-banner";
 import { ICON } from "@/shared/ui/styles";
@@ -19,6 +20,8 @@ interface AppShellProps {
   /** Account server actions, passed in by the route (features do not import each other). */
   signOut: () => Promise<void>;
   setLocale: (form: FormData) => Promise<void>;
+  setTheme: (form: FormData) => Promise<void>;
+  theme: Theme;
   children: ReactNode;
 }
 
@@ -26,7 +29,7 @@ interface AppShellProps {
  * The app shell (02 §4.2, 03 §25): sidebar ≥ 1280 px, icon rail 768–1279 px,
  * top bar and tab bar on phones. Destinations are added with their screens.
  */
-export async function AppShell({ member, shell, signOut, setLocale, children }: AppShellProps) {
+export async function AppShell({ member, shell, signOut, setLocale, setTheme, theme, children }: AppShellProps) {
   const [t, tc] = await Promise.all([getTranslations("Shell"), getTranslations("Common")]);
   const base = `/app/${member.orgId}`;
   const current = shell.organizations.find((org) => org.id === member.orgId) ?? {
@@ -67,6 +70,8 @@ export async function AppShell({ member, shell, signOut, setLocale, children }: 
       email={shell.profile.email}
       signOut={signOut}
       setLocale={setLocale}
+      setTheme={setTheme}
+      theme={theme}
       compact={compact}
       links={links}
     />
@@ -122,7 +127,7 @@ export async function AppShell({ member, shell, signOut, setLocale, children }: 
         {tabs.map((item) => (
           <NavLink key={item.href} href={item.href} label={item.label} exact={item.exact} variant="tabbar" icon={<item.icon size={20} {...ICON} />} />
         ))}
-        {advisor ? null : <MoreSheet links={rest} signOut={signOut} setLocale={setLocale} />}
+        {advisor ? null : <MoreSheet links={rest} signOut={signOut} setLocale={setLocale} setTheme={setTheme} theme={theme} />}
       </nav>
     </div>
   );

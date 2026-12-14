@@ -11,11 +11,13 @@ import { getServerEnv } from "@/server/env";
 import { fail, ok, type Result } from "@/server/errors";
 import { allowAttempt, clientIp } from "@/server/security/rate-limit";
 import { safeNextPath } from "@/shared/auth/next-path";
+import { THEME_COOKIE, THEMES } from "@/shared/theme";
 import { z } from "zod";
 
 import { type PasswordResetPreviewDto, previewPasswordReset, resetPassword } from "./password-reset";
 
 const localeInput = z.object({ locale: z.enum(LOCALES) });
+const themeInput = z.object({ theme: z.enum(THEMES) });
 
 /** Ends the session server-side (the row is deleted) and clears the cookie (T-AUTH-04). */
 export async function signOutAction(): Promise<void> {
@@ -53,6 +55,21 @@ export async function setLocaleAction(form: FormData): Promise<void> {
       tx.profile.update({ where: { id: user.userId }, data: { locale } }),
     );
   }
+}
+
+/** The colour theme for this device (02 §2.1): a cookie only, read by the root layout. */
+export async function setThemeAction(form: FormData): Promise<void> {
+  const parsed = themeInput.safeParse({ theme: form.get("theme") });
+  if (!parsed.success) {
+    return;
+  }
+  (await cookies()).set(THEME_COOKIE, parsed.data.theme, {
+    path: "/",
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    maxAge: 60 * 60 * 24 * 365,
+  });
 }
 
 /** Reset links share the per-IP budget of sign-in and sign-up (T-AUTH-01). */

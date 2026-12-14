@@ -7,10 +7,11 @@ import type { ReactNode } from "react";
 import { Button, MenuTrigger } from "react-aria-components";
 
 import { Avatar } from "@/shared/ui/avatar";
-import { MenuDivider, MenuEntry, MenuPopover } from "@/shared/ui/menu";
+import { MenuChoices, MenuDivider, MenuEntry, MenuPopover } from "@/shared/ui/menu";
+import { THEMES } from "@/shared/theme";
 import { ICON } from "@/shared/ui/styles";
 
-import { useAccountActions } from "./use-account-actions";
+import { type AccountActions, useAccountActions } from "./use-account-actions";
 
 export interface MenuLink {
   href: string;
@@ -18,22 +19,20 @@ export interface MenuLink {
   icon: ReactNode;
 }
 
-interface UserMenuProps {
+interface UserMenuProps extends AccountActions {
   name: string;
   email: string;
-  signOut: () => Promise<void>;
-  setLocale: (form: FormData) => Promise<void>;
   /** Avatar only (rail and phone top bar). */
   compact?: boolean;
   /** Destinations the phone tab bar has no room for (advisors, 03 §25.3). */
   links?: MenuLink[];
 }
 
-/** User menu (03 §25.1): language and sign-out; on an advisor's phone also the destinations outside the tab bar. */
-export function UserMenu({ name, email, signOut, setLocale, compact = false, links = [] }: UserMenuProps) {
+/** User menu (03 §25.1): language, theme and sign-out; on an advisor's phone also the destinations outside the tab bar. */
+export function UserMenu({ name, email, signOut, setLocale, setTheme, theme, compact = false, links = [] }: UserMenuProps) {
   const t = useTranslations("Shell");
   const router = useRouter();
-  const account = useAccountActions({ signOut, setLocale });
+  const account = useAccountActions({ signOut, setLocale, setTheme, theme });
 
   return (
     <MenuTrigger>
@@ -68,6 +67,9 @@ export function UserMenu({ name, email, signOut, setLocale, compact = false, lin
           <Languages size={16} {...ICON} className="shrink-0" />
           <span lang={account.otherLocale}>{account.otherLocaleName}</span>
         </MenuEntry>
+        <MenuDivider />
+        <MenuChoices title={t("theme")} choices={THEMES.map((id) => ({ id, label: t(`themes.${id}`) }))} selected={account.theme} onSelect={account.chooseTheme} />
+        <MenuDivider />
         <MenuEntry id="sign-out" onAction={account.signOutNow} textValue={t("signOut")}>
           <LogOut size={16} {...ICON} className="shrink-0" />
           {t("signOut")}

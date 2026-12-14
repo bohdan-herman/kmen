@@ -117,7 +117,13 @@
     "deadlines": "Termíny",
     "more": "Více",
     "moreNav": "Další části",
-    "close": "Zavřít"
+    "close": "Zavřít",
+    "theme": "Motiv",
+    "themes": {
+      "system": "Podle systému",
+      "light": "Světlý",
+      "dark": "Tmavý"
+    }
   },
   "Overview": {
     "title": "Přehled",

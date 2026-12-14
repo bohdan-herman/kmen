@@ -117,7 +117,13 @@
     "deadlines": "Deadlines",
     "more": "More",
     "moreNav": "More sections",
-    "close": "Close"
+    "close": "Close",
+    "theme": "Theme",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    }
   },
   "Overview": {
     "title": "Overview",

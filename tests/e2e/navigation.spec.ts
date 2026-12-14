@@ -136,3 +136,16 @@ test("an advisor has four items and the rest in the user menu", async ({ page, b
   }
   expect(problems).toEqual([]);
 });
+
+test("the theme chosen in Více is rendered by the server on the next page (M9 review B1, 02 §2.1)", async ({ page, isMobile, problems }) => {
+  test.skip(!isMobile, "the tab bar is the phone's navigation");
+  const orgId = await signUp(page, { name: "Petra Dvořáková", org: "Javor & Partneři s.r.o.", email: uniqueEmail("theme") });
+  await tabBar(page).getByRole("button", { name: "Více" }).click();
+  const sheet = page.getByRole("dialog", { name: "Více" });
+  await sheet.getByRole("button", { name: "Tmavý" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect.poll(async () => (await page.context().cookies()).find((cookie) => cookie.name === "kmen-theme")?.value).toBe("dark");
+  await page.goto(`/app/${orgId}/book`);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect(problems).toEqual([]);
+});

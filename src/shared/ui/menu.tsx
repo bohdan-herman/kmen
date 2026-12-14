@@ -1,7 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Menu, MenuItem, type MenuItemProps, Popover, Separator } from "react-aria-components";
+import { Check } from "lucide-react";
+import { Header, Menu, MenuItem, type MenuItemProps, MenuSection, Popover, Separator } from "react-aria-components";
+
+import { ICON } from "./styles";
 
 /**
  * Menu and popover styling (03 §13): raised surface, 4 px padding, 32 px items
@@ -34,3 +37,44 @@ export function MenuEntry(props: MenuItemProps & { children: ReactNode }) {
 export function MenuDivider() {
   return <Separator className="my-1 h-px bg-line" />;
 }
+
+/** A titled group of mutually exclusive choices (menuitemradio); the current one carries a check. */
+export function MenuChoices<K extends string>({
+  title,
+  choices,
+  selected,
+  onSelect,
+}: {
+  title: string;
+  choices: readonly { id: K; label: string }[];
+  selected: K;
+  onSelect: (id: K) => void;
+}) {
+  return (
+    <MenuSection
+      aria-label={title}
+      selectionMode="single"
+      disallowEmptySelection
+      selectedKeys={[selected]}
+      onSelectionChange={(keys) => {
+        const next = choices.find((choice) => keys !== "all" && keys.has(choice.id));
+        if (next !== undefined && next.id !== selected) {
+          onSelect(next.id);
+        }
+      }}
+    >
+      <Header className="px-2 pt-1 pb-0.5 text-xs text-fg-subtle">{title}</Header>
+      {choices.map((choice) => (
+        <MenuItem key={choice.id} id={choice.id} textValue={choice.label} className={ITEM}>
+          {({ isSelected }) => (
+            <>
+              <span className="flex size-4 shrink-0 items-center justify-center">{isSelected ? <Check size={16} {...ICON} /> : null}</span>
+              {choice.label}
+            </>
+          )}
+        </MenuItem>
+      ))}
+    </MenuSection>
+  );
+}
+
