@@ -99,7 +99,7 @@ export function extend(rows: readonly FlatRow[], selected: ReadonlySet<string>, 
   return next;
 }
 
-/** Shift+x: selects the loaded rows of the active row's group, or clears them when all are selected. */
+/** Shift+x: selects the loaded rows of the active row's group, or clears them when all are selected (the screen then loads the rest of the group). */
 export function toggleGroup(rows: readonly FlatRow[], selected: ReadonlySet<string>, groupKey: string): Set<string> {
   const ids = rows.filter((entry) => entry.groupKey === groupKey).map((entry) => entry.row.id);
   const next = new Set(selected);

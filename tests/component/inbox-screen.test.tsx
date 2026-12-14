@@ -176,6 +176,17 @@ describe("InboxScreen", () => {
     expect(rowElement(5)).toHaveAttribute("aria-current", "true");
   });
 
+  it("selects the whole group with Shift+x, loading the rows not yet shown (M9 review M8)", async () => {
+    const shown = Array.from({ length: 9 }, (_, index) => row(100 + index, "missing_payment"));
+    const rest = Array.from({ length: 28 }, (_, index) => row(200 + index, "missing_payment"));
+    const groupPage = vi.fn(async () => ({ ok: true as const, value: { rows: rest, nextAfter: null } }));
+    const given = renderInbox(inbox([group("missing_payment", shown, { count: 37, nextAfter: id(108) })]), actions({ groupPage }));
+    await userEvent.setup().keyboard("{Shift>}X{/Shift}");
+    await waitFor(() => expect(screen.getByTestId("bulk-bar")).toHaveTextContent("37 vybraných"));
+    expect(screen.getByTestId("bulk-bar")).toHaveTextContent("11 780,80 Kč");
+    expect(given.groupPage).toHaveBeenCalledWith(expect.objectContaining({ orgId: ORG, period: "2026-11", groupKey: "missing_payment", after: id(108) }));
+  });
+
   it("sends a claim for the selection with versions and removes the rows at once", async () => {
     type Answer = Awaited<ReturnType<InboxActions["resolve"]>>;
     let finish: (value: Answer) => void = () => undefined;

@@ -374,6 +374,43 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
     });
   };
 
+  /**
+   * Shift+x selects the whole group, not just the rows on screen (04 §6, M9
+   * review M8): the group's remaining pages are loaded (and shown, as "show
+   * all" would) until the group is complete or past the bulk limit, so the
+   * bar's count and sum are the group's. Selecting an already selected group
+   * clears it.
+   */
+  const selectGroup = (groupKey: string) => {
+    const entry = groups.find((item) => item.group.groupKey === groupKey);
+    const wasSelected = rows.filter((item) => item.groupKey === groupKey).every((item) => selected.has(item.row.id));
+    setSelected(toggleGroup(rows, selected, groupKey));
+    if (wasSelected || entry === undefined || entry.nextAfter === null) {
+      return;
+    }
+    const first = entry.nextAfter;
+    startTransition(async () => {
+      const loaded: LoadedPage[] = [];
+      let after: string | null = first;
+      let count = entry.rows.length;
+      while (after !== null && count <= MAX_BULK) {
+        const result = await actions.groupPage({ ...query, orgId, period: inbox.period, groupKey, after });
+        if (!result.ok) {
+          failToast(result.code);
+          break;
+        }
+        loaded.push(result.value);
+        count += result.value.rows.length;
+        after = result.value.nextAfter;
+      }
+      setPages((current) => {
+        const base = current.for === inbox ? current.byGroup : {};
+        return { for: inbox, byGroup: { ...base, [groupKey]: [...(base[groupKey] ?? []), ...loaded] } };
+      });
+      setSelected((current) => new Set([...current, ...loaded.flatMap((page) => page.rows.map((row) => row.id))]));
+    });
+  };
+
   // --- pointer --------------------------------------------------------------
   const onRow = (id: string, event: MouseEvent) => {
     if (event.shiftKey) {
@@ -453,7 +490,7 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
         case "X": {
           const groupKey = rows.find((entry) => entry.row.id === activeId)?.groupKey;
           if (groupKey !== undefined) {
-            setSelected(toggleGroup(rows, selected, groupKey));
+            selectGroup(groupKey);
           }
           return true;
         }
