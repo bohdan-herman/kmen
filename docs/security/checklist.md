@@ -149,6 +149,28 @@ external step), **open** (later milestone).
   waiting month is imported; 25 sandboxes ≈ 250 MB. Tests:
   `tests/unit/demo/demo.test.ts` › sandbox, `tests/integration/demo-seed.test.ts`.
 
+## M9 security review — fix pass
+
+Findings and their status: `docs/security/reviews/M9.md` § Fix pass.
+
+| ID | Mitigation | Code | Verified by | Status |
+|---|---|---|---|---|
+| T-IN-02, T-DOS-02 (SEC-01) | Per-organisation quotas by kind (files, bytes, imported lines) in `BEFORE` triggers; five standard organisations per user; daily storage alarm at 70 % of the 1 GB plan | migration `20261214130000_tenant_quotas`, `src/server/jobs/cron.ts`, `src/server/errors.ts` (`QUOTA_EXCEEDED`) | `tests/integration/quotas.test.ts`, `tests/unit/cron-tasks.test.ts` › storage alarm | done |
+| T-DEMO-02, T-AUTH-02 (SEC-01, SEC-02) | Turnstile (siteverify) before the shared-demo sign-in; one live sandbox per user, 25 in all | `src/server/security/turnstile.ts`, `src/features/demo/server/sign-in.ts`, `demo-sign-in-form.tsx`; `app.create_organization` | `tests/unit/demo/demo-sign-in.test.ts` › Turnstile; `sandbox.test.ts` › one per user | done |
+| T-AUTH-05 (SEC-03) | `next` resolved against a fixed base, no control characters, only `/app…` and `/invite` | `src/shared/auth/next-path.ts` | `tests/unit/auth-helpers.test.ts`; e2e `auth.spec.ts` › tab or newline | done |
+| T-DEMO-02, T-PRIV-01 (SEC-04) | No session listing or revocation endpoints; demo sessions without IP/user agent; the reset ends them | `better-auth.ts`, `src/features/demo/server/reset.ts` | `auth.test.ts` › session management; `demo-reset.test.ts` › replaces yesterday's demo | done |
+| T-AZ-03, T-FILE-04 (SEC-05) | Canonical organisation id from the membership row; sweep skips non-canonical prefixes; `r2_key` prefix check | `src/server/auth/context.ts`, `src/server/storage/org-files.ts`, migration `20261214150000_statement_key_prefix` | `request-context.test.ts`, `import-pipeline.test.ts` › canonical prefix, `sandbox.test.ts` › sweep | done |
+| T-AI-05 (SEC-06) | 30 calls per user per day across organisations; RL_AI per organisation and per user | `src/features/ai/server/{budget,routes}.ts`, migration `20261214170000_ai_user_budget` | `ai-suggest.test.ts` › per user | done (reservation deferred) |
+| T-PRIV-01 (SEC-07) | Workers invocation logs off (request URLs carry search terms) | `wrangler.jsonc` | `tests/unit/wrangler-config.test.ts` | done |
+| T-DB-05, T-IN-05 (SEC-08) | Owning columns of exceptions, deadline actions and job runs change only by managers (trigger) | migration `20261214160000_database_guards` | `tests/isolation/{exceptions,deadline_actions,job_runs}.test.ts` › SEC-08 | done |
+| T-DEMO-01 (SEC-09) | Demo profiles cannot join a real organisation by any path; the demo owner cannot write invitations | same migration | `demo-reset.test.ts` › the demo lock in SQL | done |
+| T-AUTH-04 (SEC-10) | Absolute session lifetime 30 days | `src/server/auth/context.ts` | `request-context.test.ts` › older than 30 days | done |
+| T-AUTH-01 (SEC-11) | Ten sign-in attempts per account per ten minutes | `src/server/auth/account-limit.ts`, `handler.ts` | `auth.test.ts` › per account | done (larger breached list deferred) |
+| V5.1.4 (SEC-12) | Display names 1–120 characters | same migration; `better-auth.ts` hook | `auth.test.ts` › display names | done |
+| T-FILE-04 (SEC-13) | Purge claims the row before deleting | `src/features/statements/server/purge.ts` | `maintenance.test.ts` › revived after discovery | done |
+| T-SC-03 (SEC-14) | Deploy job from `main` only | `.github/workflows/deploy-preview.yml` | `tests/unit/workflows.test.ts` | done (environment branch policy: owner) |
+| T-OUT-02, T-OUT-03 (SEC-21, SEC-17) | Formula prefix after whitespace and for full-width forms; HSTS on static files | `src/shared/csv-safe.ts`, `public/_headers` | `csv-safe.test.ts`; e2e `platform.spec.ts` › static assets | done |
+
 ## Observations from M3 (for the architecture owner)
 
 | Ref | Observation | Proposal |
