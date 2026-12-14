@@ -24,7 +24,22 @@
   "NotFound": {
     "title": "Page not found.",
     "body": "The link is wrong, or you don't have access to this part.",
-    "action": "Go to overview"
+    "action": "Go to overview",
+    "inShell": {
+      "body": "It may have been deleted, or you don't have access to it.",
+      "generic": "Page not found.",
+      "policy": "Policy not found.",
+      "client": "Client not found.",
+      "period": "Period not found.",
+      "import": "Import not found.",
+      "back": {
+        "overview": "Go to overview",
+        "book": "Back to the book",
+        "clients": "Back to clients",
+        "periods": "Back to periods",
+        "statements": "Back to statements"
+      }
+    }
   },
   "Error": {
     "title": "Something broke on our side.",
@@ -676,8 +691,8 @@
     "failed": "The change could not be saved. The rules are as they were.",
     "testLabel": "Try a policy number",
     "testHint": "Type a number as the statement writes it to see its key.",
-    "testResult": "{raw} → {key}",
-    "noKey": "(empty key)"
+    "noKey": "(empty key)",
+    "testResult": "{raw} → {key}"
   },
   "Inbox": {
     "metaTitle": "Exceptions",

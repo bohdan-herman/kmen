@@ -24,7 +24,22 @@
   "NotFound": {
     "title": "Stránka nenalezena.",
     "body": "Odkaz je špatně, nebo k této části nemáte přístup.",
-    "action": "Přejít na přehled"
+    "action": "Přejít na přehled",
+    "inShell": {
+      "body": "Mohla být smazána, nebo k ní nemáte přístup.",
+      "generic": "Stránka nenalezena.",
+      "policy": "Smlouva nenalezena.",
+      "client": "Klient nenalezen.",
+      "period": "Období nenalezeno.",
+      "import": "Import nenalezen.",
+      "back": {
+        "overview": "Přejít na přehled",
+        "book": "Zpět do kmene",
+        "clients": "Zpět na klienty",
+        "periods": "Zpět na období",
+        "statements": "Zpět na výpisy"
+      }
+    }
   },
   "Error": {
     "title": "Něco se pokazilo na naší straně.",
@@ -676,8 +691,8 @@
     "failed": "Změnu se nepodařilo uložit. Pravidla jsou tak, jak byla.",
     "testLabel": "Vyzkoušet číslo smlouvy",
     "testHint": "Napište číslo, jak je ve výpisu, a uvidíte klíč.",
-    "testResult": "{raw} → {key}",
-    "noKey": "(prázdný klíč)"
+    "noKey": "(prázdný klíč)",
+    "testResult": "{raw} → {key}"
   },
   "Inbox": {
     "metaTitle": "Výjimky",
