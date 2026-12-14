@@ -4,7 +4,7 @@ import { listInsurerRules, moveRule, setRuleActive } from "@/features/matching/s
 
 import { memberCtx } from "../support/contexts";
 import { setupIsolationWorld } from "../support/isolation";
-import { createInsurer } from "../support/matching-book";
+import { createImportWithLines, createInsurer } from "../support/matching-book";
 
 /** Rule settings (US-23): every change bumps the version, is audited and queues one re-match job. */
 const h = setupIsolationWorld();
@@ -40,6 +40,20 @@ describe("rule settings", () => {
     expect(await h.owner().auditEvent.findFirst({ where: { action: "rules.reorder", subjectId: second?.id ?? "" } })).toMatchObject({ actorId: h.world().managerX });
 
     expect(await moveRule(h.db(), manager(), { orgId: h.world().orgX, ruleId: second?.id, direction: "up" })).toEqual({ ok: false, code: "CONFLICT" });
+  });
+
+  it("offers the insurer's own latest printed number as the test field's example (M9 review m23)", async () => {
+    const insurer = await createInsurer(h.owner(), h.world().orgX, "RUE");
+    const silent = await createInsurer(h.owner(), h.world().orgX, "RUS");
+    const { importId } = await createImportWithLines(h.owner(), h.world().orgX, h.world().managerX, insurer, "2026-09-01", [
+      { number: "RE 0012345 01", amountMinor: 100n },
+      { number: "RE 0099999 01", amountMinor: 100n },
+    ]);
+    await h.owner().statementImport.update({ where: { id: importId }, data: { status: "ready" } });
+    const listed = await listInsurerRules(h.db(), manager());
+    if (!listed.ok) throw new Error(listed.code);
+    expect(listed.value.find((item) => item.insurerId === insurer.insurerId)?.numberExample).toBe("RE 0012345 01");
+    expect(listed.value.find((item) => item.insurerId === silent.insurerId)?.numberExample).toBeNull();
   });
 
   it("switches a rule off and on, each time with a new version", async () => {

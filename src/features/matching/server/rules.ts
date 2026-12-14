@@ -33,6 +33,8 @@ export interface InsurerRulesDto {
   name: string;
   rulesVersion: number;
   rules: RuleDto[];
+  /** A number as this insurer's latest statement printed it: the test field's placeholder (M9 review m23). */
+  numberExample: string | null;
 }
 
 export interface RuleChange {
@@ -49,6 +51,17 @@ export async function listInsurerRules(db: Db, member: MemberContext): Promise<R
     return fail("NOT_FOUND");
   }
   return withUserTx(db, member, async (tx) => {
+    // The first line of each insurer's latest ready import: one index lookup per insurer, never a scan of the lines.
+    const examples = await tx.$queryRaw<{ insurer_id: string; example: string | null }[]>`
+      SELECT n.id AS insurer_id,
+             (SELECT l.policy_number_raw FROM public.statement_lines l
+              WHERE l.import_id = (SELECT i.id FROM public.statement_imports i
+                                   WHERE i.org_id = n.org_id AND i.insurer_id = n.id AND i.status = 'ready'
+                                   ORDER BY i.created_at DESC LIMIT 1)
+              ORDER BY l.line_no LIMIT 1) AS example
+      FROM public.insurers n
+      WHERE n.org_id = ${member.orgId}::uuid AND n.active`;
+    const exampleOf = new Map(examples.map((row) => [row.insurer_id, row.example]));
     const insurers = await tx.insurer.findMany({
       where: { orgId: member.orgId, active: true },
       select: {
@@ -67,6 +80,7 @@ export async function listInsurerRules(db: Db, member: MemberContext): Promise<R
         name: insurer.name,
         rulesVersion: insurer.rulesVersion,
         rules: insurer.normalizationRules.map((rule) => ({ ruleId: rule.id, position: rule.position, op: rule.op, arg: rule.arg, active: rule.active })),
+        numberExample: exampleOf.get(insurer.id) ?? null,
       })),
     );
   });

@@ -13,6 +13,7 @@ const INSURERS = [
     shortCode: "LIP",
     name: "Lipová pojišťovna, a.s.",
     rulesVersion: 4,
+    numberExample: "LP-0012345",
     rules: [
       { ruleId: "00000000-0000-4000-8000-0000000000b1", position: 1, op: "strip_prefix" as const, arg: "LP-", active: true },
       { ruleId: "00000000-0000-4000-8000-0000000000b2", position: 2, op: "remove_chars" as const, arg: "/", active: true },
@@ -43,6 +44,7 @@ describe("RulesSettings", () => {
 
   it("shows the key a raw number gets with the active rules", async () => {
     renderRules();
+    expect(screen.getByRole("textbox", { name: "Vyzkoušet číslo smlouvy" })).toHaveAttribute("placeholder", "LP-0012345");
     await userEvent.type(screen.getByRole("textbox", { name: "Vyzkoušet číslo smlouvy" }), "LP-0012/345");
     const result = screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "LP-0012/345 → 12345");
     expect(result).toBeVisible();

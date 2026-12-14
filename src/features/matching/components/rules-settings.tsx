@@ -135,8 +135,8 @@ function InsurerRules({ orgId, insurer, move, setActive }: { orgId: string; insu
       )}
       <TextField value={sample} onChange={setSample} className="flex flex-col gap-1">
         <Label className={LABEL_CLASSES}>{t("testLabel")}</Label>
-        {/* No placeholder: another insurer's number would mislead (M9 review m23); the hint below says what to type. */}
-        <Input className={`${INPUT_CLASSES} max-w-xs font-mono`} />
+        {/* The placeholder is this insurer's own number from its latest statement, never another insurer's (M9 review m23). */}
+        <Input placeholder={insurer.numberExample ?? undefined} className={`${INPUT_CLASSES} max-w-xs font-mono`} />
       </TextField>
       {/* Mono only for the numbers themselves (02 §3). */}
       <p aria-live="polite" className="text-sm text-fg-muted">
