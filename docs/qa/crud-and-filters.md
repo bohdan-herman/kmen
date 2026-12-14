@@ -21,13 +21,17 @@ npx prisma@7 migrate deploy
 npm run test:qa          # vitest.qa.config.ts → tests/qa/**/*.test.ts
 ```
 
-`npm run test:qa` runs on its own config. Tests named `QA-nn: …` pin a bug
-and **fail until it is fixed**, so they never run inside `npm test`,
-`test:integration` or `test:coverage`. When a bug is fixed, its test turns
-green with no edit.
+`npm run test:qa` runs on its own config against its own database. Tests
+named `QA-nn: …` pinned a bug and failed until it was fixed; since the fix
+pass every one of them passes with its assertions unchanged, and they stay
+as regression tests for the bug they name.
 
 Result on `b9492a9`: **9 files, 133 tests: 110 pass, 23 fail.** All 23
 failures are `QA-nn` pins; every check that is not a pin passes.
+
+Result after the fix pass (`feat/build` at `15327fc`, 2026-12-14):
+**9 files, 133 tests, all pass.** Every bug below is fixed; the table at
+the end of this file names the commit for each.
 
 No Playwright journeys were added. Every finding is in the data layer, and
 the counts the screens show (book footer, inbox groups, period figures)
@@ -37,9 +41,12 @@ come from server functions that are tested here directly against the rows.
 
 | | Cells | Checked | ✓ | ✗ | n/a | Covered elsewhere |
 |---|---|---|---|---|---|---|
-| A. CRUD (18 entities × C/R/U/D) | 72 | 56 | 44 | 12 | 13 | 3 |
-| B. Lists (12 lists × 8 features) | 96 | 57 | 44 | 13 | 39 | 0 |
-| **Total** | **168** | **113** | **88** | **25** | **52** | **3** |
+| A. CRUD (18 entities × C/R/U/D) | 72 | 56 | 56 | 0 | 13 | 3 |
+| B. Lists (12 lists × 8 features) | 96 | 57 | 57 | 0 | 39 | 0 |
+| **Total** | **168** | **113** | **113** | **0** | **52** | **3** |
+
+After the fix pass. At `b9492a9` the ✓ / ✗ split was 44 / 12 (A), 44 / 13
+(B), 88 / 25 in total.
 
 - **n/a**: the operation or feature is not designed (for example, policies
   are ended, never deleted; periods have no search).
@@ -67,20 +74,20 @@ Each cell has the form *expected → test → result*. Test files are under
 |---|---|---|---|---|
 | Organisations | Name 2–120 after trim; a new organisation gets a house advisor and an open period; a demo profile cannot create (§9.2, US-01, ADR 0019) → `orgs` "validates the name…", "keeps a demo account out…" → ✓ | Every membership once, by name, with the role held there (§6.2) → `orgs` "lists every organisation the user belongs to…" → ✓ | Rename → n/a: no server function, although 04 §11 lists the name field (see observation O-1) | Owner only; exact typed name; manager FORBIDDEN; forged context NOT_FOUND (§6.2, 04 §11) → `orgs` "deletes for the owner with the exact name…" → ✓ |
 | Members | Accepting an advisor invitation makes a member bound to that identity (US-02) → `orgs` "an accepted advisor invitation makes an advisor…" → ✓ | Owner only; every member once; owners, then managers, then advisors; names in Czech order (04 §11.1) → `orgs` "lists every member once…" → ✓ | Role change keeps at least one owner (`LAST_OWNER`); demo locked (§6.2, T-DEMO-02) → `orgs` "changes roles while an owner remains…", "refuses membership changes in the shared demo…" → ✓ | Owner only; book and identity stay; a second removal is NOT_FOUND (04 §11.1) → `orgs` "removes a member once…" → ✓ |
-| Invitations | Role, advisor identity and label; single use under concurrency (US-02, T-AUTH-05) → `orgs` "lets exactly one of two people accept…" → ✓ | Pending only, newest first; accepted, expired and revoked excluded; other tenant blind (04 §11.1) → `orgs` "lists only pending invitations…" → ✓ | Accept or expire: an expired link is refused and the preview says so (US-02) → `orgs` "refuses an expired link on accept…" → ✓ | Revoke: owner only; a second revoke is NOT_FOUND → ✓; the identity created for the invitation lingers → `orgs` "QA-50: …" → **✗ QA-50** |
+| Invitations | Role, advisor identity and label; single use under concurrency (US-02, T-AUTH-05) → `orgs` "lets exactly one of two people accept…" → ✓ | Pending only, newest first; accepted, expired and revoked excluded; other tenant blind (04 §11.1) → `orgs` "lists only pending invitations…" → ✓ | Accept or expire: an expired link is refused and the preview says so (US-02) → `orgs` "refuses an expired link on accept…" → ✓ | Revoke: owner only; a second revoke is NOT_FOUND → ✓; the identity created for the invitation lingers → `orgs` "QA-50: …" → ✓ QA-50 fixed (b6ecc12) |
 | Password-reset links | A second link replaces the first; manager FORBIDDEN; other tenant NOT_FOUND (ADR 0017) → `orgs` "a second link replaces the first…" → ✓ | Preview and consume are refused once the member is removed (ADR 0017) → `orgs` "a link stops working once the member is removed…" → ✓ | Consume (single use) → same test, plus the existing `password-reset.test.ts` → ✓ | Replaced on reissue → same test → ✓ |
-| Statement files / imports | Same bytes give one file per organisation; advisor, foreign insurer and inactive insurer refused (§9.1) → `statements` "the same bytes resolve to one file…", "refuses advisors…" → ✓ | Library grid states equal the rows; download for managers only, audited; import status per tenant (US-10, §9.1) → `statements` grid, download and "summarises a ready import…" tests → ✓ | Upload, chunks and complete → covered elsewhere by `tests/integration/import-pipeline.test.ts` | Discard: managers of the file's organisation, once; closed month refused → ✓; open missing-payment exceptions stay in the inbox → `statements` "QA-52: …" → **✗ QA-52** |
-| Mapping templates | Versions per insurer and name; concurrent saves never reuse a version (US-12) → `catalog` "numbers versions…", "two saves of the same template at once…" → ✓ | List per insurer with version and last use (04 §11) → `catalog` "QA-51: …" → **✗ QA-51** | A save under the same name is a new version, newest first in the import context → `catalog` "numbers versions…" → ✓ | Delete unused only (04 §11) → `catalog` "QA-51: …" → **✗ QA-51** |
-| Normalisation rules | "Make it a rule" with the count the inbox shows; appended after existing rules; roles and tenants refused (US-23) → `rules` "creates the rule…" → ✓, but "QA-11: …" (×2) and "QA-14: …" → **✗ QA-11, QA-14** | By position per insurer; managers only (04 §11) → `rules` "lists rules by position…" → ✓ | Reorder renumbers 1…n; toggling keeps the place; tenants refused → `rules` "lists rules by position…", "another tenant cannot list, move or toggle…" → ✓ | n/a: rules are disabled, not deleted |
-| Exceptions (decisions, bulk) | Written by the matching job → covered elsewhere by `tests/integration/matching.test.ts` | Filters, counts, search, group pages, roles (US-21) → `inbox` tests → **✗ QA-10, QA-12, QA-13** (everything else ✓) | Resolve, reopen, assign, snooze, confirm and manual match report exactly what changed; stale versions come back as conflicts; more than 1,000 refused (US-22, US-24, §9.2) → `inbox` "inbox: bulk decisions report exactly what changed" block → ✓ | n/a: no delete; discarding a statement should retire them (QA-52) |
-| Policies | Form create; advisor in own book only; other tenant's insurer, advisor or client refused (US-31) → `book` "creates, edits against a version…" → ✓ | Book list → see part B → **✗ QA-01, QA-02, QA-03, QA-05** | Form edit with a version conflict; bulk assign counts (duplicates once; other tenant and unknown ids not counted; more than 1,000 and inactive advisor refused) (US-30, US-31) → `book` "creates, edits…", "reports the rows actually changed…", "refuses more than 1,000 ids…" → ✓ | n/a: policies are ended, not deleted |
-| Clients | Advisor in own book only; other tenant's and inactive advisors refused (US-32) → `clients` "refuses another tenant's or an inactive advisor…" → ✓ | List, search, figures → see part B → **✗ QA-04** | Version check; an advisor cannot hand a client to a colleague; other tenant NOT_FOUND → `clients` "creates and edits with a version check…" → ✓; moving a client breaks the old advisor's book → `clients` "QA-03: …" → **✗ QA-03** | n/a: not designed |
+| Statement files / imports | Same bytes give one file per organisation; advisor, foreign insurer and inactive insurer refused (§9.1) → `statements` "the same bytes resolve to one file…", "refuses advisors…" → ✓ | Library grid states equal the rows; download for managers only, audited; import status per tenant (US-10, §9.1) → `statements` grid, download and "summarises a ready import…" tests → ✓ | Upload, chunks and complete → covered elsewhere by `tests/integration/import-pipeline.test.ts` | Discard: managers of the file's organisation, once; closed month refused → ✓; open missing-payment exceptions stay in the inbox → `statements` "QA-52: …" → ✓ QA-52 fixed (cb228e8) |
+| Mapping templates | Versions per insurer and name; concurrent saves never reuse a version (US-12) → `catalog` "numbers versions…", "two saves of the same template at once…" → ✓ | List per insurer with version and last use (04 §11) → `catalog` "QA-51: …" → ✓ QA-51 fixed (15327fc) | A save under the same name is a new version, newest first in the import context → `catalog` "numbers versions…" → ✓ | Delete unused only (04 §11) → `catalog` "QA-51: …" → ✓ QA-51 fixed (15327fc) |
+| Normalisation rules | "Make it a rule" with the count the inbox shows; appended after existing rules; roles and tenants refused (US-23) → `rules` "creates the rule…" → ✓, but "QA-11: …" (×2) and "QA-14: …" → ✓ QA-11 fixed (d61d6a9), QA-14 fixed (d61d6a9) | By position per insurer; managers only (04 §11) → `rules` "lists rules by position…" → ✓ | Reorder renumbers 1…n; toggling keeps the place; tenants refused → `rules` "lists rules by position…", "another tenant cannot list, move or toggle…" → ✓ | n/a: rules are disabled, not deleted |
+| Exceptions (decisions, bulk) | Written by the matching job → covered elsewhere by `tests/integration/matching.test.ts` | Filters, counts, search, group pages, roles (US-21) → `inbox` tests → ✓ QA-10 fixed (070a03e), QA-12 fixed (8c64811), QA-13 fixed (070a03e) (everything else ✓) | Resolve, reopen, assign, snooze, confirm and manual match report exactly what changed; stale versions come back as conflicts; more than 1,000 refused (US-22, US-24, §9.2) → `inbox` "inbox: bulk decisions report exactly what changed" block → ✓ | n/a: no delete; discarding a statement should retire them (QA-52) |
+| Policies | Form create; advisor in own book only; other tenant's insurer, advisor or client refused (US-31) → `book` "creates, edits against a version…" → ✓ | Book list → see part B → ✓ QA-01 fixed (b0ff1de), QA-02 fixed (6c5e95c), QA-03 fixed (8c64811), QA-05 fixed (070a03e) | Form edit with a version conflict; bulk assign counts (duplicates once; other tenant and unknown ids not counted; more than 1,000 and inactive advisor refused) (US-30, US-31) → `book` "creates, edits…", "reports the rows actually changed…", "refuses more than 1,000 ids…" → ✓ | n/a: policies are ended, not deleted |
+| Clients | Advisor in own book only; other tenant's and inactive advisors refused (US-32) → `clients` "refuses another tenant's or an inactive advisor…" → ✓ | List, search, figures → see part B → ✓ QA-04 fixed (3573d6f) | Version check; an advisor cannot hand a client to a colleague; other tenant NOT_FOUND → `clients` "creates and edits with a version check…" → ✓; moving a client breaks the old advisor's book → `clients` "QA-03: …" → ✓ QA-03 fixed (8c64811) | n/a: not designed |
 | Insurers | Exactly 3 letters A–Z, day 1–28; a duplicate code in any case refused; the same code in another organisation allowed → `catalog` "validates name, code…", "refuses a duplicate code in any case…" → ✓ | Active first, then by code; the policy count includes ended policies; advisors cannot list (§6.2) → `catalog` "lists active insurers first…", "managers write; advisors cannot…" → ✓ | Managers only; other tenant and forged context NOT_FOUND → same → ✓ | n/a: deactivated, not deleted |
 | Advisor splits | Other tenant's advisor, house book, duplicate month, out of range, closed month refused; advisor FORBIDDEN (ADR 0010) → `ledger` "refuses another tenant's advisor…" → ✓ | History newest first; the split in force on a day; house excluded (04 §11) → `ledger` "lists advisors with their history…" → ✓ | n/a: effective-dated, a change is a new row | n/a |
 | Periods | An open period comes with the organisation → `orgs` "validates the name…" → ✓ | List newest first with counts equal to the rows; detail preview; managers only; NOT_FOUND across tenants (US-40, 04 §9.1) → `ledger` "shows counts and sums…", "lists months newest first…", "the live preview's…" → ✓ | Close: stale version → CONFLICT; open exceptions refused unless written off; advisor FORBIDDEN; other tenant NOT_FOUND (US-40, §7.4) → `ledger` "refuses advisors, other tenants, a stale version…" → ✓ | n/a |
-| Payout snapshots | Written on close and equal to the preview; audited (ADR 0010) → `ledger` close test → ✓ | Advisor month detail adds up; own only; export CSV = snapshots (US-41, US-42) → `ledger` "an advisor's month detail…", "one CSV row per snapshot…" → ✓; colleague's client crashes it → `ledger` "QA-30: …" → **✗ QA-30** | Refused (no UPDATE grant); a second close gives PERIOD_CLOSED → `ledger` "keeps the closed period immutable…" → ✓ | Refused (no DELETE grant) → same → ✓ |
+| Payout snapshots | Written on close and equal to the preview; audited (ADR 0010) → `ledger` close test → ✓ | Advisor month detail adds up; own only; export CSV = snapshots (US-41, US-42) → `ledger` "an advisor's month detail…", "one CSV row per snapshot…" → ✓; colleague's client crashes it → `ledger` "QA-30: …" → ✓ QA-30 fixed (8c64811) | Refused (no UPDATE grant); a second close gives PERIOD_CLOSED → `ledger` "keeps the closed period immutable…" → ✓ | Refused (no DELETE grant) → same → ✓ |
 | Adjustments | Validation; closed period gives PERIOD_CLOSED; advisor FORBIDDEN; other tenant's advisor or snapshot refused (§9.2) → `ledger` "validates amount, reason…", "keeps the closed period immutable…" → ✓ | Read back in list, detail and advisor totals; version bumped (04 §9.2) → `ledger` "reads back in the period's list…" → ✓ | n/a: append-only (ADR 0010) | n/a: append-only |
-| Deadlines / deadline actions | Created lazily on the first act, with server-derived due date and advisor; concurrent first acts → one wins (US-50) → `deadlines` "creates the action row lazily…", "two people acting on a fresh deadline…" → ✓ | Exact items per kind and role; filters (US-50, 04 §10) → `deadlines` list tests → ✓; failures → "QA-31: …", "QA-40: …", "QA-41: …", "QA-42: …" → **✗ QA-31, QA-40, QA-41, QA-42** | Assign, done, snooze, note; validation; tenant refused → ✓; the assignee from a colleague's book cannot act → "QA-41: …" → **✗ QA-41** | n/a: no API |
+| Deadlines / deadline actions | Created lazily on the first act, with server-derived due date and advisor; concurrent first acts → one wins (US-50) → `deadlines` "creates the action row lazily…", "two people acting on a fresh deadline…" → ✓ | Exact items per kind and role; filters (US-50, 04 §10) → `deadlines` list tests → ✓; failures → "QA-31: …", "QA-40: …", "QA-41: …", "QA-42: …" → ✓ QA-31 fixed (8c64811), QA-40 fixed (b16282f), QA-41 fixed (93091ea + 8c64811), QA-42 fixed (93091ea) | Assign, done, snooze, note; validation; tenant refused → ✓; the assignee from a colleague's book cannot act → "QA-41: …" → ✓ QA-41 fixed (93091ea + 8c64811) | n/a: no API |
 | Saved views | Private or shared; name 1–60; state validated (§9.2) → `book` "rejects an empty or over-long name…" → ✓ | Private views are the author's only; shared views reach the organisation, never another tenant; by name → `book` "private views are the author's only…", "lists the views by name…" → ✓ | Same name overwrites the author's own view; another user's same name is a separate view; the state reproduces the rows → `book` "the same name by another user…", "a saved view's filter reproduces…" → ✓ | Author only; other tenant NOT_FOUND; a second delete NOT_FOUND → same → ✓ |
 | Demo sandboxes | Cap of 25 globally → covered elsewhere by `tests/integration/sandbox.test.ts` (the cap is global, so QA does not race it) | Seed progress: null without a job, null for advisors (US-04) → `orgs` "reports no seed progress…" → ✓ | n/a | Nightly expiry deletes only expired sandboxes, never a standard organisation (US-04) → `orgs` "the nightly task deletes only expired sandboxes…" → ✓ |
 
@@ -98,20 +105,20 @@ Columns:
 
 | List | Filt. | Search | Sort | Keyset | Views | Bulk/counts | Roles | Tenant |
 |---|---|---|---|---|---|---|---|---|
-| Book (US-30) | ✓ insurer, advisor, product, status (active / ended / all), window 30/60/90 combine with AND; totals = rows | ✓ "dvorak", "stastna", "ŠŤASTNÁ", "zlutoucky kun", "cermak", number parts; **✗ QA-05** (`%`, `_`) | ✓ 5 sorts × 2 directions, premium ties, NULL notice last; **✗ QA-01** (`updated` ties) | ✓ unions equal the rows for every sort; insert between pages ✓; **✗ QA-01, QA-02** | ✓ private / shared, reproduces the rows | ✓ footer count and premium = rows; bulk assign count = rows changed | **✗ QA-03** (otherwise advisor = own half, colleague filter empty) | ✓ org Y and forged see nothing |
-| Clients (US-32) | n/a (search only) | ✓ "dvorak", "stastna", "zdarsky", typo, "nearest" never a colleague's | ✓ ties by id; **✗ QA-04** (not Czech order) | ✓ every client once; insert between pages ✓; foreign or forged cursor refused | n/a | ✓ policy count, active premium, nearest deadline = policies | ✓ own clients only | ✓ |
-| Inbox (US-21) | ✓ insurer, kind, advisor, assignee (id / me / none), period, snoozed; combined | ✓ exact name, any case, number part; **✗ QA-10** (diacritics), **✗ QA-13** (`%`, `_`) | ✓ groups: rule first, then by key | ✓ "show all" pages: every row once, inserts between pages ✓ (cursor unsigned, O-3) | n/a (not designed for the inbox) | ✓ open = sum of groups = rows; bulk results = rows changed; **✗ QA-11** (rule count) | ✓ own book + assigned; **✗ QA-12** | ✓ |
-| Deadlines (US-50) | ✓ kind, advisor, mine; **✗ QA-40** (done last month back as open) | n/a | ✓ by date then key; week groups; snoozed / done last | n/a (bounded window, one response) | n/a | ✓ exact items per kind | **✗ QA-31, QA-41** | **✗ QA-42** (throws, minor) |
+| Book (US-30) | ✓ insurer, advisor, product, status (active / ended / all), window 30/60/90 combine with AND; totals = rows | ✓ "dvorak", "stastna", "ŠŤASTNÁ", "zlutoucky kun", "cermak", number parts; ✓ QA-05 fixed (070a03e) (`%`, `_`) | ✓ 5 sorts × 2 directions, premium ties, NULL notice last; ✓ QA-01 fixed (b0ff1de) (`updated` ties) | ✓ unions equal the rows for every sort; insert between pages ✓; ✓ QA-01 fixed (b0ff1de), QA-02 fixed (6c5e95c) | ✓ private / shared, reproduces the rows | ✓ footer count and premium = rows; bulk assign count = rows changed | ✓ QA-03 fixed (8c64811) (otherwise advisor = own half, colleague filter empty) | ✓ org Y and forged see nothing |
+| Clients (US-32) | n/a (search only) | ✓ "dvorak", "stastna", "zdarsky", typo, "nearest" never a colleague's | ✓ ties by id; ✓ QA-04 fixed (3573d6f) (not Czech order) | ✓ every client once; insert between pages ✓; foreign or forged cursor refused | n/a | ✓ policy count, active premium, nearest deadline = policies | ✓ own clients only | ✓ |
+| Inbox (US-21) | ✓ insurer, kind, advisor, assignee (id / me / none), period, snoozed; combined | ✓ exact name, any case, number part; ✓ QA-10 fixed (070a03e) (diacritics), ✓ QA-13 fixed (070a03e) (`%`, `_`) | ✓ groups: rule first, then by key | ✓ "show all" pages: every row once, inserts between pages ✓ (cursor unsigned, O-3) | n/a (not designed for the inbox) | ✓ open = sum of groups = rows; bulk results = rows changed; ✓ QA-11 fixed (d61d6a9) (rule count) | ✓ own book + assigned; ✓ QA-12 fixed (8c64811) | ✓ |
+| Deadlines (US-50) | ✓ kind, advisor, mine; ✓ QA-40 fixed (b16282f) (done last month back as open) | n/a | ✓ by date then key; week groups; snoozed / done last | n/a (bounded window, one response) | n/a | ✓ exact items per kind | ✓ QA-31 fixed (8c64811), QA-41 fixed (93091ea + 8c64811) | ✓ QA-42 fixed (93091ea) (throws, minor) |
 | Periods (US-40) | n/a | n/a | ✓ newest first | n/a (one row per month) | n/a | ✓ lines, matched, open exceptions, amounts, statements = rows | ✓ managers only | ✓ |
-| Payouts (US-41) | ✓ advisor picker for managers; an advisor's own regardless of the id passed | n/a | ✓ open months first, closed newest first | n/a | n/a | ✓ totals = lines = snapshot | **✗ QA-30** | ✓ |
+| Payouts (US-41) | ✓ advisor picker for managers; an advisor's own regardless of the id passed | n/a | ✓ open months first, closed newest first | n/a | n/a | ✓ totals = lines = snapshot | ✓ QA-30 fixed (8c64811) | ✓ |
 | Members (04 §11.1) | n/a | n/a | ✓ role, then Czech name order | n/a | n/a | ✓ every member once | ✓ owner only | ✓ |
 | Invitations, pending | ✓ pending only | n/a | ✓ newest first | n/a | n/a | n/a | ✓ owner only | ✓ |
 | Insurers (04 §11) | n/a | n/a | ✓ active first, then code | n/a | n/a | ✓ policy count incl. ended | ✓ managers; advisors read via book options | ✓ |
-| Rules (04 §11) | n/a | n/a | ✓ position, renumbered | n/a | n/a | **✗ QA-14** (duplicate rule); QA-11 above | ✓ | ✓ |
+| Rules (04 §11) | n/a | n/a | ✓ position, renumbered | n/a | n/a | ✓ QA-14 fixed (d61d6a9) (duplicate rule); QA-11 above | ✓ | ✓ |
 | Statement library (US-10) | n/a | n/a | n/a (grid) | n/a | n/a | ✓ states and file count = rows; overdue = statement day + 3 | ✓ managers only | ✓ |
 | Saved views list | n/a | n/a | ✓ by name | n/a | n/a | n/a | ✓ private / shared | ✓ |
 
-Checked feature cells: 57. ✗ cells: 13.
+Checked feature cells: 57. ✗ cells at `b9492a9`: 13; after the fix pass: 0.
 - Book: 4 (search, sort, keyset, roles)
 - Clients: 1
 - Inbox: 3
@@ -128,6 +135,7 @@ Severity:
 
 ### QA-03 — critical — An advisor's screens crash when one of their policies belongs to another advisor's client
 
+- **Fixed in:** `8c64811` (fix pass, 2026-12-14); the test passes unchanged.
 - **Tests:**
   - `book` "QA-03: …" (×3: policy of a colleague's client, bulk reassign, policy form)
   - `clients` "QA-03: moving a client…"
@@ -146,6 +154,7 @@ Severity:
 
 ### QA-01 — major — The book's default sort loses rows across pages when `updated_at` values tie within a millisecond
 
+- **Fixed in:** `b0ff1de` (fix pass, 2026-12-14); the test passes unchanged.
 - **Tests:** `book` "QA-01: pages after a bulk assignment…", "QA-01: pages by `updated`…"
 - **Steps:**
   1. Create 150 policies.
@@ -157,6 +166,7 @@ Severity:
 
 ### QA-02 — major — The next book page fails with VALIDATION when five or more insurers (or advisors) are selected
 
+- **Fixed in:** `6c5e95c` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `book` "QA-02: the next page loads when five or more insurers are selected"
 - **Steps:**
   1. Filter the book by 5 or more insurers, with more than 100 matching rows.
@@ -169,6 +179,7 @@ Severity:
 
 ### QA-04 — minor — Clients are not listed in Czech alphabetical order
 
+- **Fixed in:** `3573d6f` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `clients` "QA-04: …"
 - **Steps:**
   1. Create clients Cibulka, Čapek, Chalupa, Zeman and Ždárský.
@@ -181,6 +192,7 @@ Severity:
 
 ### QA-05 — minor — The book search treats `%` and `_` as wildcards
 
+- **Fixed in:** `070a03e` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `book` "QA-05: …"
 - **Steps:** search the book for `%%` or `__`.
 - **Expected:** no rows. The client search escapes LIKE characters (`containsPattern`).
@@ -189,6 +201,7 @@ Severity:
 
 ### QA-10 — major — The inbox search ignores Czech diacritics
 
+- **Fixed in:** `070a03e` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `inbox` "QA-10: …"
 - **Steps:**
   1. Create exceptions whose clients are "Dvořák Pavel" and "Šťastná Eva".
@@ -199,6 +212,7 @@ Severity:
 
 ### QA-11 — major — "Make it a rule" fails with CONFLICT when the group has a snoozed row or open rows of another month
 
+- **Fixed in:** `d61d6a9` (fix pass, 2026-12-14); the test passes unchanged.
 - **Tests:** `rules` "QA-11: …" (×2)
 - **Steps:**
   1. Create a rule group with 3 open rows plus 1 snoozed row (or 2 more open rows in an earlier month).
@@ -209,6 +223,7 @@ Severity:
 
 ### QA-12 — major — The advisor's inbox crashes on an exception for their policy of a colleague's client
 
+- **Fixed in:** `8c64811` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `inbox` "QA-12: …"
 - **Root cause:** QA-03.
 - **Actual:** `getInbox` as advisor B throws `TypeError … reading 'displayName'`.
@@ -218,6 +233,7 @@ Severity:
 
 ### QA-13 — minor — The inbox search treats `%` and `_` as wildcards
 
+- **Fixed in:** `070a03e` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `inbox` "QA-13: …"
 - **Steps:** search the inbox for `%` or `_`.
 - **Expected:** no rows.
@@ -226,6 +242,7 @@ Severity:
 
 ### QA-14 — minor — A repeated "make it a rule" adds the same rule twice
 
+- **Fixed in:** `d61d6a9` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `rules` "QA-14: …"
 - **Steps:** call `createRuleFromGroup` twice with the same group and count (a double submit or a retry) before the re-match job has run.
 - **Expected:** one rule; the second call is a no-op or a CONFLICT (§10 idempotency).
@@ -234,6 +251,7 @@ Severity:
 
 ### QA-30 — major — Advisor payouts crash when a matched line's policy belongs to a colleague's client
 
+- **Fixed in:** `8c64811` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `ledger` "QA-30: …"
 - **Root cause:** QA-03.
 - **Actual:** `getPayouts` as the advisor throws `TypeError … reading 'displayName'`.
@@ -241,6 +259,7 @@ Severity:
 
 ### QA-31 — major — The deadlines list crashes for an advisor holding such a policy
 
+- **Fixed in:** `8c64811` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `deadlines` "QA-31: …"
 - **Root cause:** QA-03.
 - **Actual:** `listDeadlines` throws, and the whole Termíny screen errors.
@@ -248,6 +267,7 @@ Severity:
 
 ### QA-40 — major — A renewal marked done in a previous month comes back as open and cannot be acted on
 
+- **Fixed in:** `b16282f` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `deadlines` "QA-40: …"
 - **Steps:**
   1. Create a renewal action that is done, with `completedAt` on 25 February.
@@ -261,6 +281,7 @@ Severity:
 
 ### QA-41 — major — An item assigned to an advisor from a colleague's book is invisible to them and cannot be acted on
 
+- **Fixed in:** `93091ea + 8c64811` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `deadlines` "QA-41: …"
 - **Steps:**
   1. A manager assigns advisor B's renewal to advisor A's user.
@@ -276,6 +297,7 @@ Severity:
 
 ### QA-42 — minor — The deadlines functions throw for a context whose organisation is not visible
 
+- **Fixed in:** `93091ea` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `deadlines` "QA-42: …"
 - **Steps:** call `listDeadlines` (or `actOnDeadline` on a `payout_due` item) with a forged member context.
 - **Expected:** an empty list or NOT_FOUND, as a typed result (§9).
@@ -287,6 +309,7 @@ Severity:
 
 ### QA-50 — minor — Revoking an advisor invitation leaves a permanent ghost advisor identity
 
+- **Fixed in:** `b6ecc12` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `orgs` "QA-50: …"
 - **Steps:**
   1. Create an invitation with `role: "advisor", newAdvisorName: "Překlep Poradce"`.
@@ -300,6 +323,7 @@ Severity:
 
 ### QA-51 — minor — Settings › Šablony (list mapping templates, delete unused) is not implemented
 
+- **Fixed in:** `15327fc` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `catalog` "QA-51: …"
 - **Expected:** 04 §11, "mapping templates per insurer with version and last use", "delete only unused".
 - **Actual:**
@@ -312,6 +336,7 @@ Severity:
 
 ### QA-52 — major — Discarding a matched statement leaves its open missing-payment exceptions in the inbox and blocks the period close
 
+- **Fixed in:** `cb228e8` (fix pass, 2026-12-14); the test passes unchanged.
 - **Test:** `statements` "QA-52: …"
 - **Steps:**
   1. Create a ready import with a `missing_payment` exception (`line_id` null).
@@ -340,3 +365,26 @@ Severity:
   - 3 more files fail to load: `auth`, `matching` and `request-context` (a `JOBS` env configuration error and module mocking).
 
   Two of the failing tests are QA-41 and QA-42. The others (in `ai-suggest`, `maintenance` and the `ai_usage` isolation file) were not investigated in this stream.
+
+## Fix pass (2026-12-14)
+
+All 18 bugs are fixed on `feat/build`; no QA test was edited to pass.
+
+| Bug | Severity | Commit | Fix |
+|---|---|---|---|
+| QA-03 | critical | `8c64811` | ADR 0021: an advisor reads the client of any policy they can read and the policy of a deadline assigned to them; writes stay own-book only |
+| QA-12, QA-30, QA-31 | major | `8c64811` | Root cause QA-03 |
+| QA-01 | major | `b0ff1de` | Default sort pages exactly when `updated_at` values tie |
+| QA-02 | major | `6c5e95c` | The cursor carries a fixed-length digest of the scope instead of the scope |
+| QA-10 | major | `070a03e` | Inbox search compares folded columns (`client_name_search`) with `app.fold_czech(query)` |
+| QA-11 | major | `d61d6a9` | "Make it a rule" counts the group with the inbox's own filters and period |
+| QA-40 | major | `b16282f` | An item done in an earlier month stays off the list |
+| QA-41 | major | `93091ea`, `8c64811` | Assignees act on the item; reads follow the QA-03 rule, so the resolver fallback is gone (`b16282f`) |
+| QA-52 | major | `cb228e8` | Discarding a statement deletes the exceptions of its imports |
+| QA-04 | minor | `3573d6f` | `clients.display_name` uses the ICU `cs-CZ` collation |
+| QA-05, QA-13 | minor | `070a03e` | `%`, `_` and `\` are escaped in every LIKE search (`likeLiteral`) |
+| QA-14 | minor | `d61d6a9` | A rule group whose rules all exist answers CONFLICT |
+| QA-42 | minor | `93091ea` | A forged context gets an empty result |
+| QA-50 | minor | `b6ecc12` | Revoking an invitation deactivates an advisor identity nothing refers to |
+| QA-51 | minor | `15327fc` | Settings › Šablony: list per insurer with last use; delete only unused versions (RLS repeats the rule) |
+

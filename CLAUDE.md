@@ -38,6 +38,7 @@ Node 24 (`.nvmrc`), npm. Local Postgres runs in Docker on port **57432**.
 | Typecheck / lint | `npm run typecheck` / `npm run lint` |
 | Unit + component tests | `npm test` |
 | Integration + isolation tests (needs the local DB) | `npm run test:integration`; all projects with coverage: `npm run test:coverage` |
+| QA suite (CRUD, filters, roles; `QA-nn` regression tests) | separate DB `kmen_qa`: `DATABASE_URL_OWNER`/`DATABASE_URL_APP` pointing at it, `npx prisma@7 migrate deploy`, `npm run test:qa` (docs/qa/crud-and-filters.md) |
 | Statement fixtures (11 layouts, 50k bench, edge cases → `tests/fixtures/generated`, never committed) | `npm run seed:fixtures` |
 | E2E (desktop + phone, against workerd; build and fixtures first; import journeys seed insurers via `DATABASE_URL_OWNER`) | `npm run cf:build && npm run seed:fixtures && npm run test:e2e`; a server already on :3000 is reused as is (stale build or `.dev.vars`!) — `E2E_PORT=3100 npm run test:e2e` starts a fresh one |
 | Bundle checks (after `cf:build`) | `npm run check:client-bundle`, `npm run check:worker-size`, `npm run check:parser-bundle` (worker chunk ≤ 300 KB gzip) |
