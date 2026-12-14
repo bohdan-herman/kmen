@@ -27,6 +27,8 @@ interface PolicyFormProps {
   policy?: PolicyDetailDto;
   /** The signed-in advisor's own id: their policies can only be theirs. */
   ownAdvisorId: string | null;
+  /** A new policy for an unknown statement line: its insurer and number. */
+  prefill?: { insurer?: string | undefined; number?: string | undefined } | undefined;
 }
 
 const KNOWN_FIELDS = [
@@ -113,7 +115,7 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
  * non-blocking hint, the notice deadline and send-by recomputed live with
  * the rule citation, and every server rule shown on its field.
  */
-export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormProps) {
+export function PolicyForm({ orgId, options, policy, ownAdvisorId, prefill }: PolicyFormProps) {
   const t = useTranslations("Book");
   const locale = useLocale();
   const router = useRouter();
@@ -122,8 +124,9 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
   const uid = useId();
   const id = (name: string) => `${uid}-${name}`;
 
-  const [insurerId, setInsurerId] = useState(policy?.insurerId ?? (options.insurers.length === 1 ? (options.insurers[0]?.id ?? "") : ""));
-  const [number, setNumber] = useState(policy?.policyNumber ?? "");
+  const prefillInsurer = options.insurers.some((item) => item.id === prefill?.insurer) ? prefill?.insurer : undefined;
+  const [insurerId, setInsurerId] = useState(policy?.insurerId ?? prefillInsurer ?? (options.insurers.length === 1 ? (options.insurers[0]?.id ?? "") : ""));
+  const [number, setNumber] = useState(policy?.policyNumber ?? prefill?.number ?? "");
   const [termKind, setTermKind] = useState<(typeof TERM_KINDS)[number]>(policy?.termKind ?? "indefinite");
   const [status, setStatus] = useState<"active" | "ended">(policy?.status ?? "active");
   const [periodEnd, setPeriodEnd] = useState(policy?.currentPeriodEnd ?? "");

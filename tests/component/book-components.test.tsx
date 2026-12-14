@@ -273,4 +273,14 @@ describe("PolicyForm", () => {
     form();
     expect(screen.getAllByText("Např. 12. 11. 2024")).toHaveLength(3);
   });
+
+  it("starts from the statement line's insurer and number when the inbox sends it (M9 review M7)", () => {
+    render(
+      <NextIntlClientProvider locale="cs" messages={cs}>
+        <PolicyForm orgId={ORG} options={options} ownAdvisorId={null} prefill={{ insurer: "00000000-0000-4000-8000-0000000000a1", number: "LP-0099999" }} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByLabelText("Číslo smlouvy")).toHaveValue("LP-0099999");
+    expect(screen.getByLabelText("Pojišťovna")).toHaveValue("00000000-0000-4000-8000-0000000000a1");
+  });
 });
