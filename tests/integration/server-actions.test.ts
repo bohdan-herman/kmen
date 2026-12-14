@@ -39,7 +39,7 @@ vi.mock("@/server/auth/better-auth", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   // The session lookup only: everything after it (membership through RLS, roles) is the real code.
   createAuth: () => ({
-    api: { getSession: () => Promise.resolve(session.userId === null ? null : { user: { id: session.userId, email: "actions@example.com" } }) },
+    api: { getSession: () => Promise.resolve(session.userId === null ? null : { user: { id: session.userId, email: "actions@example.com" }, session: { id: "session-1", createdAt: new Date() } }) },
   }),
 }));
 
