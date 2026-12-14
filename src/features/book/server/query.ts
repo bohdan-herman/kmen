@@ -8,6 +8,7 @@ import type { EndReason, Prisma, ProductLine } from "@/server/db/generated/clien
 import { type Tx, withUserTx } from "@/server/db/tx";
 import { fail, ok, type Result } from "@/server/errors";
 import { similarClientIds } from "@/server/search/clients";
+import { likeLiteral } from "@/server/search/text";
 import { signCursor, verifyCursor } from "@/server/security/cursor";
 import { addDays } from "@/features/legal/dates";
 import { dateOf, dayOf, todayInPrague } from "@/shared/calendar-day";
@@ -130,7 +131,7 @@ async function filterWhere(tx: Tx, member: MemberContext, filter: BookFilter, to
     const clientIds = await similarClientIds(tx, orgId, filter.q);
     and.push({
       OR: [
-        { policyNumber: { contains: filter.q, mode: "insensitive" } },
+        { policyNumber: { contains: likeLiteral(filter.q), mode: "insensitive" } },
         ...(key === "" ? [] : [{ policyKey: { startsWith: key } }]),
         ...(clientIds.length === 0 ? [] : [{ clientId: { in: clientIds } }]),
       ],

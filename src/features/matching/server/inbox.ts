@@ -5,6 +5,7 @@ import type { Db } from "@/server/db/client";
 import type { ExceptionResolution, Prisma, ProductLine } from "@/server/db/generated/client";
 import { type Tx, withUserTx } from "@/server/db/tx";
 import { fail, ok, type Result } from "@/server/errors";
+import { foldCzech, likeLiteral } from "@/server/search/text";
 import { type NormalizationRule } from "@/shared/policy-key";
 
 import { EXCEPTION_KINDS, groupPageInput, type InboxExceptionKind, type InboxQuery, ruleSchema } from "../schemas";
@@ -151,8 +152,18 @@ function monthDate(month: string): Date {
   return new Date(`${month}-01T00:00:00Z`);
 }
 
+/** The search as typed and folded (`app.fold_czech`); names compare folded, numbers as typed. */
+export interface InboxSearch {
+  q: string;
+  folded: string;
+}
+
+export async function inboxSearch(tx: Tx, q: string | undefined): Promise<InboxSearch | null> {
+  return q === undefined ? null : { q, folded: await foldCzech(tx, q) };
+}
+
 /** The filters of the query as a `where` on open, awake exceptions of the period. */
-export function inboxWhere(member: MemberContext, period: string, query: InboxQuery): Prisma.ExceptionWhereInput {
+export function inboxWhere(member: MemberContext, period: string, query: InboxQuery, search: InboxSearch | null): Prisma.ExceptionWhereInput {
   const today = new Date(new Date().toISOString().slice(0, 10));
   const assignee = query.assignee === "me" ? member.userId : query.assignee === "none" ? null : query.assignee;
   return {
@@ -164,16 +175,16 @@ export function inboxWhere(member: MemberContext, period: string, query: InboxQu
     ...(query.kind === undefined ? {} : { kind: query.kind }),
     ...(query.advisor === undefined ? {} : { advisorId: query.advisor }),
     ...(query.assignee === undefined ? {} : { assigneeId: assignee }),
-    ...(query.q === undefined
+    ...(search === null
       ? {}
       : {
           AND: [
             {
               OR: [
-                { line: { policyNumberRaw: { contains: query.q, mode: "insensitive" } } },
-                { line: { clientNameRaw: { contains: query.q, mode: "insensitive" } } },
-                { policy: { policyNumber: { contains: query.q, mode: "insensitive" } } },
-                { policy: { client: { displayName: { contains: query.q, mode: "insensitive" } } } },
+                { line: { policyNumberRaw: { contains: likeLiteral(search.q), mode: "insensitive" } } },
+                { line: { clientNameSearch: { contains: likeLiteral(search.folded), mode: "insensitive" } } },
+                { policy: { policyNumber: { contains: likeLiteral(search.q), mode: "insensitive" } } },
+                { policy: { client: { nameSearch: { contains: likeLiteral(search.folded), mode: "insensitive" } } } },
               ],
             },
           ],
@@ -223,7 +234,8 @@ async function latestPeriod(tx: Tx, orgId: string): Promise<string | null> {
 export async function getInbox(db: Db, member: MemberContext, query: InboxQuery): Promise<Result<InboxDto>> {
   return withUserTx(db, member, async (tx): Promise<Result<InboxDto>> => {
     const period = query.period ?? (await latestPeriod(tx, member.orgId)) ?? new Date().toISOString().slice(0, 7);
-    const where = inboxWhere(member, period, query);
+    const search = await inboxSearch(tx, query.q);
+    const where = inboxWhere(member, period, query, search);
     const manager = isManager(member);
 
     const [grouped, periodRow, periodRows, snoozedCount, insurers] = await Promise.all([
@@ -235,7 +247,7 @@ export async function getInbox(db: Db, member: MemberContext, query: InboxQuery)
       }),
       tx.period.findFirst({ where: { orgId: member.orgId, month: monthDate(period) }, select: { status: true } }),
       tx.exception.groupBy({ by: ["period"], where: { orgId: member.orgId }, orderBy: { period: "desc" }, take: 24 }),
-      tx.exception.count({ where: inboxWhere(member, period, { ...query, snoozed: "1" }) }),
+      tx.exception.count({ where: inboxWhere(member, period, { ...query, snoozed: "1" }, search) }),
       tx.insurer.findMany({ where: { orgId: member.orgId, active: true }, select: { id: true, shortCode: true, name: true }, orderBy: { shortCode: "asc" } }),
     ]);
 
@@ -323,5 +335,5 @@ export async function getGroupPage(db: Db, member: MemberContext, input: unknown
     return fail("NOT_FOUND");
   }
   const { groupKey, after, ...query } = parsed.data;
-  return withUserTx(db, member, async (tx) => ok(await groupRows(tx, member, inboxWhere(member, query.period, query), groupKey, GROUP_PAGE, after)));
+  return withUserTx(db, member, async (tx) => ok(await groupRows(tx, member, inboxWhere(member, query.period, query, await inboxSearch(tx, query.q)), groupKey, GROUP_PAGE, after)));
 }

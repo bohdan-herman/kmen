@@ -6,6 +6,7 @@ import type { MemberContext } from "../auth/context";
 import type { Db } from "../db/client";
 import { type Tx, withUserTx } from "../db/tx";
 import { fail, ok, type Result } from "../errors";
+import { likeLiteral } from "./text";
 
 /*
  * Typo- and diacritics-tolerant client search (US-32, 04-screens §8:
@@ -18,7 +19,7 @@ import { fail, ok, type Result } from "../errors";
 
 /** `%q%` for ILIKE with the LIKE metacharacters escaped (the fold leaves them alone). */
 function containsPattern(q: string): string {
-  return `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  return `%${likeLiteral(q)}%`;
 }
 
 /**

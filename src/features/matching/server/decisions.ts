@@ -8,6 +8,7 @@ import { type Tx, withUserTx } from "@/server/db/tx";
 import { fail, guarded, ok, type Result } from "@/server/errors";
 import type { JobMessage } from "@/server/jobs/messages";
 import { enqueueJob } from "@/server/jobs/runs";
+import { foldCzech, likeLiteral } from "@/server/search/text";
 import { canonicalKey } from "@/shared/policy-key";
 
 import {
@@ -321,11 +322,12 @@ export async function searchPolicies(db: Db, member: MemberContext, input: unkno
   const { insurerId, q } = parsed.data;
   const key = canonicalKey(q);
   return withUserTx(db, member, async (tx) => {
+    const folded = await foldCzech(tx, q);
     const policies = await tx.policy.findMany({
       where: {
         orgId: member.orgId,
         insurerId,
-        OR: [...(key === "" ? [] : [{ policyKey: { startsWith: key } }]), { client: { displayName: { contains: q, mode: "insensitive" as const } } }],
+        OR: [...(key === "" ? [] : [{ policyKey: { startsWith: key } }]), { client: { nameSearch: { contains: likeLiteral(folded), mode: "insensitive" as const } } }],
       },
       select: { id: true, policyNumber: true, productLine: true, client: { select: { displayName: true } } },
       orderBy: { policyKey: "asc" },

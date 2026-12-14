@@ -884,6 +884,8 @@ model StatementLine {
   policyNumberRaw     String          @map("policy_number_raw")
   policyKey           String          @map("policy_key")
   clientNameRaw       String?         @map("client_name_raw")
+  /// Generated: app.fold_czech(client_name_raw) — diacritic-insensitive inbox search. Never written.
+  clientNameSearch    String?         @default(dbgenerated("app.fold_czech(client_name_raw)")) @map("client_name_search")
   productRaw          String?         @map("product_raw")
   /// Fleet lines: plate or VIN fragment.
   vehicleRef          String?         @map("vehicle_ref")
