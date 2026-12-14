@@ -89,13 +89,14 @@ test.describe("security headers", () => {
 });
 
 test.describe("static assets", () => {
-  test("are immutable and never sniffed", async ({ page, request }) => {
+  test("are immutable, never sniffed and HTTPS-only (SEC-17)", async ({ page, request }) => {
     const scripts = await scriptTags(page, await (await request.get("/")).text());
     const script = scripts.find((tag) => tag.src?.startsWith("/_next/static/") === true)?.src;
     expect(script).toBeDefined();
     const headers = (await request.get(script ?? "")).headers();
     expect(headers["cache-control"]).toBe("public,max-age=31536000,immutable");
     expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["strict-transport-security"]).toBe("max-age=63072000; includeSubDomains");
   });
 });
 

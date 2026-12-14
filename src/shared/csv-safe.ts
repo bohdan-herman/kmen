@@ -1,13 +1,14 @@
 /**
  * CSV for spreadsheets (T-OUT-02): every field quoted, quotes doubled, and a
- * field that a spreadsheet would read as a formula (`= + - @`, tab, CR)
- * prefixed with `'` so it stays text. Czech Excel expects `;` and a UTF-8
+ * field that a spreadsheet would read as a formula (`= + - @` or their
+ * full-width forms, tab, CR, also after leading whitespace that an importer
+ * may trim, SEC-21) prefixed with `'` so it stays text. Czech Excel expects `;` and a UTF-8
  * BOM. Numbers are passed as already formatted strings, so a negative
  * amount (`-318,40`) is not mistaken for a formula: amounts go through
  * `csvAmount`, which is never prefixed.
  */
 
-const FORMULA_START = /^[=+\-@\t\r]/;
+const FORMULA_START = /^[\t\r]|^\s*[=+\-@＝＋－＠]/;
 
 export type CsvCell = string | { amount: string } | null;
 
