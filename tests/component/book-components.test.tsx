@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { BookTable } from "@/features/book/components/book-table";
 import { DEFAULT_COLUMNS } from "@/features/book/components/columns";
 import { PolicyForm } from "@/features/book/components/policy-form";
+import { createPolicyAction } from "@/features/book/server/actions";
 import type { BookOptionsDto } from "@/features/book/server/detail";
 import type { PolicyRowDto } from "@/features/book/server/query";
 import cs from "@/i18n/messages/cs.json";
@@ -226,5 +227,39 @@ describe("PolicyForm", () => {
     form();
     await user.selectOptions(screen.getByLabelText("Doba trvání"), "fixed");
     expect(screen.getByText(/výpovědní lhůta se nepočítá/)).toBeInTheDocument();
+  });
+
+  it("focuses the first field to fix after a refused save and links every field from the summary (M9 review M13)", async () => {
+    vi.mocked(createPolicyAction).mockResolvedValueOnce({
+      ok: false,
+      code: "VALIDATION",
+      fieldErrors: { "policy.productLine": ["invalid"], "policy.startDate": ["date_invalid"], "policy.currentPeriodStart": ["date_invalid"], "policy.advisorId": ["advisor_required"] },
+    });
+    const user = userEvent.setup();
+    form();
+    await user.type(screen.getByLabelText("Pojistné za rok (Kč)"), "4812,50");
+    await user.click(screen.getByRole("button", { name: "Uložit smlouvu" }));
+    const product = screen.getByLabelText("Produkt");
+    await waitFor(() => expect(product).toHaveFocus());
+    expect(screen.getByText("Vyberte produkt.")).toBeVisible();
+    const summary = screen.getByRole("alert");
+    expect(summary).toHaveTextContent("Formulář má 4 chyby.");
+    await user.click(within(summary).getByRole("link", { name: "Poradce" }));
+    expect(screen.getByLabelText("Poradce")).toHaveFocus();
+  });
+
+  it("asks for the number of vehicles only for motor products", async () => {
+    const user = userEvent.setup();
+    form();
+    expect(screen.queryByLabelText("Počet vozidel")).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Produkt"), "motor_liability");
+    expect(screen.getByLabelText("Počet vozidel")).toBeVisible();
+    await user.selectOptions(screen.getByLabelText("Produkt"), "household");
+    expect(screen.queryByLabelText("Počet vozidel")).toBeNull();
+  });
+
+  it("shows the app's date format under each date field", () => {
+    form();
+    expect(screen.getAllByText("Např. 12. 11. 2024")).toHaveLength(3);
   });
 });

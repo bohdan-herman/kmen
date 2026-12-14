@@ -1263,7 +1263,8 @@
       "openDuplicate": "Otevřít ji",
       "versionConflict": "Smlouvu mezitím změnil někdo jiný. Otevřete ji znovu a změny zopakujte.",
       "failed": "Smlouvu se nepodařilo uložit. Zkuste to znovu.",
-      "noInsurers": "Nejdřív přidejte pojišťovnu v Nastavení › Pojišťovny."
+      "noInsurers": "Nejdřív přidejte pojišťovnu v Nastavení › Pojišťovny.",
+      "dateHint": "Např. {example}"
     },
     "fields": {
       "policyNumber": "Číslo smlouvy",
@@ -1306,7 +1307,9 @@
       "ico_checksum": "IČO nemá platný kontrolní součet.",
       "ico_person": "IČO se vyplňuje jen u firem.",
       "email_invalid": "Zadejte e-mail ve tvaru jmeno@domena.cz.",
-      "phone_invalid": "Zadejte telefon číslicemi, např. +420 601 123 456."
+      "phone_invalid": "Zadejte telefon číslicemi, např. +420 601 123 456.",
+      "product_required": "Vyberte produkt.",
+      "end_reason_required": "Vyberte důvod ukončení."
     },
     "clientKinds": {
       "person": "Osoba",

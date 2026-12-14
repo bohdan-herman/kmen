@@ -1263,7 +1263,8 @@
       "openDuplicate": "Open it",
       "versionConflict": "Someone else changed this policy meanwhile. Open it again and repeat your changes.",
       "failed": "The policy could not be saved. Try again.",
-      "noInsurers": "Add an insurer first in Settings › Insurers."
+      "noInsurers": "Add an insurer first in Settings › Insurers.",
+      "dateHint": "For example {example}"
     },
     "fields": {
       "policyNumber": "Policy number",
@@ -1306,7 +1307,9 @@
       "ico_checksum": "This company ID has an invalid checksum.",
       "ico_person": "Only companies have a company ID.",
       "email_invalid": "Enter an e-mail like name@domain.com.",
-      "phone_invalid": "Enter the phone in digits, e.g. +420 601 123 456."
+      "phone_invalid": "Enter the phone in digits, e.g. +420 601 123 456.",
+      "product_required": "Choose a product.",
+      "end_reason_required": "Choose why the policy ended."
     },
     "clientKinds": {
       "person": "Person",

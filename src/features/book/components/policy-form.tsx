@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useLocale, useTranslations } from "next-intl";
-import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
+import { type Messages, useLocale, useTranslations } from "next-intl";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { noticeCitation, noticeRuleCodeFor } from "@/features/legal/citation";
 import { LegalCitation, MissingLegalRule } from "@/features/legal/components/legal-citation";
@@ -52,6 +52,44 @@ const KNOWN_FIELDS = [
   "client.client.phone",
 ] as const;
 
+/** Where each server field's error points: the input's id suffix and its label (the summary links, M9 review M13). */
+type BookMessages = Messages["Book"];
+type LabelKey = `fields.${keyof BookMessages["fields"]}` | `clientFields.${keyof BookMessages["clientFields"]}` | "form.clientSearch";
+
+const FIELD_TARGETS: Record<(typeof KNOWN_FIELDS)[number], { input: string; label: LabelKey }> = {
+  policyNumber: { input: "policyNumber", label: "fields.policyNumber" },
+  insurerId: { input: "insurerId", label: "fields.insurer" },
+  productLine: { input: "productLine", label: "fields.productLine" },
+  termKind: { input: "termKind", label: "fields.termKind" },
+  startDate: { input: "startDate", label: "fields.startDate" },
+  currentPeriodStart: { input: "currentPeriodStart", label: "fields.currentPeriodStart" },
+  currentPeriodEnd: { input: "currentPeriodEnd", label: "fields.currentPeriodEnd" },
+  endDate: { input: "endDate", label: "fields.endDate" },
+  status: { input: "status", label: "fields.status" },
+  endReason: { input: "endReason", label: "fields.endReason" },
+  premiumAnnualMinor: { input: "premium", label: "fields.premiumAnnual" },
+  paymentFrequency: { input: "paymentFrequency", label: "fields.paymentFrequency" },
+  vehicleCount: { input: "vehicleCount", label: "fields.vehicleCount" },
+  advisorId: { input: "advisorId", label: "fields.advisor" },
+  note: { input: "note", label: "fields.note" },
+  "client.clientId": { input: "clientSearch", label: "form.clientSearch" },
+  "client.client.displayName": { input: "clientName", label: "clientFields.displayName" },
+  "client.client.ico": { input: "ico", label: "clientFields.ico" },
+  "client.client.email": { input: "email", label: "clientFields.email" },
+  "client.client.phone": { input: "phone", label: "clientFields.phone" },
+};
+
+/** A select's generic refusal says what to do (04 §7): "Vyberte produkt.", not "Zkontrolujte tuto hodnotu." */
+const SELECT_REQUIRED: Partial<Record<string, string>> = { productLine: "product_required", endReason: "end_reason_required" };
+
+/** Motor products are the only ones with more than one vehicle (M9 review M13). */
+const VEHICLE_PRODUCTS: readonly string[] = ["motor_liability", "motor_hull"];
+
+const DATE_EXAMPLE = "2024-11-12";
+
+/** The summary lists the fields as links from this many errors on (03 §2). */
+const SUMMARY_LINKS_FROM = 4;
+
 function Field({ id, label, error, hint, children }: { id: string; label: string; error: string | null; hint?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
@@ -89,6 +127,7 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
   const [termKind, setTermKind] = useState<(typeof TERM_KINDS)[number]>(policy?.termKind ?? "indefinite");
   const [status, setStatus] = useState<"active" | "ended">(policy?.status ?? "active");
   const [periodEnd, setPeriodEnd] = useState(policy?.currentPeriodEnd ?? "");
+  const [productLine, setProductLine] = useState<string>(policy?.productLine ?? "");
   const [clientMode, setClientMode] = useState<"existing" | "new">(policy === undefined ? "new" : "existing");
   const [clientKind, setClientKind] = useState<"person" | "company">("person");
   const [client, setClient] = useState<{ id: string; name: string } | null>(policy === undefined ? null : { id: policy.client.id, name: policy.client.name });
@@ -97,6 +136,14 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<ReactNode>(null);
   const [saving, setSaving] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // After a refused save, focus goes to the first field to fix (03 §2, M9 review M13), not to `body`.
+  useEffect(() => {
+    if (Object.keys(errors).length > 0) {
+      formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+    }
+  }, [errors]);
 
   useEffect(() => {
     const q = clientQuery.trim();
@@ -114,7 +161,8 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
     if (code === undefined) {
       return null;
     }
-    const key = `errors.${code}` as "errors.invalid";
+    const specific = code === "invalid" ? SELECT_REQUIRED[field] : undefined;
+    const key = `errors.${specific ?? code}` as "errors.invalid";
     return t.has(key) ? t(key) : t("errors.invalid");
   };
   const invalid = (field: string) => (errors[field] === undefined ? undefined : true);
@@ -125,6 +173,8 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
   const ruleCode = status === "active" ? noticeRuleCodeFor(termKind) : null;
   const citation = ruleCode === null || periodEnd === "" ? null : noticeCitation(options.noticeRules, ruleCode, periodEnd, options.marginDays);
   const day = (value: string) => formatDate(dateOf(value), locale);
+  // Native date inputs follow the browser's locale; the hint shows the app's format (M9 review m24, accepted deviation).
+  const dateHint = t("form.dateHint", { example: day(DATE_EXAMPLE) });
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -184,9 +234,35 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
     } else if (result.code === "VERSION_CONFLICT") {
       setFormError(t("form.versionConflict"));
     } else if (result.code === "VALIDATION") {
-      const count = Object.keys(fieldErrors).length;
-      const unknown = Object.keys(fieldErrors).some((key) => !KNOWN_FIELDS.some((field) => field === key));
-      setFormError(unknown ? t("form.failed") : t("form.errorSummary", { count }));
+      const fields = Object.keys(fieldErrors);
+      const known = KNOWN_FIELDS.filter((field) => fields.includes(field));
+      if (known.length < fields.length) {
+        setFormError(t("form.failed"));
+      } else {
+        setFormError(
+          <>
+            {t("form.errorSummary", { count: fields.length })}
+            {known.length < SUMMARY_LINKS_FROM ? null : (
+              <ul className="mt-2 flex flex-col gap-1">
+                {known.map((field) => (
+                  <li key={field}>
+                    <a
+                      href={`#${id(FIELD_TARGETS[field].input)}`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        document.getElementById(id(FIELD_TARGETS[field].input))?.focus();
+                      }}
+                      className="underline underline-offset-2"
+                    >
+                      {t(FIELD_TARGETS[field].label)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>,
+        );
+      }
     } else {
       setFormError(t("form.failed"));
     }
@@ -223,7 +299,7 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
   const premiumDefault = policy === undefined ? "" : (policy.premiumAnnualMinor / 100).toFixed(2).replace(".", locale === "cs" ? "," : ".");
 
   return (
-    <form method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex max-w-form flex-col gap-8">
+    <form ref={formRef} method="post" noValidate onSubmit={(event) => void onSubmit(event)} className="flex max-w-form flex-col gap-8">
       {formError === null ? null : (
         <div role="alert" className="rounded-md bg-danger-subtle p-3 text-sm text-danger-text">
           {formError}
@@ -269,16 +345,16 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
           />
         </Field>
         <Field id={id("productLine")} label={t("fields.productLine")} error={errorText("productLine")}>
-          {select("productLine", PRODUCT_LINES, (value) => t(`products.${value as (typeof PRODUCT_LINES)[number]}`), policy?.productLine ?? "")}
+          {select("productLine", PRODUCT_LINES, (value) => t(`products.${value as (typeof PRODUCT_LINES)[number]}`), productLine, setProductLine)}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id={id("termKind")} label={t("fields.termKind")} error={errorText("termKind")}>
             {select("termKind", TERM_KINDS, (value) => t(`termKinds.${value as (typeof TERM_KINDS)[number]}`), termKind, (value) => setTermKind(TERM_KINDS.find((kind) => kind === value) ?? "indefinite"))}
           </Field>
-          <Field id={id("startDate")} label={t("fields.startDate")} error={errorText("startDate")}>
+          <Field id={id("startDate")} label={t("fields.startDate")} error={errorText("startDate")} hint={dateHint}>
             <input id={id("startDate")} name="startDate" type="date" required defaultValue={policy?.startDate} aria-invalid={invalid("startDate")} aria-describedby={describedBy("startDate")} className={INPUT_CLASSES} />
           </Field>
-          <Field id={id("currentPeriodStart")} label={t("fields.currentPeriodStart")} error={errorText("currentPeriodStart")}>
+          <Field id={id("currentPeriodStart")} label={t("fields.currentPeriodStart")} error={errorText("currentPeriodStart")} hint={dateHint}>
             <input
               id={id("currentPeriodStart")}
               name="currentPeriodStart"
@@ -290,7 +366,7 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
               className={INPUT_CLASSES}
             />
           </Field>
-          <Field id={id("currentPeriodEnd")} label={t("fields.currentPeriodEnd")} error={errorText("currentPeriodEnd")}>
+          <Field id={id("currentPeriodEnd")} label={t("fields.currentPeriodEnd")} error={errorText("currentPeriodEnd")} hint={dateHint}>
             <input
               id={id("currentPeriodEnd")}
               name="currentPeriodEnd"
@@ -321,7 +397,7 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
             {select("status", ["active", "ended"], (value) => t(`statuses.${value === "ended" ? "ended" : "active"}`), status, (value) => setStatus(value === "ended" ? "ended" : "active"))}
           </Field>
           {termKind === "fixed" || status === "ended" ? (
-            <Field id={id("endDate")} label={t("fields.endDate")} error={errorText("endDate")}>
+            <Field id={id("endDate")} label={t("fields.endDate")} error={errorText("endDate")} hint={dateHint}>
               <input id={id("endDate")} name="endDate" type="date" defaultValue={policy?.endDate ?? undefined} aria-invalid={invalid("endDate")} aria-describedby={describedBy("endDate")} className={INPUT_CLASSES} />
             </Field>
           ) : null}
@@ -425,9 +501,21 @@ export function PolicyForm({ orgId, options, policy, ownAdvisorId }: PolicyFormP
           <Field id={id("paymentFrequency")} label={t("fields.paymentFrequency")} error={errorText("paymentFrequency")}>
             {select("paymentFrequency", PAYMENT_FREQUENCIES, (value) => t(`frequencies.${value as (typeof PAYMENT_FREQUENCIES)[number]}`), policy?.paymentFrequency ?? "annual")}
           </Field>
-          <Field id={id("vehicleCount")} label={t("fields.vehicleCount")} error={errorText("vehicleCount")}>
-            <input id={id("vehicleCount")} name="vehicleCount" type="number" min={1} max={500} defaultValue={policy?.vehicleCount ?? 1} className={`${INPUT_CLASSES} text-right tabular-nums`} />
-          </Field>
+          {VEHICLE_PRODUCTS.includes(productLine) ? (
+            <Field id={id("vehicleCount")} label={t("fields.vehicleCount")} error={errorText("vehicleCount")}>
+              <input
+                id={id("vehicleCount")}
+                name="vehicleCount"
+                type="number"
+                min={1}
+                max={500}
+                defaultValue={policy?.vehicleCount ?? 1}
+                aria-invalid={invalid("vehicleCount")}
+                aria-describedby={describedBy("vehicleCount")}
+                className={`${INPUT_CLASSES} text-right tabular-nums`}
+              />
+            </Field>
+          ) : null}
         </div>
       </fieldset>
 
