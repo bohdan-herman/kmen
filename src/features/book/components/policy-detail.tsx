@@ -83,7 +83,7 @@ export function PolicyDetail({ policy, actions }: { policy: PolicyDetailDto; act
         {policy.history.length === 0 ? (
           <p className="text-sm text-fg-muted">{t("detail.noHistory")}</p>
         ) : (
-          <table className="w-full max-w-form text-sm">
+          <table className="w-full max-w-form text-sm wrap-anywhere">
             <thead>
               <tr className="text-xs text-fg-subtle">
                 <th scope="col" className="py-1 text-left font-medium">

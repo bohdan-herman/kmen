@@ -176,7 +176,7 @@ export function ExplanationPanel({ line, month, closeHref }: { line: LineDetailD
         {explanation.deltaMinor === null ? null : <p className="shrink-0 text-md font-semibold tabular-nums">{formatMoneyMinor(explanation.deltaMinor, locale)}</p>}
       </div>
       {cells.length === 0 ? null : (
-        <table className="w-full text-sm">
+        <table className="w-full text-sm wrap-anywhere">
           <caption className="pb-1 text-left text-fg-muted">{t("rawCaption")}</caption>
           <tbody>
             {cells.map((cell) => (

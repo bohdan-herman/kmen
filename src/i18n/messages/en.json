@@ -546,13 +546,13 @@
       "kindCode": "Value “{code}” means",
       "flagYes": "Clawback is marked by",
       "templateName": "Template name",
-      "missing": "Required field missing: {fields}.",
       "previewLine": "Preview: {rows} · {errors, plural, =0 {no errors} one {# with errors} other {# with errors}}",
       "checking": "Checking…",
       "save": "Save template",
       "saving": "Saving…",
       "saveFailed": "The template could not be saved. Try again.",
-      "needsInsurer": "Choose the insurer the template belongs to."
+      "stillMissing": "Still missing: {items}.",
+      "previewPending": "The preview appears once everything is chosen."
     },
     "summaryPending": "{rows} uploaded. Matching continues in the background — see the result in Statements.",
     "summaryMatched": "{rows} · {matched} matched · {exceptions} in {groups, plural, one {# group} other {# groups}}",

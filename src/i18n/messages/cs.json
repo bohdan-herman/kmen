@@ -546,13 +546,13 @@
       "kindCode": "Hodnota „{code}“ znamená",
       "flagYes": "Storno označuje hodnota",
       "templateName": "Název šablony",
-      "missing": "Chybí povinné pole: {fields}.",
       "previewLine": "Náhled: {rows} · {errors, plural, =0 {bez chyb} one {# s chybou} few {# s chybou} other {# s chybou}}",
       "checking": "Kontroluji…",
       "save": "Uložit šablonu",
       "saving": "Ukládám…",
       "saveFailed": "Šablonu se nepodařilo uložit. Zkuste to znovu.",
-      "needsInsurer": "Vyberte pojišťovnu, ke které šablona patří."
+      "stillMissing": "Ještě chybí: {items}.",
+      "previewPending": "Náhled se ukáže, až bude vše vybrané."
     },
     "summaryPending": "{rows} nahráno. Párování běží na pozadí — výsledek najdete ve výpisech.",
     "summaryMatched": "{rows} · {matched} spárováno · {exceptions} v {groups, plural, one {# skupině} other {# skupinách}}",

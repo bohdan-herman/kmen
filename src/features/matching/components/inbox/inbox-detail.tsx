@@ -225,7 +225,7 @@ function History({ detail }: { detail: ExceptionDetailDto }) {
   return (
     <>
       <h3 className="mt-8 text-sm font-medium text-fg">{t("history.title")}</h3>
-      <table className="mt-2 w-full">
+      <table className="mt-2 w-full wrap-anywhere">
         <thead>
           <tr className="border-b border-line-strong text-xs text-fg-subtle">
             <th scope="col" className="py-1.5 pr-4 text-left font-medium">
@@ -365,7 +365,7 @@ export function InboxDetail(props: InboxDetailProps) {
       )}
 
       {detail.line === null || Object.keys(detail.line.raw).length === 0 ? null : (
-        <table className="mt-6 w-full text-sm">
+        <table className="mt-6 w-full text-sm wrap-anywhere">
           <caption className="pb-1 text-left text-fg-muted">{tl("rawCaption")}</caption>
           <tbody>
             {sourceValues(detail.line.raw, { amountMinor: detail.actualMinor, period: detail.period, policyNumber: detail.policy?.number ?? null }, locale).map((cell) => (

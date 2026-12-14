@@ -203,8 +203,11 @@ describe("MapperDialog (04-screens §4.1)", () => {
   it("needs an insurer and the required fields before anything is checked or saved", async () => {
     const { preview } = mapper();
     expect(screen.getByRole("dialog", { name: "Namapovat sloupce — UNSEEN_LAYOUT.csv" })).toBeVisible();
-    expect(screen.getByText("Vyberte pojišťovnu, ke které šablona patří.")).toBeVisible();
-    expect(screen.getByText(/^Chybí povinné pole: Číslo smlouvy, Částka\.$/)).toBeVisible();
+    // A neutral checklist, not red errors before any input (M9 review m12), and a preview status from the start.
+    const missing = screen.getByText("Ještě chybí: pojišťovna, číslo smlouvy, částka.");
+    expect(missing).toBeVisible();
+    expect(missing).not.toHaveClass("text-danger-text");
+    expect(screen.getByTestId("mapper-preview")).toHaveTextContent("Náhled se ukáže, až bude vše vybrané.");
     expect(screen.getByRole("button", { name: "Uložit šablonu" })).toBeDisabled();
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(preview).not.toHaveBeenCalled();
