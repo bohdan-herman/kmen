@@ -27,6 +27,8 @@ const DAY_SECONDS = 24 * 60 * 60;
  * same user, and those endpoints would show them each other's IP addresses
  * and user agents and let them sign each other out (SEC-04).
  */
+const DISPLAY_NAME_MAX_LENGTH = 120;
+
 const DISABLED_PATHS = [
   "/account-info",
   "/callback/:id",
@@ -61,7 +63,7 @@ export function withoutDemoClient<T extends { ipAddress?: string | null; userAge
   return email !== null && isDemoEmail(email) ? { ...session, ipAddress: null, userAgent: null } : session;
 }
 
-function stringFromBody(body: unknown, field: "email" | "password" | "newPassword"): string | undefined {
+function stringFromBody(body: unknown, field: "email" | "name" | "password" | "newPassword"): string | undefined {
   if (typeof body === "object" && body !== null && field in body) {
     const value = (body as Record<string, unknown>)[field];
     return typeof value === "string" ? value : undefined;
@@ -137,6 +139,10 @@ export function createAuth(db: Db, env: ServerEnv) {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // Profiles hold 1–120 characters (SEC-12), like the sign-up form.
+        if (ctx.path === "/sign-up/email" && (stringFromBody(ctx.body, "name") ?? "").trim().length > DISPLAY_NAME_MAX_LENGTH) {
+          throw APIError.from("BAD_REQUEST", { code: "NAME_TOO_LONG", message: "Name is too long" });
+        }
         if (ctx.path === "/sign-up/email" && isBreachedPassword(stringFromBody(ctx.body, "password") ?? "")) {
           throw APIError.from("BAD_REQUEST", { code: "PASSWORD_COMPROMISED", message: "Password appears in a breach" });
         }

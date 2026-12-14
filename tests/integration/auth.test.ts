@@ -296,3 +296,26 @@ describe("session management endpoints (SEC-04)", () => {
     expect(withoutDemoClient(session, null)).toBe(session);
   });
 });
+
+describe("display names (SEC-12)", () => {
+  it("sign-up refuses a 121 character name and keeps a 120 character one", async () => {
+    stubSiteverify(true);
+    const long = `long-${randomUUID()}@example.com`;
+    emails.push(long);
+    const refused = await call(auth, "/sign-up/email", { body: { name: "J".repeat(121), email: long, password: "kůň skáče přes 3 ploty" }, captcha: "XXXX.DUMMY.TOKEN.XXXX" });
+    expect(refused.status).toBe(400);
+    expect(await owner.user.count({ where: { email: long } })).toBe(0);
+
+    const fits = `fits-${randomUUID()}@example.com`;
+    emails.push(fits);
+    const accepted = await call(auth, "/sign-up/email", { body: { name: "J".repeat(120), email: fits, password: "kůň skáče přes 3 ploty" }, captcha: "XXXX.DUMMY.TOKEN.XXXX" });
+    expect(accepted.status).toBe(200);
+  });
+
+  it("the database holds profiles to 1–120 characters", async () => {
+    const { email } = await signUp();
+    const user = await owner.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    await expect(owner.profile.update({ where: { id: user.id }, data: { displayName: "J".repeat(121) } })).rejects.toThrow(/profiles_display_name_chk/);
+    await expect(owner.profile.update({ where: { id: user.id }, data: { displayName: "  " } })).rejects.toThrow(/profiles_display_name_chk/);
+  });
+});

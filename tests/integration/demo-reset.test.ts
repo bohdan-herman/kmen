@@ -10,7 +10,7 @@ import { acceptInvitation, createInvitation, revokeInvitation } from "@/features
 import { removeMember, updateMemberRole } from "@/features/orgs/server/members";
 import { createOrganization, deleteOrganization } from "@/features/orgs/server/organizations";
 import { JOB_TX_LIMITS, withUserTx } from "@/server/db/tx";
-import { randomToken } from "@/server/security/tokens";
+import { randomToken, sha256Hex } from "@/server/security/tokens";
 import { DEMO_ACCOUNTS, DEMO_ORG_NAME } from "@/shared/demo-accounts";
 
 import { FakeQueue } from "../support/bindings";
@@ -149,5 +149,33 @@ describe("the demo stays the demo", () => {
 
     expect(await owner.membership.findUniqueOrThrow({ where: { id: advisorMembership.id }, select: { role: true } })).toEqual({ role: "advisor" });
     expect(await owner.invitation.count({ where: { id: pending.id } })).toBe(1);
+  });
+});
+
+describe("the demo lock in SQL (SEC-09)", () => {
+  it("refuses a demo account a membership elsewhere, by invitation or by a new organisation, without the app's checks", async () => {
+    const { manager } = await reset();
+    const { orgX, ownerX } = h.world();
+    const tokenHash = await sha256Hex(randomToken());
+    const invitation = await h.owner().invitation.create({
+      data: { orgId: orgX, tokenHash, role: "manager", createdById: ownerX, expiresAt: new Date(Date.now() + 86_400_000) },
+    });
+    try {
+      const accept = withUserTx(h.db(), { ...userCtx(manager.id), orgId: null }, (tx) => tx.$queryRaw`SELECT app.accept_invitation(${tokenHash})`);
+      await expect(accept).rejects.toSatisfy((error) => sqlStateOf(error) === "42501");
+      const create = withUserTx(h.db(), { ...userCtx(manager.id), orgId: null }, (tx) => tx.$queryRaw`SELECT app.create_organization('Moje kancelář', 'standard')`);
+      await expect(create).rejects.toSatisfy((error) => sqlStateOf(error) === "42501");
+      expect(await h.owner().membership.count({ where: { userId: manager.id, org: { kind: { not: "demo" } } } })).toBe(0);
+    } finally {
+      await h.owner().invitation.delete({ where: { id: invitation.id } });
+    }
+  });
+
+  it("refuses the demo organisation's owner an invitation in SQL", async () => {
+    const { orgId, manager } = await reset();
+    const insert = withUserTx(h.db(), memberCtx(manager.id, orgId, "owner"), (tx) =>
+      tx.invitation.create({ data: { orgId, tokenHash: "e".repeat(64), role: "manager", createdById: manager.id, expiresAt: new Date(Date.now() + 86_400_000) } }),
+    );
+    await expect(insert).rejects.toSatisfy((error) => sqlStateOf(error) === "42501");
   });
 });

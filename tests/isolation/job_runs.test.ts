@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { describeTableIsolation } from "../support/isolation";
+import { describe, expect, it } from "vitest";
+
+import { isPermissionDenied } from "../support/errors";
+import { describeTableIsolation, setupIsolationWorld } from "../support/isolation";
 
 const BOTH = ["xOwner", "xA"] as const;
 
@@ -21,4 +24,14 @@ describeTableIsolation("job_runs", {
       }),
     allowed: ["owner", "manager", "advisorA", "advisorB"],
   },
+});
+
+const h = setupIsolationWorld();
+
+describe("job_runs — an actor cannot hand a job to someone else (SEC-08)", () => {
+  it("refuses an advisor changing the actor of their own job in SQL", async () => {
+    const { advisorX, advisorBX, orgX } = h.world();
+    const outcome = await h.attempt(advisorX, orgX, (tx) => tx.jobRun.updateMany({ where: { id: h.seed().jobRuns.xA }, data: { actorUserId: advisorBX } }));
+    expect(outcome.ok === false && isPermissionDenied(outcome.error)).toBe(true);
+  });
 });
