@@ -106,7 +106,7 @@ export function DeadlineRow({
         {item.note === null ? null : <p className="text-sm whitespace-pre-line text-fg-muted">„{item.note}“</p>}
         {item.kind === "renewal_notice" && item.citation !== null ? (
           <div>
-            <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className={`${buttonClasses("link")} text-sm`}>
+            <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)} className={`${buttonClasses("link")} min-h-6 text-sm pointer-coarse:min-h-(--k-control-lg)`}>
               {expanded ? <ChevronDown size={14} {...ICON} /> : <ChevronRight size={14} {...ICON} />}
               {tl(`labels.${item.citation.rule.code}`)}
             </button>

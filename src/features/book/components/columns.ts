@@ -27,9 +27,10 @@ export interface ColumnMeta {
 export const COLUMN_META: Readonly<Record<ColumnId, ColumnMeta>> = {
   number: { className: "w-40 min-w-40", numeric: false, sort: "number" },
   client: { className: "w-56 min-w-48", numeric: false, sort: null },
-  insurer: { className: "w-36 min-w-32", numeric: false, sort: null },
-  product: { className: "w-40 min-w-36", numeric: false, sort: null },
-  advisor: { className: "w-36 min-w-32", numeric: false, sort: null },
+  insurer: { className: "w-36 min-w-32 max-w-36", numeric: false, sort: null },
+  // Below 1024 px the six key columns stay; product and advisor step aside (04 §7, M9 review M11).
+  product: { className: "hidden w-40 max-w-40 min-w-36 lg:table-cell", numeric: false, sort: null },
+  advisor: { className: "hidden w-36 max-w-36 min-w-32 lg:table-cell", numeric: false, sort: null },
   premium: { className: "w-36 min-w-32", numeric: true, sort: "premium" },
   notice: { className: "w-28 min-w-28", numeric: true, sort: "notice" },
   sendBy: { className: "w-28 min-w-28", numeric: true, sort: null },

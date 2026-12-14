@@ -90,6 +90,17 @@ function premiumCell(): HTMLElement | undefined {
 }
 
 describe("BookTable", () => {
+  it("keeps the six key columns below 1024 px, the insurer's short name and the loaded count in the loader row (M9 review M11, m16)", () => {
+    table({ rows: [row(1, { insurerCode: "PRI", insurerName: "Přístav pojišťovna, a.s." })], hasMore: true });
+    const grid = screen.getByRole("grid", { name: "Kmen" });
+    for (const name of ["Produkt", "Poradce"]) {
+      expect(within(grid).getByRole("columnheader", { name })).toHaveClass("hidden", "lg:table-cell");
+    }
+    expect(within(grid).getByText("Přístav")).toBeInTheDocument();
+    expect(within(grid).queryByText(/a\.s\./)).toBeNull();
+    expect(within(grid).getByRole("status")).toHaveTextContent("Načteno 1 · načítám další…");
+  });
+
   it("renders a labelled grid with sortable headers and formatted cells", () => {
     table();
     const grid = screen.getByRole("grid", { name: "Kmen" });

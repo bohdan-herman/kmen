@@ -1089,7 +1089,7 @@
     "windowOption": "Výpověď ≤ {days} dní",
     "clearFilter": "Zrušit filtr: {name}",
     "clearFilters": "Zrušit filtry",
-    "count": "{shown} z {total, plural, one {# smlouvy} few {# smluv} other {# smluv}}",
+    "count": "{total, plural, one {# smlouva} few {# smlouvy} other {# smluv}}",
     "countUnknown": "— smluv",
     "countRetry": "Načíst počet znovu",
     "footer": "{count, plural, one {# smlouva} few {# smlouvy} other {# smluv}} · pojistné celkem {premium}",
@@ -1321,7 +1321,8 @@
       "email": "E-mail",
       "phone": "Telefon"
     },
-    "clientKindLabel": "Typ klienta"
+    "clientKindLabel": "Typ klienta",
+    "loadedMore": "Načteno {loaded} · načítám další…"
   },
   "Clients": {
     "title": "Klienti",

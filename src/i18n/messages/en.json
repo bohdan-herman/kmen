@@ -1089,7 +1089,7 @@
     "windowOption": "Notice ≤ {days} days",
     "clearFilter": "Clear filter: {name}",
     "clearFilters": "Clear filters",
-    "count": "{shown} of {total, plural, one {# policy} other {# policies}}",
+    "count": "{total, plural, one {# policy} other {# policies}}",
     "countUnknown": "— policies",
     "countRetry": "Load the count again",
     "footer": "{count, plural, one {# policy} other {# policies}} · total premium {premium}",
@@ -1321,7 +1321,8 @@
       "email": "E-mail",
       "phone": "Phone"
     },
-    "clientKindLabel": "Client type"
+    "clientKindLabel": "Client type",
+    "loadedMore": "{loaded} loaded · loading more…"
   },
   "Clients": {
     "title": "Clients",

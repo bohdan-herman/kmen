@@ -338,13 +338,19 @@ export function BookScreen(props: BookScreenProps) {
                 </button>
               </span>
             ) : (
-              t("count", { shown: rows.length, total })
+              // Matching policies, not loaded rows (03 §26, M9 review m16): the loader row says how many are loaded.
+              t("count", { total })
             )}
           </span>
           {chips.map((chip) => (
             <span key={chip.key} className="inline-flex items-center gap-1 rounded-sm bg-fill px-1.5 py-0.5 text-fg">
               {chip.label}
-              <button type="button" aria-label={t("clearFilter", { name: chip.label })} onClick={() => update(chip.clear)} className="text-fg-muted hover:text-fg">
+              <button
+                type="button"
+                aria-label={t("clearFilter", { name: chip.label })}
+                onClick={() => update(chip.clear)}
+                className="-my-1 -mr-1 grid size-6 place-items-center rounded-sm text-fg-muted hover:bg-hover hover:text-fg pointer-coarse:size-(--k-control-lg)"
+              >
                 <X size={12} {...ICON} />
               </button>
             </span>
@@ -471,7 +477,7 @@ export function BookScreen(props: BookScreenProps) {
               dimmed={pending}
             />
           </div>
-          <ul className={`flex flex-col gap-2 md:hidden ${pending ? "opacity-60" : ""}`}>
+          <ul className={`flex min-w-0 flex-1 flex-col gap-2 md:hidden ${pending ? "opacity-60" : ""}`}>
             {rows.map((row) => (
               <li key={row.id}>
                 <Link href={`/app/${orgId}/book/${row.id}`} className={`flex flex-col gap-0.5 rounded-md border border-line bg-raised p-3 ${row.status === "ended" ? "text-fg-muted" : ""}`}>

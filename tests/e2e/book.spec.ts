@@ -20,7 +20,7 @@ test.describe("book (US-30)", () => {
     await page.goto(`/app/${orgId}/book`);
     const grid = page.getByRole("grid", { name: "Kmen" });
     await expect(grid).toBeVisible();
-    await expect(page.getByText(/z 150 smluv/)).toBeVisible();
+    await expect(page.getByText("150 smluv", { exact: true })).toBeVisible();
     // Virtualised: far fewer rows in the DOM than loaded.
     expect(await grid.getByRole("row").count()).toBeLessThan(80);
     await expectAccessible(page);
