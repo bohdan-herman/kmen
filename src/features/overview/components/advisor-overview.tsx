@@ -5,10 +5,13 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { daysUntil } from "@/features/deadlines/grouping";
 import { dateOf } from "@/shared/calendar-day";
 import { formatCount, formatDate, formatMoneyMinor, formatMonth } from "@/shared/format";
-import { buttonClasses, ICON } from "@/shared/ui/styles";
+import { ICON } from "@/shared/ui/styles";
 
 import type { AdvisorOverviewDto } from "../server/overview";
 import { deadlineSentence, DeadlineList } from "./deadline-list";
+
+/** 04 §2 advisor rows: label left, count and chevron right, 56 px (M9 review m8). */
+const ROW_LINK = "flex h-(--k-row-inbox) w-full items-center justify-between gap-2 rounded-md px-3 text-base font-medium text-fg hover:bg-hover";
 
 /**
  * The advisor's overview (04-screens §2): the next deadline, this month's
@@ -73,7 +76,7 @@ export async function AdvisorOverview({ orgId, orgName, data }: { orgId: string;
       </section>
       <ul className="flex flex-col divide-y divide-line border-b border-line">
         <li>
-          <Link href={`${base}/exceptions`} className={`${buttonClasses("ghost", "md")} w-full justify-between`}>
+          <Link href={`${base}/exceptions`} className={ROW_LINK}>
             <span>{t("myExceptions")}</span>
             <span className="flex items-center gap-2 tabular-nums">
               {data.openExceptions === null ? "—" : formatCount(data.openExceptions, locale)}
@@ -82,7 +85,7 @@ export async function AdvisorOverview({ orgId, orgName, data }: { orgId: string;
           </Link>
         </li>
         <li>
-          <Link href={`${base}/deadlines?mine=1`} className={`${buttonClasses("ghost", "md")} w-full justify-between`}>
+          <Link href={`${base}/deadlines?mine=1`} className={ROW_LINK}>
             <span>{t("deadlinesThisWeek")}</span>
             <span className="flex items-center gap-2 tabular-nums">
               {due === null ? "—" : formatCount(due.count, locale)}

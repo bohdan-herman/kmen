@@ -284,7 +284,7 @@ describe("InboxScreen", () => {
   it("previews and creates the suggested rule for a group", async () => {
     const lip = Array.from({ length: 3 }, (_, index) => row(index + 20, "unknown_policy:rule:x", { kind: "unknown_policy" }));
     const given = renderInbox(
-      inbox([group("unknown_policy:rule:x", lip, { kind: "unknown_policy", count: 140, insurerName: "Lipová", rule: { insurerId: INSURER, rules: [{ op: "strip_prefix", arg: "LP-" }] } })]),
+      inbox([group("unknown_policy:rule:x", lip, { kind: "unknown_policy", count: 140, insurerName: "Lipová pojišťovna, a.s.", rule: { insurerId: INSURER, rules: [{ op: "strip_prefix", arg: "LP-" }] } })]),
     );
     const user = userEvent.setup();
     // The detail repeats the rule as its secondary decision; the group header holds the original.

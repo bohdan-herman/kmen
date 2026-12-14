@@ -56,7 +56,7 @@ export default async function StatementsPage({ params, searchParams }: PageProps
             </Link>
             {waiting > 0 ? (
               <Link href={`${importHref}&waiting=1`} className={buttonClasses("primary")}>
-                {t("importWaiting")} ({waiting})
+                {t("importCount", { count: waiting })}
               </Link>
             ) : null}
           </div>

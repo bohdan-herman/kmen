@@ -407,7 +407,8 @@
     "sample": "ukázka",
     "openImport": "Otevřít import",
     "matchedShare": "{share, number, ::percent .0} spárováno",
-    "addInsurer": "Přidat pojišťovnu"
+    "addInsurer": "Přidat pojišťovnu",
+    "importCount": "Importovat {count, plural, one {# výpis} few {# výpisy} other {# výpisů}}"
   },
   "Import": {
     "title": "Importovat výpisy · {month}",
@@ -691,8 +692,7 @@
     "failed": "Změnu se nepodařilo uložit. Pravidla jsou tak, jak byla.",
     "testLabel": "Vyzkoušet číslo smlouvy",
     "testHint": "Napište číslo, jak je ve výpisu, a uvidíte klíč.",
-    "noKey": "(prázdný klíč)",
-    "testResult": "{raw} → {key}"
+    "noKey": "(prázdný klíč)"
   },
   "Inbox": {
     "metaTitle": "Výjimky",

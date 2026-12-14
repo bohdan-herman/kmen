@@ -51,7 +51,7 @@ export async function DeadlineList({ orgId, deadlines }: { orgId: string; deadli
       ) : (
         <ul className="flex w-full flex-col divide-y divide-line">
           {deadlines.rows.map((item) => (
-            <li key={item.key} className="flex flex-col gap-0.5 py-2 md:flex-row md:gap-4">
+            <li key={item.key} className="flex flex-col gap-0.5 py-2 md:flex-row md:items-baseline md:gap-4">
               <span className={`shrink-0 text-sm tabular-nums ${item.dueOn < deadlines.today ? "text-danger-text" : "text-fg-muted"}`}>
                 {weekday.format(dateOf(item.dueOn))} {formatDate(dateOf(item.dueOn), locale)}
               </span>

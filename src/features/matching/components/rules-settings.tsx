@@ -135,11 +135,21 @@ function InsurerRules({ orgId, insurer, move, setActive }: { orgId: string; insu
       )}
       <TextField value={sample} onChange={setSample} className="flex flex-col gap-1">
         <Label className={LABEL_CLASSES}>{t("testLabel")}</Label>
-        <Input className={`${INPUT_CLASSES} max-w-xs font-mono`} placeholder="LP-0012345" />
+        {/* No placeholder: another insurer's number would mislead (M9 review m23); the hint below says what to type. */}
+        <Input className={`${INPUT_CLASSES} max-w-xs font-mono`} />
       </TextField>
-      <p aria-live="polite" className="font-mono text-sm text-fg-muted">
-        {sample.trim() === "" ? t("testHint") : t("testResult", { raw: sample.trim(), key: policyKey(sample, active) || t("noKey") })}
+      {/* Mono only for the numbers themselves (02 §3). */}
+      <p aria-live="polite" className="text-sm text-fg-muted">
+        {sample.trim() === "" ? t("testHint") : <TestResult raw={sample.trim()} policyKey={policyKey(sample, active)} noKey={t("noKey")} />}
       </p>
     </section>
+  );
+}
+
+function TestResult({ raw, policyKey: key, noKey }: { raw: string; policyKey: string; noKey: string }) {
+  return (
+    <>
+      <span className="font-mono text-fg">{raw}</span> → {key === "" ? noKey : <span className="font-mono text-fg">{key}</span>}
+    </>
   );
 }

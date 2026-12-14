@@ -2,10 +2,11 @@
 
 import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { Button } from "react-aria-components";
 
+import { formatCount } from "@/shared/format";
 import { AppDialog } from "@/shared/ui/dialog";
 import { buttonClasses, DESCRIPTION_CLASSES, FIELD_ERROR_CLASSES, ICON, INPUT_CLASSES, LABEL_CLASSES } from "@/shared/ui/styles";
 import { useOnline } from "@/shared/ui/use-online";
@@ -19,6 +20,7 @@ import type { InsurerDto } from "../server/insurers";
  */
 export function InsurersTable({ orgId, insurers, startWithCreate }: { orgId: string; insurers: InsurerDto[]; startWithCreate: boolean }) {
   const t = useTranslations("Insurers");
+  const locale = useLocale();
   const [editing, setEditing] = useState<InsurerDto | "new" | null>(startWithCreate ? "new" : null);
   const [saved, setSaved] = useState("");
   useEffect(() => {
@@ -47,46 +49,48 @@ export function InsurersTable({ orgId, insurers, startWithCreate }: { orgId: str
       {insurers.length === 0 ? (
         <p className="max-w-prose text-base text-fg-muted">{t("empty")}</p>
       ) : (
-        <table className="w-full border-separate border-spacing-0 text-base">
-          <thead>
-            <tr className="h-(--k-row-compact) text-xs text-fg-subtle">
-              <th scope="col" className="border-b border-line bg-sunken px-2 text-left font-medium">
-                {t("columns.code")}
-              </th>
-              <th scope="col" className="border-b border-line bg-sunken px-2 text-left font-medium">
-                {t("columns.name")}
-              </th>
-              <th scope="col" className="border-b border-line bg-sunken px-2 text-right font-medium">
-                {t("columns.day")}
-              </th>
-              <th scope="col" className="hidden border-b border-line bg-sunken px-2 text-right font-medium md:table-cell">
-                {t("columns.policies")}
-              </th>
-              <th scope="col" className="border-b border-line bg-sunken px-2 text-left font-medium">
-                {t("columns.active")}
-              </th>
-              <th scope="col" className="border-b border-line bg-sunken px-2">
-                <span className="sr-only">{t("form.titleEdit")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {insurers.map((insurer) => (
-              <tr key={insurer.id} className={`h-(--k-row-comfortable) ${insurer.active ? "" : "text-fg-muted"}`}>
-                <td className="border-b border-line px-2 font-mono">{insurer.shortCode}</td>
-                <td className="border-b border-line px-2">{insurer.name}</td>
-                <td className="border-b border-line px-2 text-right tabular-nums">{insurer.statementDayOfMonth}.</td>
-                <td className="hidden border-b border-line px-2 text-right tabular-nums md:table-cell">{insurer.policyCount}</td>
-                <td className="border-b border-line px-2">{insurer.active ? t("active") : t("inactive")}</td>
-                <td className="border-b border-line px-2 text-right">
-                  <Button onPress={() => setEditing(insurer)} className={buttonClasses("ghost", "sm")}>
-                    {t("edit", { name: insurer.shortCode })}
-                  </Button>
-                </td>
+        <div className="min-w-0 overflow-x-auto">
+          <table className="w-full border-separate border-spacing-0 text-base">
+            <thead>
+              <tr className="h-(--k-row-compact) text-xs text-fg-subtle">
+                <th scope="col" className="border-b border-line bg-sunken px-2 text-left font-medium">
+                  {t("columns.code")}
+                </th>
+                <th scope="col" className="border-b border-line bg-sunken px-2 text-left font-medium">
+                  {t("columns.name")}
+                </th>
+                <th scope="col" className="border-b border-line bg-sunken px-2 text-right font-medium">
+                  {t("columns.day")}
+                </th>
+                <th scope="col" className="hidden border-b border-line bg-sunken px-2 text-right font-medium md:table-cell">
+                  {t("columns.policies")}
+                </th>
+                <th scope="col" className="border-b border-line bg-sunken px-2 text-left font-medium">
+                  {t("columns.active")}
+                </th>
+                <th scope="col" className="border-b border-line bg-sunken px-2">
+                  <span className="sr-only">{t("form.titleEdit")}</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {insurers.map((insurer) => (
+                <tr key={insurer.id} className={`h-(--k-row-comfortable) ${insurer.active ? "" : "text-fg-muted"}`}>
+                  <td className="border-b border-line px-2 font-mono">{insurer.shortCode}</td>
+                  <td className="border-b border-line px-2">{insurer.name}</td>
+                  <td className="border-b border-line px-2 text-right tabular-nums">{insurer.statementDayOfMonth}.</td>
+                  <td className="hidden border-b border-line px-2 text-right tabular-nums md:table-cell">{formatCount(insurer.policyCount, locale)}</td>
+                  <td className="border-b border-line px-2">{insurer.active ? t("active") : t("inactive")}</td>
+                  <td className="border-b border-line px-2 text-right">
+                    <Button onPress={() => setEditing(insurer)} className={buttonClasses("ghost", "sm")}>
+                      {t("edit", { name: insurer.shortCode })}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {editing === null ? null : (
         <InsurerDialog
