@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
@@ -199,7 +199,7 @@ describe("InboxScreen", () => {
     await act(async () => {
       finish({ ok: true, value: { updated: [{ id: id(1), version: 2 }, { id: id(2), version: 2 }], conflicts: [] } });
     });
-    expect(await screen.findByText("Hotovo: 2 výjimky — Do reklamace.")).toBeVisible();
+    expect(await screen.findByText("2 výjimky přidány do reklamace.")).toBeVisible();
   });
 
   it("acts on the next row while the previous decision is still on its way (rapid c c triage)", async () => {
@@ -287,7 +287,8 @@ describe("InboxScreen", () => {
       inbox([group("unknown_policy:rule:x", lip, { kind: "unknown_policy", count: 140, insurerName: "Lipová", rule: { insurerId: INSURER, rules: [{ op: "strip_prefix", arg: "LP-" }] } })]),
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /Vytvořit pravidlo/ }));
+    // The detail repeats the rule as its secondary decision; the group header holds the original.
+    await user.click(within(screen.getByTestId("inbox-group")).getByRole("button", { name: /Vytvořit pravidlo/ }));
     // By name: toasts are alertdialogs too.
     const dialog = await screen.findByRole("alertdialog", { name: "Vytvořit pravidlo" });
     expect(dialog).toHaveTextContent("Pravidlo by spárovalo 140 z 140 řádků. Bude platit i pro další výpisy pojišťovny Lipová.");
@@ -315,5 +316,104 @@ describe("InboxScreen", () => {
     expect(screen.getByText("Období je uzavřené.")).toBeVisible();
     await screen.findByTestId("exception-detail");
     expect(screen.queryByRole("button", { name: /Do reklamace/ })).toBeNull();
+  });
+});
+
+describe("InboxScreen decision map (M9 review M7)", () => {
+  const CANDIDATE = {
+    policyId: id(99),
+    number: "1046160",
+    clientName: "Klient 1",
+    productLine: "household" as const,
+    advisorName: "Lenka Marková",
+    frequency: "annual",
+    premiumAnnualMinor: 382_080,
+    status: "active",
+    isCandidate: true,
+  };
+
+  function renderKind(kind: InboxRowDto["kind"], policy: ExceptionDetailDto["policy"] = null) {
+    const only = row(1, kind, { kind });
+    const detail = vi.fn(async () => ({ ok: true as const, value: { ...detailOf(only), policy } }));
+    const given = renderInbox(inbox([group(kind, [only], { kind })]), actions({ detail }));
+    return given;
+  }
+
+  async function decisionRow(): Promise<HTMLElement> {
+    return within(await screen.findByTestId("exception-detail")).findByTestId("decision-row");
+  }
+
+  it("matches an unknown policy to its candidate in one step", async () => {
+    const given = renderKind("unknown_policy", CANDIDATE);
+    const decisions = await decisionRow();
+    expect(within(decisions).queryByRole("button", { name: /Do reklamace/ })).toBeNull();
+    await userEvent.setup().click(within(decisions).getByRole("button", { name: "Spárovat s 1046160" }));
+    expect(given.manualMatch).toHaveBeenCalledWith({ orgId: ORG, exceptionId: id(1), policyId: id(99) });
+  });
+
+  it("offers a new policy, prefilled, for an unknown policy without a candidate", async () => {
+    renderKind("unknown_policy");
+    const decisions = await decisionRow();
+    expect(within(decisions).getByRole("link", { name: "Založit smlouvu" })).toHaveAttribute(
+      "href",
+      `/app/${ORG}/book/new?insurer=${INSURER}&number=${encodeURIComponent("VL/2023/000001")}`,
+    );
+  });
+
+  it("confirms a suggested match", async () => {
+    const given = renderKind("suggested_match", CANDIDATE);
+    await userEvent.setup().click(within(await decisionRow()).getByRole("button", { name: "Potvrdit návrh" }));
+    expect(given.confirm).toHaveBeenCalledOnce();
+  });
+
+  it("closes a duplicate line as not an issue at once", async () => {
+    const given = renderKind("duplicate_line");
+    await userEvent.setup().click(within(await decisionRow()).getByRole("button", { name: "Není problém" }));
+    expect(given.resolve).toHaveBeenCalledWith({ orgId: ORG, items: [{ id: id(1), version: 1 }], resolution: "not_an_issue" });
+  });
+
+  it("claims an amount mismatch and disputes an unexpected clawback", async () => {
+    const given = renderKind("amount_mismatch");
+    await userEvent.setup().click(within(await decisionRow()).getByRole("button", { name: /^Do reklamace/ }));
+    expect(given.resolve).toHaveBeenCalledWith({ orgId: ORG, items: [{ id: id(1), version: 1 }], resolution: "claim_raised" });
+    cleanup();
+    const clawback = renderKind("unexpected_clawback");
+    await userEvent.setup().click(within(await decisionRow()).getByRole("button", { name: /^Rozporovat/ }));
+    expect(clawback.resolve).toHaveBeenCalledWith({ orgId: ORG, items: [{ id: id(1), version: 1 }], resolution: "claim_raised" });
+  });
+
+  it("keeps assign and snooze in the menu on phones", async () => {
+    (window as { __viewportWidth?: number }).__viewportWidth = 375;
+    renderKind("missing_payment");
+    const decisions = await decisionRow();
+    expect(within(decisions).queryByRole("button", { name: /^Přiřadit/ })).toBeNull();
+    await userEvent.setup().click(within(decisions).getByRole("button", { name: /Vyřešit jinak/ }));
+    expect(await screen.findByRole("menuitem", { name: /Přiřadit/ })).toBeVisible();
+  });
+});
+
+describe("InboxScreen phone header (M9 review M10)", () => {
+  it("counts active filters on one Filtry button whose sheet holds the filters, and opens search from an icon", async () => {
+    render(
+      <NextIntlClientProvider locale="cs" messages={messages}>
+        <InboxScreen orgId={ORG} inbox={inbox([group("missing_payment", MISSING)])} query={{ kind: "missing_payment" }} today="2026-12-09" actions={actions()} />
+      </NextIntlClientProvider>,
+    );
+    const user = userEvent.setup();
+    const search = screen.getByRole("search");
+    expect(search).toHaveClass("hidden");
+    await user.click(screen.getByRole("button", { name: "Hledat klienta nebo číslo smlouvy" }));
+    expect(search).toHaveClass("flex");
+    await user.click(screen.getByRole("button", { name: "Filtry (1)" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filtry" });
+    expect(within(sheet).getByRole("button", { name: /Pojišťovna/ })).toBeVisible();
+    expect(within(sheet).getByRole("button", { name: /Druh: chybějící platba/ })).toBeVisible();
+  });
+
+  it("puts the claims export in the missing-payment group header", () => {
+    renderInbox(inbox([group("missing_payment", MISSING)], { claims: [{ insurerId: INSURER, insurerCode: "VLT", count: 3 }] }));
+    const header = within(screen.getByTestId("inbox-group"));
+    expect(header.getByRole("button", { name: /Exportovat reklamaci/ })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /Exportovat reklamaci/ })).toHaveLength(1);
   });
 });

@@ -696,7 +696,9 @@
       "nobody": "Nobody",
       "clear": "Clear filters",
       "search": "Search",
-      "searchLabel": "Search client or policy number"
+      "searchLabel": "Search client or policy number",
+      "button": "Filters{count, plural, =0 {} other { (#)}}",
+      "title": "Filters"
     },
     "snoozedView": "Snoozed ({count})",
     "openView": "Back to open",
@@ -811,7 +813,8 @@
       "ruleCreated": "Done: rule created, {count} lines are being re-matched.",
       "error": "Error: the change could not be saved. Try again.",
       "periodClosed": "Error: the period is closed.",
-      "groupChanged": "Error: the group changed in the meantime. We reloaded it."
+      "groupChanged": "Error: the group changed in the meantime. We reloaded it.",
+      "claimed": "{count, plural, one {# exception} other {# exceptions}} added to the claim."
     },
     "close": "Close",
     "cancel": "Cancel",
@@ -880,7 +883,10 @@
     },
     "managersOnly": "Only managers see this part.",
     "errorTitle": "The exceptions could not be loaded.",
-    "errorBody": "Try again in a moment."
+    "errorBody": "Try again in a moment.",
+    "matchWith": "Match with {number}",
+    "createPolicy": "Create policy",
+    "dispute": "Dispute"
   },
   "Ledger": {
     "toasts": "Notifications",

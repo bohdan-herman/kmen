@@ -696,7 +696,9 @@
       "nobody": "Nikomu",
       "clear": "Zrušit filtry",
       "search": "Hledat",
-      "searchLabel": "Hledat klienta nebo číslo smlouvy"
+      "searchLabel": "Hledat klienta nebo číslo smlouvy",
+      "button": "Filtry{count, plural, =0 {} other { (#)}}",
+      "title": "Filtry"
     },
     "snoozedView": "Odložené ({count})",
     "openView": "Zpět na otevřené",
@@ -811,7 +813,8 @@
       "ruleCreated": "Hotovo: pravidlo vytvořeno, {count} řádků se přepáruje.",
       "error": "Chyba: změnu se nepodařilo uložit. Zkuste to znovu.",
       "periodClosed": "Chyba: období je uzavřené.",
-      "groupChanged": "Chyba: skupina se mezitím změnila. Načetli jsme ji znovu."
+      "groupChanged": "Chyba: skupina se mezitím změnila. Načetli jsme ji znovu.",
+      "claimed": "{count, plural, one {# výjimka přidána} few {# výjimky přidány} other {# výjimek přidáno}} do reklamace."
     },
     "close": "Zavřít",
     "cancel": "Zrušit",
@@ -880,7 +883,10 @@
     },
     "managersOnly": "Tuto část vidí jen manažeři.",
     "errorTitle": "Výjimky se nepodařilo načíst.",
-    "errorBody": "Zkuste to znovu za chvíli."
+    "errorBody": "Zkuste to znovu za chvíli.",
+    "matchWith": "Spárovat s {number}",
+    "createPolicy": "Založit smlouvu",
+    "dispute": "Rozporovat"
   },
   "Ledger": {
     "toasts": "Oznámení",

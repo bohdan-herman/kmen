@@ -66,7 +66,7 @@ test("demo script: rule, claim list and keyboard triage take the inbox from 247 
   await expect(page.getByTestId("bulk-bar")).toContainText("37 vybraných");
   await page.keyboard.press("c");
   await expect(openCount(page)).toHaveText("70");
-  await expect(page.getByText(/^Hotovo: 37 výjimek — Do reklamace\.$/)).toBeVisible();
+  await expect(page.getByText(/^37 výjimek přidáno do reklamace\.$/)).toBeVisible();
   await page.reload();
   await expect(openCount(page)).toHaveText("70");
   await page.getByRole("button", { name: "Exportovat reklamaci (CSV)" }).click();
@@ -101,10 +101,20 @@ test("phone: the list opens an exception full-screen and goes back", async ({ pa
   await page.goto(`/app/${orgId}/exceptions?period=${DEMO_ANCHOR}`);
   await expect(openCount(page)).not.toHaveText("0");
   await expectAccessible(page);
+  // M9 review M10: a compact header — one Filtry button, search behind an icon.
+  await expect(page.getByRole("button", { name: /^Filtry/ })).toBeVisible();
+  await expect(page.getByRole("searchbox")).toBeHidden();
   await page.getByTestId("inbox-row").first().click();
   const detail = page.getByTestId("exception-detail");
   await expect(detail).toBeVisible();
   await expect(detail.getByRole("heading", { level: 2 })).toBeVisible();
+  // The detail replaces the list and toolbar; its decisions sit above the tab bar, inside the viewport.
+  await expect(page.getByTestId("inbox-summary")).toBeHidden();
+  const viewport = page.viewportSize();
+  const decisions = await detail.getByTestId("decision-row").boundingBox();
+  expect(decisions).not.toBeNull();
+  expect((decisions?.y ?? 0) + (decisions?.height ?? 0)).toBeLessThanOrEqual(viewport?.height ?? 0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport?.width ?? 0);
   await expectAccessible(page);
   await detail.getByRole("button", { name: "Zpět na seznam" }).click();
   await expect(page.getByTestId("inbox-row").first()).toBeVisible();
