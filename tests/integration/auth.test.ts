@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type Auth, createAuth, withoutDemoClient } from "@/server/auth/better-auth";
+import { accountLimit } from "@/server/auth/account-limit";
 import { handleAuthRequest } from "@/server/auth/handler";
 import type { PrismaClient } from "@/server/db/generated/client";
 import { parseServerEnv } from "@/server/env";
@@ -54,7 +55,7 @@ afterEach(() => {
 
 afterAll(async () => {
   await owner.user.deleteMany({ where: { email: { in: emails } } });
-  await owner.rateLimit.deleteMany({ where: { key: { contains: "198.51.100." } } });
+  await owner.rateLimit.deleteMany({ where: { OR: [{ key: { contains: "198.51.100." } }, { key: { startsWith: "signin-account:" } }] } });
   await Promise.all([owner.$disconnect(), app.$disconnect()]);
 });
 
@@ -101,7 +102,7 @@ async function call(target: Auth, path: string, { body, cookie, ip, origin = ORI
     headers.set("x-captcha-response", captcha);
   }
   const request = new Request(`${ORIGIN}/api/auth${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  const response = await handleAuthRequest(request, { auth: target, rateLimit: allowAll, appUrl: ORIGIN });
+  const response = await handleAuthRequest(request, { auth: target, rateLimit: allowAll, accountLimit: accountLimit(app), appUrl: ORIGIN });
   const text = await response.text();
   const json = response.headers.get("content-type")?.includes("json") === true && text !== "" ? (JSON.parse(text) as unknown) : null;
   return { status: response.status, json: json as Record<string, unknown> | null, headers: response.headers };
@@ -233,7 +234,7 @@ describe("sign-in, session and sign-out", () => {
       body: JSON.stringify({ email: "a@example.com", password: "whatever-long-1" }),
     });
     const failing = { handler: () => Promise.reject(new Error("must not be called")) };
-    const response = await handleAuthRequest(request, { auth: failing, rateLimit: denied, appUrl: ORIGIN });
+    const response = await handleAuthRequest(request, { auth: failing, rateLimit: denied, accountLimit: () => Promise.reject(new Error("must not be called")), appUrl: ORIGIN });
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("60");
   });
@@ -317,5 +318,32 @@ describe("display names (SEC-12)", () => {
     const user = await owner.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
     await expect(owner.profile.update({ where: { id: user.id }, data: { displayName: "J".repeat(121) } })).rejects.toThrow(/profiles_display_name_chk/);
     await expect(owner.profile.update({ where: { id: user.id }, data: { displayName: "  " } })).rejects.toThrow(/profiles_display_name_chk/);
+  });
+});
+
+describe("sign-in attempts per account (SEC-11)", () => {
+  it("limits the 11th attempt for one e-mail within ten minutes, from different IPs, before the password check", async () => {
+    const { email } = await signUp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i += 1) {
+      statuses.push((await call(auth, "/sign-in/email", { body: { email: email.toUpperCase(), password: `nesprávné heslo ${i}` } })).status);
+    }
+    expect(statuses.slice(0, 10).every((status) => status === 401)).toBe(true);
+    expect(statuses[10]).toBe(429);
+    const right = await call(auth, "/sign-in/email", { body: { email, password: "kůň skáče přes 3 ploty" } });
+    expect(right.status).toBe(429);
+    expect(Number(right.headers.get("retry-after"))).toBeGreaterThan(500);
+  });
+
+  it("starts a new window after ten minutes", async () => {
+    let now = Date.UTC(2026, 11, 14, 9, 0);
+    const limit = accountLimit(app, () => now);
+    const email = `window-${randomUUID()}@example.com`;
+    for (let i = 0; i < 10; i += 1) {
+      expect(await limit(email)).toEqual({ allowed: true });
+    }
+    expect(await limit(email)).toEqual({ allowed: false, retryAfterSeconds: 600 });
+    now += 10 * 60_000 + 1;
+    expect(await limit(email)).toEqual({ allowed: true });
   });
 });

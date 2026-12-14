@@ -1,12 +1,16 @@
 import "server-only";
 
 import { log } from "../log";
+import type { AccountLimit } from "./account-limit";
+import { signInEmailOf } from "./account-limit";
 import { hasTrustedOrigin } from "../security/origin";
 import { allowAuthAttempt, AUTH_RETRY_AFTER_SECONDS } from "../security/rate-limit";
 
 export interface AuthHandlerDependencies {
   auth: { handler: (request: Request) => Promise<Response> };
   rateLimit: RateLimit;
+  /** Sign-in attempts per account (SEC-11), after the per-IP limit. */
+  accountLimit: AccountLimit;
   appUrl: string;
 }
 
@@ -16,7 +20,8 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * `/api/auth/*` in front of Better Auth. Mutations must come from our own
  * origin (T-IN-03) — Better Auth checks Origin only when cookies are sent, so
  * a cross-site sign-in or sign-up would otherwise pass — and are limited per
- * client IP before any password hashing or database work (T-AUTH-01).
+ * client IP before any password hashing or database work, and sign-ins also
+ * per account (T-AUTH-01, SEC-11).
  */
 export async function handleAuthRequest(request: Request, deps: AuthHandlerDependencies): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -30,6 +35,14 @@ export async function handleAuthRequest(request: Request, deps: AuthHandlerDepen
         { code: "RATE_LIMITED" },
         { status: 429, headers: { ...NO_STORE, "Retry-After": String(AUTH_RETRY_AFTER_SECONDS) } },
       );
+    }
+    if (new URL(request.url).pathname === "/api/auth/sign-in/email") {
+      const email = signInEmailOf(await request.clone().json().catch(() => null));
+      const verdict = email === null ? null : await deps.accountLimit(email);
+      if (verdict !== null && !verdict.allowed) {
+        log.warn("auth.account_rate_limited", { route: "/api/auth/sign-in/email", status: 429 });
+        return Response.json({ code: "RATE_LIMITED" }, { status: 429, headers: { ...NO_STORE, "Retry-After": String(verdict.retryAfterSeconds) } });
+      }
     }
   }
   return deps.auth.handler(request);

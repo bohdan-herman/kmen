@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { AUTH_BASE_PATH } from "@/server/auth/better-auth";
+import type { AccountLimit } from "@/server/auth/account-limit";
 import { handleAuthRequest } from "@/server/auth/handler";
 import { log } from "@/server/log";
 import { hasTrustedOrigin } from "@/server/security/origin";
@@ -55,6 +56,8 @@ function forwardedHeaders(request: Request, appUrl: string): Headers {
   return headers;
 }
 
+const everyAccountAllowed: AccountLimit = () => Promise.resolve({ allowed: true });
+
 export async function handleDemoSignIn(request: Request, deps: DemoSignInDependencies): Promise<Response> {
   if (!hasTrustedOrigin(request, deps.appUrl)) {
     return Response.json({ code: "FORBIDDEN" }, { status: 403, headers: { "Cache-Control": "no-store" } });
@@ -81,7 +84,9 @@ export async function handleDemoSignIn(request: Request, deps: DemoSignInDepende
     headers: forwardedHeaders(request, deps.appUrl),
     body: JSON.stringify({ email, password: deps.password, rememberMe: true }),
   });
-  const response = await handleAuthRequest(signIn, { auth: deps.auth, rateLimit: deps.rateLimit, appUrl: deps.appUrl });
+  // Every visitor shares the demo accounts, so a per-account limit would lock
+  // the demo for everyone; Turnstile and the per-IP limit guard this route.
+  const response = await handleAuthRequest(signIn, { auth: deps.auth, rateLimit: deps.rateLimit, accountLimit: everyAccountAllowed, appUrl: deps.appUrl });
   if (response.status === 429) {
     return backToSignIn("rate_limited");
   }
