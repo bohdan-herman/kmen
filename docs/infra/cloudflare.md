@@ -93,6 +93,10 @@
    *Workers R2 Storage*, *Queues*, *Hyperdrive* edit only if CI should manage
    them), `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL_OWNER` per environment.
    Optional: `NEON_API_KEY`, `NEON_PROJECT_ID` for the load-test branch.
+   Set each environment's *Deployment branches and tags* to **Selected
+   branches: `main`**. The deploy job also refuses any other ref
+   (`github.ref == 'refs/heads/main'`, checked by `tests/unit/workflows.test.ts`),
+   so a manual dispatch from an unreviewed branch never gets the secrets.
 10. **(owner's go-ahead)** First deploy to `kmen-preview`: set the repository variable
     `DEPLOY_PREVIEW=true` and push `main` (workflow `deploy-preview.yml`: migrate →
     invariants → OpenNext build → deploy → `/api/health` smoke test: public

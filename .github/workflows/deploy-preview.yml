@@ -22,7 +22,10 @@ env:
 jobs:
   deploy:
     name: Migrate Neon `preview`, build, deploy kmen-preview
-    if: vars.DEPLOY_PREVIEW == 'true'
+    # A manual dispatch from another branch must not migrate Neon or deploy
+    # unreviewed code with the environment's secrets (SEC-14); the `preview`
+    # environment's deployment branches are limited to main as well.
+    if: vars.DEPLOY_PREVIEW == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment:
