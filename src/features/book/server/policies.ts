@@ -51,12 +51,20 @@ function policyKeyOf(input: PolicyInput): { ok: true; key: string } | { ok: fals
   return { ok: true, key };
 }
 
-/** Insurer, advisor and an existing client must be this organisation's (and, for the client, visible). */
-async function checkReferences(tx: Tx, orgId: string, input: PolicyInput): Promise<FieldErrors | null> {
+/**
+ * Insurer, advisor and an existing client must be this organisation's. An
+ * advisor files for their own clients only, although they may read the client
+ * of a colleague's policy they hold (ADR 0021); saving that policy keeps its
+ * current client (`keptClientId`).
+ */
+async function checkReferences(tx: Tx, member: MemberContext, input: PolicyInput, keptClientId: string | null = null): Promise<FieldErrors | null> {
+  const orgId = member.orgId;
+  const kept = input.client.mode === "existing" && input.client.clientId === keptClientId;
+  const book = member.role === "advisor" && !kept ? { advisorId: member.advisorId ?? "" } : {};
   const [insurer, advisor, client] = await Promise.all([
     tx.insurer.findFirst({ where: { id: input.insurerId, orgId }, select: { id: true } }),
     tx.advisor.findFirst({ where: { id: input.advisorId, orgId, active: true }, select: { id: true } }),
-    input.client.mode === "existing" ? tx.client.findFirst({ where: { id: input.client.clientId, orgId }, select: { id: true } }) : Promise.resolve({ id: "" }),
+    input.client.mode === "existing" ? tx.client.findFirst({ where: { id: input.client.clientId, orgId, ...book }, select: { id: true } }) : Promise.resolve({ id: "" }),
   ]);
   const errors: FieldErrors = {};
   if (insurer === null) {
@@ -138,7 +146,7 @@ export async function createPolicy(db: Db, member: MemberContext, raw: unknown):
   }
   try {
     return await withUserTx(db, member, async (tx): Promise<Result<{ id: string }>> => {
-      const referenceErrors = await checkReferences(tx, member.orgId, input);
+      const referenceErrors = await checkReferences(tx, member, input);
       if (referenceErrors !== null) {
         return fail("VALIDATION", referenceErrors);
       }
@@ -197,14 +205,14 @@ export async function updatePolicy(db: Db, member: MemberContext, raw: unknown):
   }
   try {
     return await withUserTx(db, member, async (tx): Promise<WriteResult<{ id: string }>> => {
-      const existing = await tx.policy.findFirst({ where: { id, orgId: member.orgId }, select: { advisorId: true } });
+      const existing = await tx.policy.findFirst({ where: { id, orgId: member.orgId }, select: { advisorId: true, clientId: true } });
       if (existing === null) {
         return fail("NOT_FOUND");
       }
       if (!advisorMayUse(member, existing.advisorId) || !advisorMayUse(member, input.advisorId)) {
         return fail("VALIDATION", { advisorId: ["advisor_own"] });
       }
-      const referenceErrors = await checkReferences(tx, member.orgId, input);
+      const referenceErrors = await checkReferences(tx, member, input, existing.clientId);
       if (referenceErrors !== null) {
         return fail("VALIDATION", referenceErrors);
       }

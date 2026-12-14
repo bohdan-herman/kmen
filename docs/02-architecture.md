@@ -203,7 +203,7 @@ only; `server` never imports `features/*/components`; `imports/parser` and
 | Insurers, templates, rules (write) | ✓ | ✓ | read insurers only | app + RLS |
 | Commission agreements (read/write) | ✓ | ✓ | — | RLS (rates are confidential) |
 | Statement library, files, imports | ✓ | ✓ | — | app + RLS |
-| Clients and policies | all | all | **own book only**; cannot reassign | RLS `advisor_id = current_advisor_id()` + WITH CHECK |
+| Clients and policies | all | all | write **own book only**, cannot reassign; read own book, plus the client of any policy they hold and the policy of a deadline assigned to them (ADR 0021) | RLS `advisor_id = current_advisor_id()` + WITH CHECK; read arms in `clients_select` / `policies_select` |
 | Statement lines | all | all | lines matched to own book | RLS on denormalised `advisor_id` |
 | Exceptions: read / resolve | all / ✓ | all / ✓ | own book or assigned / only if assigned | RLS |
 | Periods: close | ✓ | ✓ | — | app + RLS + trigger |

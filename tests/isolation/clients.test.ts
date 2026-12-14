@@ -39,3 +39,38 @@ describe("clients — advisor book boundaries", () => {
     expect(!createForB.ok && isPermissionDenied(createForB.error)).toBe(true);
   });
 });
+
+describe("clients — the client of a policy the advisor holds (ADR 0021)", () => {
+  it("reads a colleague's client through a policy it holds, never edits it, and loses it with the policy", async () => {
+    const { advisorBX, orgX, orgY, advisorIdB } = h.world();
+    const { clients, insurers } = h.seed();
+    const policy = await h.owner().policy.create({
+      data: {
+        orgId: orgX,
+        clientId: clients.xA,
+        insurerId: insurers.x,
+        advisorId: advisorIdB,
+        productLine: "household",
+        policyNumber: "XBOOK-1",
+        policyKey: "XBOOK1",
+        termKind: "indefinite",
+        startDate: new Date("2026-01-01"),
+        currentPeriodStart: new Date("2026-01-01"),
+        currentPeriodEnd: new Date("2027-01-01"),
+        paymentFrequency: "annual",
+        premiumAnnualMinor: 500_00n,
+      },
+    });
+    try {
+      const read = await h.as(advisorBX, orgX, (tx) => tx.client.findUnique({ where: { id: clients.xA }, select: { id: true } }));
+      expect(read).toEqual({ id: clients.xA });
+      const edit = await h.attempt(advisorBX, orgX, (tx) => tx.client.updateMany({ where: { id: clients.xA }, data: { phone: "+420 600 000 001" } }));
+      expect(edit).toMatchObject({ ok: true, value: { count: 0 } });
+      // The org Y client stays out of reach, whatever B holds in X.
+      expect(await h.as(advisorBX, orgY, (tx) => tx.client.findMany({ select: { id: true } }))).toEqual([]);
+    } finally {
+      await h.owner().policy.delete({ where: { id: policy.id } });
+    }
+    expect(await h.as(advisorBX, orgX, (tx) => tx.client.findUnique({ where: { id: clients.xA }, select: { id: true } }))).toBeNull();
+  });
+});

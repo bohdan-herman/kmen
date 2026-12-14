@@ -21,11 +21,23 @@ function containsPattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
-export async function similarClientIds(tx: Tx, orgId: string, q: string, limit = 500): Promise<string[]> {
+/**
+ * The advisor whose own clients a list is limited to: an advisor's client list
+ * and picker show their book, although RLS also lets them read the client of a
+ * colleague's policy they hold (ADR 0021). Null for managers.
+ */
+export function clientBookOf(member: MemberContext): string | null {
+  // An advisor membership always names an advisor identity; the nil UUID matches nothing.
+  return member.role === "advisor" ? (member.advisorId ?? "00000000-0000-0000-0000-000000000000") : null;
+}
+
+/** Ids of the visible clients most similar to `q`; with `book`, only that advisor's own clients. */
+export async function similarClientIds(tx: Tx, orgId: string, q: string, limit = 500, book: string | null = null): Promise<string[]> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT c.id::text AS id
     FROM public.clients c
     WHERE c.org_id = ${orgId}::uuid
+      AND (${book}::uuid IS NULL OR c.advisor_id = ${book}::uuid)
       AND (c.name_search % app.fold_czech(${q}) OR c.name_search ILIKE app.fold_czech(${containsPattern(q)}))
     ORDER BY similarity(c.name_search, app.fold_czech(${q})) DESC, c.id
     LIMIT ${limit}`;
@@ -33,11 +45,12 @@ export async function similarClientIds(tx: Tx, orgId: string, q: string, limit =
 }
 
 /** The closest names when nothing matched (04-screens §8: „Nejpodobnější: …“), however weak. */
-export async function nearestClientNames(tx: Tx, orgId: string, q: string, limit = 2): Promise<string[]> {
+export async function nearestClientNames(tx: Tx, orgId: string, q: string, book: string | null, limit = 2): Promise<string[]> {
   const rows = await tx.$queryRaw<{ display_name: string }[]>`
     SELECT c.display_name
     FROM public.clients c
     WHERE c.org_id = ${orgId}::uuid
+      AND (${book}::uuid IS NULL OR c.advisor_id = ${book}::uuid)
       AND similarity(c.name_search, app.fold_czech(${q})) > 0.1
     ORDER BY similarity(c.name_search, app.fold_czech(${q})) DESC, c.id
     LIMIT ${limit}`;
@@ -57,7 +70,7 @@ export async function lookupClients(db: Db, member: MemberContext, raw: unknown)
     return fail("VALIDATION");
   }
   const rows = await withUserTx(db, member, async (tx) => {
-    const ids = await similarClientIds(tx, member.orgId, parsed.data.q, 10);
+    const ids = await similarClientIds(tx, member.orgId, parsed.data.q, 10, clientBookOf(member));
     const found = await tx.client.findMany({
       where: { orgId: member.orgId, id: { in: ids } },
       select: { id: true, displayName: true, advisor: { select: { displayName: true } } },

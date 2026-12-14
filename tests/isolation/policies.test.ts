@@ -61,3 +61,24 @@ describe("policies — advisor book boundaries (threat model, abuse case 1)", ()
     expect(await h.as(advisorX, orgX, (tx) => tx.policy.findUnique({ where: { id: h.seed().policies.xB } }))).toBeNull();
   });
 });
+
+describe("policies — a deadline assigned to a colleague (ADR 0021)", () => {
+  it("lets the assignee read the policy of the assigned deadline, never change it, and only while assigned", async () => {
+    const { advisorX, orgX, advisorIdB } = h.world();
+    const { policies } = h.seed();
+    const readAsA = () => h.as(advisorX, orgX, (tx) => tx.policy.findUnique({ where: { id: policies.xB }, select: { id: true } }));
+    expect(await readAsA()).toBeNull();
+    const action = await h.owner().deadlineAction.create({
+      data: { orgId: orgX, kind: "renewal_notice", subjectKey: `policy:${policies.xB}:2031-01-01`, dueOn: new Date("2026-11-20"), policyId: policies.xB, advisorId: advisorIdB, assigneeId: advisorX },
+    });
+    try {
+      expect(await readAsA()).toEqual({ id: policies.xB });
+      const edit = await h.attempt(advisorX, orgX, (tx) => tx.policy.updateMany({ where: { id: policies.xB }, data: { note: "Cizí" } }));
+      expect(edit).toMatchObject({ ok: true, value: { count: 0 } });
+      await h.owner().deadlineAction.update({ where: { id: action.id }, data: { assigneeId: null } });
+      expect(await readAsA()).toBeNull();
+    } finally {
+      await h.owner().deadlineAction.delete({ where: { id: action.id } });
+    }
+  });
+});

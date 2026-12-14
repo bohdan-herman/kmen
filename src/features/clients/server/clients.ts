@@ -7,7 +7,7 @@ import type { MemberContext } from "@/server/auth/context";
 import type { Db } from "@/server/db/client";
 import { type Tx, withUserTx } from "@/server/db/tx";
 import { expectedDbError, fail, ok, type Result } from "@/server/errors";
-import { nearestClientNames, similarClientIds } from "@/server/search/clients";
+import { clientBookOf, nearestClientNames, similarClientIds } from "@/server/search/clients";
 import { signCursor, verifyCursor } from "@/server/security/cursor";
 import { dayOf } from "@/shared/calendar-day";
 import { fieldErrorsOf } from "@/shared/field-errors";
@@ -100,18 +100,21 @@ export async function listClients(db: Db, member: MemberContext, rawQuery: unkno
     }
     after = payload.data;
   }
+  // The list is the member's book; RLS alone would add the clients of colleagues' policies they hold (ADR 0021).
+  const book = clientBookOf(member);
   return withUserTx(db, member, async (tx): Promise<Result<ClientListDto>> => {
     if (q.length >= 2) {
-      const ids = await similarClientIds(tx, member.orgId, q, SEARCH_LIMIT);
+      const ids = await similarClientIds(tx, member.orgId, q, SEARCH_LIMIT, book);
       const found = await tx.client.findMany({ where: { orgId: member.orgId, id: { in: ids } }, select: CLIENT_SELECT });
       const order = new Map(ids.map((id, index) => [id, index]));
       const rows = await withPolicyStats(tx, member.orgId, found.toSorted((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)));
-      const nearest = rows.length === 0 ? await nearestClientNames(tx, member.orgId, q) : [];
+      const nearest = rows.length === 0 ? await nearestClientNames(tx, member.orgId, q, book) : [];
       return ok({ rows, nextCursor: null, nearest });
     }
     const page = await tx.client.findMany({
       where: {
         orgId: member.orgId,
+        ...(book === null ? {} : { advisorId: book }),
         ...(after === null ? {} : { OR: [{ displayName: { gt: after.name } }, { displayName: after.name, id: { gt: after.id } }] }),
       },
       select: CLIENT_SELECT,

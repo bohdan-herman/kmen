@@ -1,6 +1,7 @@
 # ADR 0004 — Authorisation: application checks plus RLS enforced on the Prisma path
 
-- Status: accepted; writing definer functions amended by [ADR 0017](0017-owner-issued-password-reset-links.md)
+- Status: accepted; writing definer functions amended by [ADR 0017](0017-owner-issued-password-reset-links.md);
+  the read policies of `clients` and `policies` amended by [ADR 0021](0021-cross-book-visibility.md)
 - Date: 2026-12-08
 
 ## Context

@@ -103,8 +103,12 @@ export function toRowDto(row: RowRecord): PolicyRowDto {
   };
 }
 
-async function filterWhere(tx: Tx, orgId: string, filter: BookFilter, today: string): Promise<Prisma.PolicyWhereInput> {
-  const and: Prisma.PolicyWhereInput[] = [{ orgId }];
+async function filterWhere(tx: Tx, member: MemberContext, filter: BookFilter, today: string): Promise<Prisma.PolicyWhereInput> {
+  const orgId = member.orgId;
+  // An advisor's book is their own policies. RLS also lets them read a
+  // colleague's policy whose deadline was assigned to them (ADR 0021); that one
+  // is reached from Termíny, not listed in the book.
+  const and: Prisma.PolicyWhereInput[] = [member.role === "advisor" ? { orgId, advisorId: member.advisorId ?? "" } : { orgId }];
   if (filter.status !== null) {
     and.push({ status: filter.status });
   }
@@ -230,7 +234,7 @@ export async function listPolicies(db: Db, member: MemberContext, rawFilter: unk
   }
   const today = deps.today ?? todayInPrague();
   const rows = await withUserTx(db, member, async (tx) => {
-    const where = await filterWhere(tx, member.orgId, filter, today);
+    const where = await filterWhere(tx, member, filter, today);
     return tx.policy.findMany({
       where: after === null ? where : { AND: [where, afterCursor(filter.sort, filter.dir, after)] },
       select: ROW_SELECT,
@@ -255,7 +259,7 @@ export async function bookTotals(db: Db, member: MemberContext, rawFilter: unkno
   }
   const totals = await withUserTx(db, member, async (tx) =>
     tx.policy.aggregate({
-      where: await filterWhere(tx, member.orgId, parsed.data, today),
+      where: await filterWhere(tx, member, parsed.data, today),
       _count: { _all: true },
       _sum: { premiumAnnualMinor: true },
     }),

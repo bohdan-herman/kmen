@@ -71,7 +71,8 @@ real Turnstile widget) and for siteverify; the other journeys stub the widget.
   0009 matching · 0010 money/ledger · 0011 jobs · 0012 AI · 0013 legal rules · 0014 grid/UI ·
   0015 CSP nonces (every page dynamic) · 0016 auth pages: native controls, fetch to Better Auth,
   copy as props · 0017 owner-issued password reset links · 0018 matching details and staged demo seed ·
-  0019 demo reset and Cron maintenance tasks · 0020 Worker bundle budget 7 MiB
+  0019 demo reset and Cron maintenance tasks · 0020 Worker bundle budget 7 MiB ·
+  0021 cross-book visibility (client of a held policy, policy of an assigned deadline)
 - `docs/security/threat-model.md` — threats T-xx mapped to roadmap tasks
 - `docs/infra/cloudflare.md` + `wrangler.jsonc` — resources, bootstrap, limits
 - `prisma/schema.prisma` (every table), `prisma/migrations/` (DDL + roles, RLS, triggers,
