@@ -408,6 +408,17 @@ describe("InboxScreen decision map (M9 review M7)", () => {
     );
   });
 
+  it("puts the decision row after the content below 1280 px so it stays pinned while reading (M9 re-check R3)", async () => {
+    renderKind("duplicate_line");
+    const decisions = await decisionRow();
+    const detail = await screen.findByTestId("exception-detail");
+    const heading = within(detail).getByRole("heading", { level: 2 });
+    expect(decisions).toHaveClass("sticky", "bottom-(--k-tabbar)");
+    // Nothing of the detail follows the decision row: it is the last block.
+    expect(heading.compareDocumentPosition(decisions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(detail.lastElementChild).toBe(decisions);
+  });
+
   it("confirms a suggested match", async () => {
     const given = renderKind("suggested_match", CANDIDATE);
     await userEvent.setup().click(within(await decisionRow()).getByRole("button", { name: "Potvrdit návrh" }));

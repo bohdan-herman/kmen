@@ -115,6 +115,11 @@ test("phone: the list opens an exception full-screen and goes back", async ({ pa
   expect(decisions).not.toBeNull();
   expect((decisions?.y ?? 0) + (decisions?.height ?? 0)).toBeLessThanOrEqual(viewport?.height ?? 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport?.width ?? 0);
+  // Read down to the payment history: the decisions stay in view (M9 re-check R3).
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const scrolled = await detail.getByTestId("decision-row").boundingBox();
+  expect(scrolled?.y ?? -1).toBeGreaterThanOrEqual(0);
+  expect((scrolled?.y ?? 0) + (scrolled?.height ?? 0)).toBeLessThanOrEqual(viewport?.height ?? 0);
   await expectAccessible(page);
   await detail.getByRole("button", { name: "Zpět na seznam" }).click();
   await expect(page.getByTestId("inbox-row").first()).toBeVisible();

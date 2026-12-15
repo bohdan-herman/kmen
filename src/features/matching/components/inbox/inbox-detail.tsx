@@ -279,6 +279,7 @@ export function InboxDetail(props: InboxDetailProps) {
   const t = useTranslations("Inbox");
   const tl = useTranslations("Lines");
   const locale = useLocale();
+  const desktop = useMediaQuery("(min-width: 80rem)");
   const { state } = props;
 
   const nav = (
@@ -320,6 +321,13 @@ export function InboxDetail(props: InboxDetailProps) {
   const Icon = KIND_ICONS[detail.kind];
   const month = formatMonth(detail.period, locale);
   const subject = [detail.policy?.number, detail.policy?.clientName, detail.insurerName, detail.policy?.advisorName].filter((part) => part !== undefined).join(" · ");
+  // Below 1280 px the decision row comes after the content, so its sticky bottom keeps it in view while reading (M9 re-check R3).
+  const decisionBlock = (
+    <>
+      <h3 className="mt-6 text-sm font-medium text-fg">{t("decision")}</h3>
+      <Decisions {...props} detail={detail} />
+    </>
+  );
   return (
     <div className="px-4 py-6 md:px-8" data-testid="exception-detail">
       {back}
@@ -361,8 +369,7 @@ export function InboxDetail(props: InboxDetailProps) {
         )}
       </div>
 
-      <h3 className="mt-6 text-sm font-medium text-fg">{t("decision")}</h3>
-      <Decisions {...props} detail={detail} />
+      {desktop ? decisionBlock : null}
 
       {detail.policy === null ? null : (
         <p className="mt-6 text-sm text-fg-muted">
@@ -411,6 +418,7 @@ export function InboxDetail(props: InboxDetailProps) {
           </Link>
         </div>
       )}
+      {desktop ? null : decisionBlock}
     </div>
   );
 }
