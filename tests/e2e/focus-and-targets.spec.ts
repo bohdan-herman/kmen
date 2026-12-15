@@ -1,6 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
+import { seedBook } from "./book-seed";
 import { asDistinctClient, expect, signUp, test, uniqueEmail } from "./fixtures";
+import { seedInsurers } from "./statement-seed";
 
 test.beforeEach(async ({ page, baseURL }) => {
   await asDistinctClient(page, baseURL);
@@ -66,5 +68,18 @@ test.describe("touch targets are at least 44 px on phones (M1 review M2)", () =>
       const box = await page.getByRole("button", { name: new RegExp(`^${language}`) }).boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(44);
     }
+  });
+});
+
+test.describe("stand-alone text links are touch targets too (M9 re-check R6)", () => {
+  test("Zrušit filtry on a book with no results", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "measured on the phone profile");
+    const orgId = await signUp(page, { name: "Dotyk Vlastník", org: "Dotyk s.r.o.", email: uniqueEmail("touch-links") });
+    await seedInsurers(orgId);
+    await seedBook(orgId, 3);
+    await page.goto(`/app/${orgId}/book?q=${encodeURIComponent("Nikdo takový")}`);
+    const clear = page.getByRole("button", { name: "Zrušit filtry" }).filter({ visible: true }).first();
+    await expect(clear).toBeVisible();
+    expect((await clear.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   });
 });

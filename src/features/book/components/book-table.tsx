@@ -58,8 +58,8 @@ const ROW_CLASS = { compact: "h-(--k-row-compact)", comfortable: "h-(--k-row-com
 const SSR_ROWS = 40;
 /** Load the next page when the last 20 rows come into view (03 §9.2). */
 const PREFETCH_ROWS = 20;
-/** A row checkbox's hit area: the box on a mouse, 44 px around it on touch (02 §5, M9 review M12). */
-const CHECK_HIT = "-m-3 flex p-3 pointer-fine:m-0 pointer-fine:p-0";
+/** A row checkbox's hit area: the box on a mouse, 44 px around it on touch (16 + 2 × 14; 02 §5, M9 review M12, re-check R6). */
+const CHECK_HIT = "-m-3.5 flex p-3.5 pointer-fine:m-0 pointer-fine:p-0";
 
 interface Focus {
   row: number;

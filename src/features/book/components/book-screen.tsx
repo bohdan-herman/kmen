@@ -356,7 +356,7 @@ export function BookScreen(props: BookScreenProps) {
             </span>
           ))}
           {chips.length > 1 ? (
-            <button type="button" onClick={() => navigate({ ...DEFAULT_BOOK_FILTER, sort: filter.sort, dir: filter.dir })} className={buttonClasses("link")}>
+            <button type="button" onClick={() => navigate({ ...DEFAULT_BOOK_FILTER, sort: filter.sort, dir: filter.dir })} className={`${buttonClasses("link")} min-h-(--k-control-sm)`}>
               {t("clearFilters")}
             </button>
           ) : null}
@@ -445,7 +445,7 @@ export function BookScreen(props: BookScreenProps) {
         <div className="flex max-w-prose flex-col gap-2 py-8">
           <p className="text-md font-semibold">{t("noResults.title", { filters: chips.map((chip) => chip.label).join(", ") })}</p>
           <p className="text-sm text-fg-muted">{t("noResults.hint")}</p>
-          <button type="button" onClick={() => navigate({ ...DEFAULT_BOOK_FILTER })} className={`${buttonClasses("link")} self-start`}>
+          <button type="button" onClick={() => navigate({ ...DEFAULT_BOOK_FILTER })} className={`${buttonClasses("link")} min-h-(--k-control-sm) self-start`}>
             {t("clearFilters")}
           </button>
         </div>

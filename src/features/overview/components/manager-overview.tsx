@@ -103,7 +103,7 @@ async function Figures({ base, figures, deadlines }: { base: string; figures: Ma
         hint={kinds.length === 0 ? t("figures.noneThisWeek") : kinds.join(", ")}
         extra={
           deadlines.overdue === 0 ? null : (
-            <Link href={`${base}/deadlines?show=overdue`} className={buttonClasses("link")}>
+            <Link href={`${base}/deadlines?show=overdue`} className={`${buttonClasses("link")} min-h-(--k-control-sm)`}>
               {t("figures.overdue", { count: deadlines.overdue })}
             </Link>
           )

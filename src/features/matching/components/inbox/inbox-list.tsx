@@ -226,7 +226,7 @@ export function InboxList(props: InboxListProps) {
                   type="button"
                   role="gridcell"
                   onClick={() => props.onMore(entry)}
-                  className="flex h-10 w-full items-center gap-2 border-b border-line px-4 text-sm font-medium text-accent-text hover:bg-hover md:pl-11"
+                  className="flex h-10 w-full items-center gap-2 border-b border-line px-4 text-sm font-medium text-accent-text hover:bg-hover pointer-coarse:h-(--k-control-lg) md:pl-11"
                 >
                   <ChevronDown size={16} {...ICON} />
                   {t("showAll", { count: formatCount(group.count, locale) })}
