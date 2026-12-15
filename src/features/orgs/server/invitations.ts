@@ -61,9 +61,11 @@ async function bindAdvisor(tx: Tx, member: MemberContext, input: CreateInvitatio
 
 /**
  * The identity a revoked invitation was bound to leaves the pickers when
- * nothing uses it — no login, no client, no policy, no other pending
- * invitation (QA-50). Identities are never deleted (payouts reference them),
- * so it is deactivated; one with a book stays as it is.
+ * nothing uses it — no login, no other pending invitation, and no history
+ * at all: no client, policy, split, statement line, exception, payout,
+ * adjustment or deadline action (QA-50, QA-54). Identities are never deleted
+ * (payouts reference them), so it is deactivated; one that was ever used
+ * stays as it is.
  */
 async function retireUnusedAdvisor(tx: Tx, member: MemberContext, advisorId: string): Promise<void> {
   await tx.advisor.updateMany({
@@ -73,9 +75,15 @@ async function retireUnusedAdvisor(tx: Tx, member: MemberContext, advisorId: str
       isHouse: false,
       active: true,
       memberships: { none: {} },
+      invitations: { none: {} },
       clients: { none: {} },
       policies: { none: {} },
-      invitations: { none: {} },
+      splits: { none: {} },
+      lines: { none: {} },
+      exceptions: { none: {} },
+      payoutSnapshots: { none: {} },
+      adjustments: { none: {} },
+      deadlineActions: { none: {} },
     },
     data: { active: false },
   });
