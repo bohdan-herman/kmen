@@ -59,6 +59,7 @@ function failureOf(result: Exclude<Result<ClosedPeriodDto>, { ok: true }>): Fail
  */
 export function ClosePeriod(props: ClosePeriodProps) {
   const t = useTranslations("Ledger");
+  const tc = useTranslations("Common");
   const locale = useLocale();
   const online = useOnline();
   const [open, setOpen] = useState(props.initiallyOpen === true && props.canClose);
@@ -88,7 +89,7 @@ export function ClosePeriod(props: ClosePeriodProps) {
       </button>
       <AppDialog
         title={t("close.title", { month })}
-        closeLabel={t("close.cancel")}
+        closeLabel={tc("close")}
         isOpen={open}
         onOpenChange={(next) => (pending ? undefined : setOpen(next))}
         size="lg"

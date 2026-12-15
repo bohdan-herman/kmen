@@ -48,6 +48,7 @@ function errorOf(code: string, fields: Partial<Record<string, string[]>>): Field
  */
 export function AdjustmentDialog({ orgId, periodId, advisors, snapshots, create }: AdjustmentDialogProps) {
   const t = useTranslations("Ledger");
+  const tc = useTranslations("Common");
   const locale = useLocale();
   const online = useOnline();
   const [open, setOpen] = useState(false);
@@ -88,7 +89,7 @@ export function AdjustmentDialog({ orgId, periodId, advisors, snapshots, create 
       <button type="button" onClick={() => setOpen(true)} disabled={!online || advisors.length === 0} className={buttonClasses("secondary")}>
         {t("adjustments.create")}
       </button>
-      <AppDialog title={t("adjustments.title")} closeLabel={t("close.cancel")} isOpen={open} onOpenChange={(next) => (pending ? undefined : setOpen(next))}>
+      <AppDialog title={t("adjustments.title")} closeLabel={tc("close")} isOpen={open} onOpenChange={(next) => (pending ? undefined : setOpen(next))}>
         <form
           onSubmit={(event) => {
             event.preventDefault();

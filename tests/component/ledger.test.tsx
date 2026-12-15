@@ -70,7 +70,10 @@ describe("ClosePeriod", () => {
 
   it("opens at once when the periods list sent the user to close (and only if closing is possible)", () => {
     const { unmount } = render(wrap(<ClosePeriod {...closeProps({ initiallyOpen: true })} />));
-    expect(screen.getByRole("alertdialog", { name: /^Uzavřít listopad\s2026\?$/ })).toBeInTheDocument();
+    const dialog = screen.getByRole("alertdialog", { name: /^Uzavřít listopad\s2026\?$/ });
+    // The icon button closes, the footer button cancels: two distinct names (03 §12).
+    expect(within(dialog).getAllByRole("button", { name: "Zrušit" })).toHaveLength(1);
+    expect(within(dialog).getByRole("button", { name: "Zavřít" })).toBeInTheDocument();
     unmount();
     render(wrap(<ClosePeriod {...closeProps({ initiallyOpen: true, canClose: false })} />));
     expect(screen.queryByRole("alertdialog", { name: /^Uzavřít listopad\s2026\?$/ })).toBeNull();
