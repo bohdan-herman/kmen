@@ -396,6 +396,8 @@ describe("statement and deadline actions", () => {
     if (discarded.ok) {
       expect(nextCache.revalidatePath).toHaveBeenCalledWith(`/app/${orgX}/statements`);
       expect(await h.owner().statementFile.findUniqueOrThrow({ where: { id: fileId }, select: { status: true } })).toEqual({ status: "discarded" });
+      // The original left R2 at once (SEC-26).
+      expect((await h.owner().statementFile.findUniqueOrThrow({ where: { id: fileId }, select: { purgedAt: true } })).purgedAt).not.toBeNull();
     } else {
       // A file with an import that is still being worked on is not discarded; it stays as it was.
       expect(discarded.code).not.toBe("NOT_FOUND");

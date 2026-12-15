@@ -4,13 +4,14 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { rollOverOrganization } from "@/features/book/server/rollover";
 import { deleteExpiredInvitations } from "@/features/orgs/server/maintenance";
-import { purgeDiscardedFile } from "@/features/statements/server/purge";
+import { purgeDiscardedFile, purgeDiscardedNow } from "@/features/statements/server/purge";
 import { expiredSessionsTask } from "@/server/auth/maintenance";
 import type { JobEnv } from "@/server/jobs/env";
 import { discardedFiles, jobHealth, orgsNeedingRollover, orgsWithExpiredInvitations } from "@/server/jobs/maintenance";
 import { DAILY_MAINTENANCE_CRON } from "@/server/jobs/scheduled";
 
 import { MemoryBucket } from "../support/bindings";
+import { memberCtx } from "../support/contexts";
 import { setupIsolationWorld } from "../support/isolation";
 
 /**
@@ -159,6 +160,28 @@ describe("discarded files", () => {
 
     expect(await purgeDiscardedFile(h.db(), bucket.asBinding(), discovered, new Date())).toBe(0);
     expect(bucket.objects.has(r2Key)).toBe(true);
+  });
+
+  it("purges a file right after the manager's discard, as that manager, and never a revived one (SEC-26)", async () => {
+    const { orgX, managerX } = h.world();
+    const manager = memberCtx(managerX, orgX, "manager");
+    const { fileId, r2Key } = await discardedFile(orgX);
+    const bucket = new MemoryBucket();
+    await bucket.put(r2Key, "a;b");
+    expect(await purgeDiscardedNow(h.db(), bucket.asBinding(), manager, fileId)).toBe(1);
+    expect(bucket.objects.has(r2Key)).toBe(false);
+    expect(await purgeDiscardedNow(h.db(), bucket.asBinding(), manager, fileId)).toBe(0);
+
+    const revived = await discardedFile(orgX);
+    await h.owner().statementFile.update({ where: { id: revived.fileId }, data: { status: "stored" } });
+    await bucket.put(revived.r2Key, "a;b");
+    expect(await purgeDiscardedNow(h.db(), bucket.asBinding(), manager, revived.fileId)).toBe(0);
+    expect(bucket.objects.has(revived.r2Key)).toBe(true);
+    // An advisor cannot purge (statement files are managers' only).
+    const other = await discardedFile(orgX);
+    await bucket.put(other.r2Key, "a;b");
+    expect(await purgeDiscardedNow(h.db(), bucket.asBinding(), memberCtx(h.world().advisorX, orgX, "advisor"), other.fileId)).toBe(0);
+    expect(bucket.objects.has(other.r2Key)).toBe(true);
   });
 
   it("keeps the row unmarked when the delete fails, so the next run retries", async () => {
