@@ -142,6 +142,7 @@
     "sandboxCap": "25 samples are running right now, we can't run more at once. Try again in an hour, or look around the shared demo.",
     "sandboxExists": "You already have a sample — find it in the organisation switcher. You can load another once it is deleted or expires.",
     "openSharedDemo": "Open the shared demo",
+    "sandboxDaily": "You have loaded three samples today. The next one can wait until tomorrow; meanwhile, look around the shared demo.",
     "sandboxRateLimited": "Too many attempts. Try again in a minute.",
     "sandboxDemoLocked": "The shared demo cannot create another organisation.",
     "sandboxFailed": "The sample could not be created. Try again.",

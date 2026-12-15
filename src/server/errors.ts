@@ -19,6 +19,8 @@ export const ERROR_CODES = [
   "SANDBOX_CAP",
   // The user already has a live sandbox (one per user, SEC-02)
   "SANDBOX_EXISTS",
+  // The user has created three sandboxes today (SEC-27)
+  "SANDBOX_DAILY",
   // A per-organisation or per-user quota (SEC-01): files, bytes, lines, organisations
   "QUOTA_EXCEEDED",
   "UNAVAILABLE",
@@ -64,6 +66,7 @@ export const HTTP_STATUS: Readonly<Record<ErrorCode, number>> = {
   DEMO_LOCKED: 403,
   SANDBOX_CAP: 503,
   SANDBOX_EXISTS: 409,
+  SANDBOX_DAILY: 429,
   QUOTA_EXCEEDED: 403,
   UNAVAILABLE: 503,
   INTERNAL: 500,
@@ -113,7 +116,10 @@ export function expectedDbError(error: unknown): ErrorCode | undefined {
       // The closed-period trigger (ADR 0010); append-only refusals stay unexpected.
       return info.message.includes("period is closed") ? "PERIOD_CLOSED" : undefined;
     case "53400":
-      return info.message.includes("sandbox per user") ? "SANDBOX_EXISTS" : "SANDBOX_CAP";
+      if (info.message.includes("sandbox per user")) {
+        return "SANDBOX_EXISTS";
+      }
+      return info.message.includes("sandbox daily limit") ? "SANDBOX_DAILY" : "SANDBOX_CAP";
     case "54000":
       // The quota triggers and app.create_organization() (migration tenant_quotas).
       return info.message.includes("quota exceeded") ? "QUOTA_EXCEEDED" : undefined;

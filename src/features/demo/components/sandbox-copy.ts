@@ -9,6 +9,6 @@ export async function getSandboxCopy(load?: string): Promise<SandboxFormCopy> {
     load: load ?? t("loadSample"),
     loading: t("loadingSample"),
     note: t("sandboxNote"),
-    errors: { SANDBOX_CAP: t("sandboxCap"), SANDBOX_EXISTS: t("sandboxExists"), RATE_LIMITED: t("sandboxRateLimited"), DEMO_LOCKED: t("sandboxDemoLocked"), FAILED: t("sandboxFailed") },
+    errors: { SANDBOX_CAP: t("sandboxCap"), SANDBOX_EXISTS: t("sandboxExists"), SANDBOX_DAILY: t("sandboxDaily"), RATE_LIMITED: t("sandboxRateLimited"), DEMO_LOCKED: t("sandboxDemoLocked"), FAILED: t("sandboxFailed") },
   };
 }

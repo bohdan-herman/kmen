@@ -52,7 +52,7 @@ export function SandboxForm({ copy, children, lead, tone = "primary", capAction 
       ) : (
         <div role="alert" className="flex flex-col items-start gap-2">
           <p className="text-sm text-danger-text">{copy.errors[state.error]}</p>
-          {state.error === "SANDBOX_CAP" ? capAction : null}
+          {state.error === "SANDBOX_CAP" || state.error === "SANDBOX_DAILY" ? capAction : null}
         </div>
       )}
     </div>

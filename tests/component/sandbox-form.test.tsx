@@ -11,7 +11,7 @@ const COPY = {
   load: "Načíst ukázku",
   loading: "Vytvářím ukázku…",
   note: "Ukázka se vytvoří jako samostatná organizace a za 7 dní se smaže.",
-  errors: { SANDBOX_CAP: "Právě běží 25 ukázek.", SANDBOX_EXISTS: "Jednu ukázku už máte.", RATE_LIMITED: "Příliš mnoho pokusů.", DEMO_LOCKED: "Ve sdílené ukázce ne.", FAILED: "Nepodařilo se." },
+  errors: { SANDBOX_CAP: "Právě běží 25 ukázek.", SANDBOX_EXISTS: "Jednu ukázku už máte.", SANDBOX_DAILY: "Dnes už tři ukázky.", RATE_LIMITED: "Příliš mnoho pokusů.", DEMO_LOCKED: "Ve sdílené ukázce ne.", FAILED: "Nepodařilo se." },
 };
 
 describe("SandboxForm (M9 review M14)", () => {

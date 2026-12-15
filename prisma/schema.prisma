@@ -410,6 +410,9 @@ model Profile {
   locale             Locale              @default(cs)
   /// The shared demo account: cannot change password or delete its organisation.
   isDemo             Boolean             @default(false) @map("is_demo")
+  /// Sandboxes created on `sandboxDay` (Prague); written only by app.create_organization (SEC-27).
+  sandboxDay         DateTime?           @map("sandbox_day") @db.Date
+  sandboxesOnDay     Int                 @default(0) @map("sandboxes_on_day") @db.SmallInt
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
   user               User                @relation(fields: [id], references: [id], onDelete: Cascade)

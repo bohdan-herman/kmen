@@ -101,6 +101,26 @@ describe("creating a sandbox", () => {
       await h.owner().organization.deleteMany({ where: { createdById: outsider, kind: "sandbox" } });
     }
   });
+
+  it("a user creates at most three sandboxes a day, deleting them in between does not help (SEC-27)", async () => {
+    const { outsider } = h.world();
+    await h.owner().profile.update({ where: { id: outsider }, data: { sandboxDay: null, sandboxesOnDay: 0 } });
+    const queue = new FakeQueue();
+    try {
+      for (let index = 0; index < 3; index += 1) {
+        expect((await createSandbox(h.db(), userCtx(outsider), queue.asBinding(), NOW)).ok).toBe(true);
+        await h.owner().organization.deleteMany({ where: { createdById: outsider, kind: "sandbox" } });
+      }
+      expect(await createSandbox(h.db(), userCtx(outsider), queue.asBinding(), NOW)).toEqual({ ok: false, code: "SANDBOX_DAILY" });
+      expect(queue.sent).toHaveLength(3);
+      // The refusal does not count; the next Prague day starts again.
+      expect(await h.owner().profile.findUniqueOrThrow({ where: { id: outsider }, select: { sandboxesOnDay: true } })).toEqual({ sandboxesOnDay: 3 });
+      await h.owner().profile.update({ where: { id: outsider }, data: { sandboxDay: new Date("2026-01-01T00:00:00Z") } });
+      expect((await createSandbox(h.db(), userCtx(outsider), queue.asBinding(), NOW)).ok).toBe(true);
+    } finally {
+      await h.owner().organization.deleteMany({ where: { createdById: outsider, kind: "sandbox" } });
+    }
+  });
 });
 
 describe("expiry and file clean-up", () => {

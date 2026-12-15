@@ -142,6 +142,7 @@
     "sandboxCap": "Právě běží 25 ukázek, víc najednou neumíme. Zkuste to za hodinu, nebo si projděte sdílenou ukázku.",
     "sandboxExists": "Jednu ukázku už máte — najdete ji v přepínači organizací. Další můžete načíst, až ji smažete nebo vyprší.",
     "openSharedDemo": "Otevřít sdílenou ukázku",
+    "sandboxDaily": "Dnes jste už načetli tři ukázky. Další půjde zítra; zatím si můžete projít sdílenou ukázku.",
     "sandboxRateLimited": "Příliš mnoho pokusů. Zkuste to za minutu.",
     "sandboxDemoLocked": "Ve sdílené ukázce nejde vytvořit další organizaci.",
     "sandboxFailed": "Ukázku se nepodařilo vytvořit. Zkuste to znovu.",

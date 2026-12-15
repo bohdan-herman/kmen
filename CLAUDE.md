@@ -250,7 +250,8 @@ the milestone recorded · threat items of the milestone closed in
   (`--workers=2` if the 11-file imports time out); production does not share that.
 - Tenant quotas live in DB triggers (`tenant_quotas`, `storage_quotas`, ADR 0022):
   per org kind (standard 50,000 lines / demo / sandbox) files, bytes and lines;
-  3 standard organisations and 100,000 lines per user; 1 live sandbox per user.
+  3 standard organisations and 100,000 lines per user; 1 live sandbox per user and
+  3 created per day (`profiles.sandboxes_on_day`; tests reset it).
   A new import outside the demo is refused above 80 % of `app.storage_plan_bytes()`
   (1 GiB; `db:setup` raises it to 50 GiB locally — rerun
   `scripts/db/local-storage-plan.sql` on any other local database). They answer
