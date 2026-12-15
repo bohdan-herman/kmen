@@ -82,6 +82,8 @@ export interface InboxDto {
   /** Insurers whose statements of the period are still being matched. */
   matchingInsurers: string[];
   hasImports: boolean;
+  /** Uploaded statements of the period without an import yet (managers; 0 for advisors). */
+  waitingFiles: number;
   totalLines: number;
   resolved: Partial<Record<ExceptionResolution, number>>;
   rulesCreated: number;
@@ -241,7 +243,10 @@ async function defaultPeriod(tx: Tx, orgId: string): Promise<string | null> {
     SELECT p.month FROM public.periods p
     WHERE p.org_id = ${orgId}::uuid AND p.status <> 'closed'
       AND (EXISTS (SELECT 1 FROM public.statement_imports i WHERE i.org_id = p.org_id AND i.period = p.month AND i.status NOT IN ('discarded', 'failed'))
-           OR EXISTS (SELECT 1 FROM public.exceptions x WHERE x.org_id = p.org_id AND x.period = p.month))
+           OR EXISTS (SELECT 1 FROM public.exceptions x WHERE x.org_id = p.org_id AND x.period = p.month)
+           -- Uploaded statements waiting for their import are work too (M9 re-check R7).
+           OR EXISTS (SELECT 1 FROM public.statement_files f WHERE f.org_id = p.org_id AND f.period = p.month AND f.status = 'stored'
+                        AND NOT EXISTS (SELECT 1 FROM public.statement_imports w WHERE w.file_id = f.id AND w.status <> 'discarded')))
     ORDER BY p.month LIMIT 1`;
   const open = withWork ?? (await tx.period.findFirst({ where: { orgId, status: { not: "closed" } }, orderBy: { month: "desc" }, select: { month: true } }));
   return open === null ? latestPeriod(tx, orgId) : open.month.toISOString().slice(0, 7);
@@ -303,13 +308,14 @@ export async function getInbox(db: Db, member: MemberContext, query: InboxQuery)
     }
 
     // Matching state and the inbox-zero summary are managers' facts (imports and lines are theirs to read).
-    const [matching, imported, lineCount, resolved, rulesCreated, advisors, members, claims] = manager
+    const [matching, imported, waitingFiles, lineCount, resolved, rulesCreated, advisors, members, claims] = manager
       ? await Promise.all([
           tx.statementImport.findMany({
             where: { orgId: member.orgId, period: monthDate(period), status: { in: ["received", "matching"] } },
             select: { insurer: { select: { name: true } } },
           }),
           tx.statementImport.count({ where: { orgId: member.orgId, status: { notIn: ["discarded", "failed"] } } }),
+          tx.statementFile.count({ where: { orgId: member.orgId, period: monthDate(period), status: "stored", imports: { none: { status: { not: "discarded" } } } } }),
           tx.statementLine.count({ where: { orgId: member.orgId, period: monthDate(period) } }),
           tx.exception.groupBy({ by: ["resolution"], where: { orgId: member.orgId, period: monthDate(period), status: "resolved" }, _count: { _all: true } }),
           tx.normalizationRule.count({ where: { orgId: member.orgId, createdFromGroupKey: { not: null }, createdAt: { gte: monthDate(period) } } }),
@@ -321,7 +327,7 @@ export async function getInbox(db: Db, member: MemberContext, query: InboxQuery)
             _count: { _all: true },
           }),
         ])
-      : [[], 0, 0, [], 0, [], [], []];
+      : [[], 0, 0, 0, [], 0, [], [], []];
 
     const openCount = groups.reduce((sum, group) => sum + group.count, 0);
     return ok({
@@ -336,6 +342,7 @@ export async function getInbox(db: Db, member: MemberContext, query: InboxQuery)
       groups,
       matchingInsurers: [...new Set(matching.map((item) => item.insurer.name))],
       hasImports: !manager || imported > 0,
+      waitingFiles,
       totalLines: lineCount,
       resolved: Object.fromEntries(resolved.flatMap((row) => (row.resolution === null ? [] : [[row.resolution, row._count._all]]))),
       rulesCreated,

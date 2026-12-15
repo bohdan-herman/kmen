@@ -65,6 +65,7 @@ function inbox(groups: GroupDto[], overrides: Partial<InboxDto> = {}): InboxDto 
     groups,
     matchingInsurers: [],
     hasImports: true,
+    waitingFiles: 0,
     totalLines: 5_712,
     resolved: {},
     rulesCreated: 0,
@@ -355,6 +356,13 @@ describe("InboxScreen", () => {
     expect(screen.getByText("Výjimky vznikají při párování výpisů. Za prosinec 2026 zatím nebyl importován žádný.")).toBeVisible();
     expect(screen.getByRole("link", { name: "Importovat výpisy" })).toBeVisible();
     expect(screen.queryByRole("link", { name: /Uzavřít/ })).toBeNull();
+  });
+
+  it("before the month's first import offers to import the statements already uploaded (M9 re-check R7)", () => {
+    renderInbox(inbox([], { totalLines: 0, waitingFiles: 11 }));
+    expect(screen.getByText("Za listopad 2026 čeká 11 výpisů na import.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Importovat 11 výpisů" })).toHaveAttribute("href", `/app/${ORG}/statements/import?month=2026-11&waiting=1`);
+    expect(screen.queryByText(/zatím nebyl importován/)).toBeNull();
   });
 
   it("marks only a due, unpaid month as missing in the payment history (M9 review M6)", async () => {

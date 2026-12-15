@@ -53,10 +53,22 @@ export function InboxStatus({ inbox, openCount, rematching, query, orgId }: { in
       <div className="flex max-w-prose flex-col items-start gap-2">
         <InboxIcon size={20} {...ICON} className="text-fg-subtle" />
         <h2 className="text-md font-semibold">{t("firstRun.title")}</h2>
-        <p className="text-sm text-fg-muted">{inbox.hasImports ? t("firstRun.noLines", { month }) : t("firstRun.body")}</p>
-        <Link href={`/app/${orgId}/statements/import`} className={buttonClasses("primary")}>
-          {t("firstRun.action")}
-        </Link>
+        {inbox.waitingFiles > 0 ? (
+          // Statements uploaded for the month but not imported yet: the import is one click away (M9 re-check R7).
+          <>
+            <p className="text-sm text-fg-muted">{t("firstRun.waiting", { month, count: inbox.waitingFiles })}</p>
+            <Link href={`/app/${orgId}/statements/import?month=${inbox.period}&waiting=1`} className={buttonClasses("primary")}>
+              {t("firstRun.importWaiting", { count: inbox.waitingFiles })}
+            </Link>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-fg-muted">{inbox.hasImports ? t("firstRun.noLines", { month }) : t("firstRun.body")}</p>
+            <Link href={`/app/${orgId}/statements/import`} className={buttonClasses("primary")}>
+              {t("firstRun.action")}
+            </Link>
+          </>
+        )}
       </div>
     );
   } else if (filtered) {

@@ -905,7 +905,9 @@
       "title": "No exceptions yet",
       "body": "Exceptions come from matching statements. No statement has been imported yet.",
       "action": "Import statements",
-      "noLines": "Exceptions come from matching statements. None has been imported for {month} yet."
+      "noLines": "Exceptions come from matching statements. None has been imported for {month} yet.",
+      "waiting": "{count, plural, one {# statement} other {# statements}} for {month} {count, plural, one {is} other {are}} waiting to be imported.",
+      "importWaiting": "Import {count, plural, one {# statement} other {# statements}}"
     },
     "noResults": "No exception matches the filters.",
     "zero": {

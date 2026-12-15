@@ -905,7 +905,9 @@
       "title": "Zatím žádné výjimky",
       "body": "Výjimky vznikají při párování výpisů. Zatím nebyl importován žádný.",
       "action": "Importovat výpisy",
-      "noLines": "Výjimky vznikají při párování výpisů. Za {month} zatím nebyl importován žádný."
+      "noLines": "Výjimky vznikají při párování výpisů. Za {month} zatím nebyl importován žádný.",
+      "waiting": "Za {month} {count, plural, one {čeká # výpis} few {čekají # výpisy} other {čeká # výpisů}} na import.",
+      "importWaiting": "Importovat {count, plural, one {# výpis} few {# výpisy} other {# výpisů}}"
     },
     "noResults": "Žádná výjimka neodpovídá filtrům.",
     "zero": {

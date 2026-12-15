@@ -1,8 +1,11 @@
+import { randomUUID } from "node:crypto";
+
 import { describe, expect, it } from "vitest";
 
 import { getInbox } from "@/features/matching/server/inbox";
 
 import { memberCtx } from "../support/contexts";
+import { sha256Hex } from "../support/fixtures";
 import { setupIsolationWorld } from "../support/isolation";
 
 /**
@@ -33,6 +36,34 @@ describe("inbox default period", () => {
       ],
     });
     expect(await opened()).toMatchObject({ period: "2026-11", periodEnded: true });
+  });
+
+  it("opens on an older open period whose uploaded statements wait for their import (M9 re-check R7)", async () => {
+    const { orgX } = h.world();
+    const sha = sha256Hex(randomUUID());
+    const file = await h.owner().statementFile.create({
+      data: {
+        orgId: orgX,
+        insurerId: h.seed().insurers.x,
+        period: new Date("2026-10-01T00:00:00Z"),
+        status: "stored",
+        originalName: "rijen.csv",
+        fileKind: "csv",
+        contentType: "text/csv",
+        sizeBytes: 10,
+        sha256: sha,
+        r2Key: `org/${orgX}/statements/${randomUUID()}/${sha}.csv`,
+      },
+    });
+    try {
+      expect(await opened()).toMatchObject({ period: "2026-10", waitingFiles: 1, totalLines: 0 });
+      // An advisor never sees statements: no waiting count.
+      const advisor = await getInbox(h.db(), memberCtx(h.world().advisorX, orgX, "advisor", { advisorId: h.world().advisorIdA }), { period: "2026-10" });
+      expect(advisor).toMatchObject({ ok: true, value: { waitingFiles: 0 } });
+    } finally {
+      await h.owner().statementFile.update({ where: { id: file.id }, data: { status: "discarded" } });
+    }
+    expect(await opened()).toMatchObject({ period: "2026-11", waitingFiles: 0 });
   });
 
   it("says a running month has not ended", async () => {
