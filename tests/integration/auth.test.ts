@@ -337,6 +337,20 @@ describe("sign-in attempts per account (SEC-11)", () => {
     expect(Number(right.headers.get("retry-after"))).toBeGreaterThan(500);
   });
 
+  it("counts only failed attempts: eleven successful sign-ins in a row all pass (SEC-23)", async () => {
+    const { email } = await signUp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i += 1) {
+      statuses.push((await call(auth, "/sign-in/email", { body: { email, password: "kůň skáče přes 3 ploty" } })).status);
+    }
+    expect(statuses).toEqual(Array.from({ length: 11 }, () => 200));
+    // Failures still count: ten of them, then the right password is refused before the check.
+    for (let i = 0; i < 10; i += 1) {
+      expect((await call(auth, "/sign-in/email", { body: { email, password: `nesprávné heslo ${i}` } })).status).toBe(401);
+    }
+    expect((await call(auth, "/sign-in/email", { body: { email, password: "kůň skáče přes 3 ploty" } })).status).toBe(429);
+  });
+
   it("refuses a sign-in body the limit cannot read before the password check (SEC-11 re-check)", async () => {
     const { email } = await signUp();
     const send = async (contentType: string, body: string) => {

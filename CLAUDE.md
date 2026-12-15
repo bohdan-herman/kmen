@@ -263,8 +263,9 @@ the milestone recorded · threat items of the milestone closed in
   order with no `COLLATE` in queries. People are stored surname first.
 - Sessions end 30 days after sign-in whatever the activity
   (`SESSION_ABSOLUTE_LIFETIME_MS` in `getRequestContext`); sign-in also has a
-  per-account limit (10 per 10 min, `auth.rate_limits` key `signin-account:<sha256>`)
-  that the shared demo accounts skip.
+  per-account limit (10 failures per 10 min, `auth.rate_limits` key
+  `signin-account:<sha256>`; a successful sign-in gives its slot back) that the
+  shared demo accounts skip. Only JSON and form-encoded sign-in bodies pass.
 - Workers invocation logs are off (`observability.logs.invocation_logs: false`):
   request URLs never reach Cloudflare's log store; only our allowlisted `log.*` lines do.
 - LIKE searches go through `likeLiteral()` (`src/server/search/text.ts`) and names

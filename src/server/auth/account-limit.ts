@@ -12,11 +12,19 @@ import { sha256Hex } from "../security/tokens";
  * Better Auth's `auth.rate_limits` table (the Workers binding only counts per
  * 10 or 60 s). The key holds a hash of the address, never the address. The
  * shared demo signs in through its own route and is not counted here.
+ *
+ * Every attempt takes a slot before the password check, so concurrent
+ * requests cannot overshoot; a sign-in that succeeds gives its slot back, so
+ * only failures count (SEC-23).
  */
 export const ACCOUNT_SIGN_IN_LIMIT = 10;
 export const ACCOUNT_SIGN_IN_WINDOW_MS = 10 * 60_000;
 
-export type AccountLimit = (email: string) => Promise<{ allowed: true } | { allowed: false; retryAfterSeconds: number }>;
+export interface AccountLimit {
+  (email: string): Promise<{ allowed: true } | { allowed: false; retryAfterSeconds: number }>;
+  /** Gives back the slot of a sign-in that succeeded. */
+  refund?: (email: string) => Promise<void>;
+}
 
 const emailSchema = z.object({ email: z.string().min(1).max(320) });
 
@@ -26,10 +34,14 @@ export function signInEmailOf(body: unknown): string | null {
   return parsed.success ? parsed.data.email.trim().toLowerCase() : null;
 }
 
+async function keyOf(email: string): Promise<string> {
+  return `signin-account:${await sha256Hex(email)}`;
+}
+
 export function accountLimit(db: Db, now: () => number = Date.now): AccountLimit {
-  return async (email) => {
+  const take = async (email: string): ReturnType<AccountLimit> => {
     const at = now();
-    const key = `signin-account:${await sha256Hex(email)}`;
+    const key = await keyOf(email);
     const windowStart = BigInt(at - ACCOUNT_SIGN_IN_WINDOW_MS);
     const [row] = await db.$queryRaw<{ count: number; started: bigint }[]>`
       INSERT INTO auth.rate_limits (key, count, last_request) VALUES (${key}, 1, ${BigInt(at)})
@@ -43,4 +55,9 @@ export function accountLimit(db: Db, now: () => number = Date.now): AccountLimit
     const retryAfterSeconds = Math.max(1, Math.ceil((Number(row.started) + ACCOUNT_SIGN_IN_WINDOW_MS - at) / 1000));
     return { allowed: false, retryAfterSeconds };
   };
+  const refund = async (email: string): Promise<void> => {
+    const key = await keyOf(email);
+    await db.$executeRaw`UPDATE auth.rate_limits SET count = greatest(count - 1, 0) WHERE key = ${key}`;
+  };
+  return Object.assign(take, { refund });
 }

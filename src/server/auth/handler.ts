@@ -71,5 +71,9 @@ async function signInWithAccountLimit(request: Request, deps: AuthHandlerDepende
     log.warn("auth.account_rate_limited", { route: "/api/auth/sign-in/email", status: 429 });
     return Response.json({ code: "RATE_LIMITED" }, { status: 429, headers: { ...NO_STORE, "Retry-After": String(verdict.retryAfterSeconds) } });
   }
-  return deps.auth.handler(request);
+  const response = await deps.auth.handler(request);
+  if (response.ok) {
+    await deps.accountLimit.refund?.(email);
+  }
+  return response;
 }
