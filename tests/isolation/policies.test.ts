@@ -82,3 +82,26 @@ describe("policies — a deadline assigned to a colleague (ADR 0021)", () => {
     }
   });
 });
+
+describe("policies — writes that would grant a read stay in the writer's book (SEC-22)", () => {
+  it("refuses an advisor moving their own policy to a colleague's client; keeps it for a manager", async () => {
+    const { advisorX, managerX, orgX } = h.world();
+    const { policies, clients } = h.seed();
+    const asAdvisor = await h.attempt(advisorX, orgX, (tx) => tx.policy.updateMany({ where: { id: policies.xA }, data: { clientId: clients.xB } }));
+    expect(!asAdvisor.ok && isPermissionDenied(asAdvisor.error)).toBe(true);
+    const asManager = await h.attempt(managerX, orgX, (tx) => tx.policy.updateMany({ where: { id: policies.xA }, data: { clientId: clients.xB } }));
+    expect(asManager).toMatchObject({ ok: true, value: { count: 1 } });
+  });
+
+  it("lets an advisor keep editing their policy of a colleague's client while the client stays", async () => {
+    const { advisorX, orgX } = h.world();
+    const { policies, clients } = h.seed();
+    await h.owner().policy.update({ where: { id: policies.xA }, data: { clientId: clients.xB } });
+    try {
+      const edit = await h.attempt(advisorX, orgX, (tx) => tx.policy.updateMany({ where: { id: policies.xA }, data: { note: "Vlastní smlouva" } }));
+      expect(edit).toMatchObject({ ok: true, value: { count: 1 } });
+    } finally {
+      await h.owner().policy.update({ where: { id: policies.xA }, data: { clientId: clients.xA } });
+    }
+  });
+});

@@ -76,3 +76,13 @@ line values and does not need the policy.
   the assignment.
 - Both sub-selects are uncorrelated (one hashed sub-plan per query) and run
   only for advisors; managers short-circuit on `is_manager()`.
+
+## Update (2026-12-15, security re-check SEC-22, QA-43)
+
+Because reads now follow rows, the rows that grant them are written only
+inside the writer's book: for anyone but a manager, a policy's client must be
+in the writer's book when the policy is filed or its client changes
+(trigger `policies_client_in_book`), and a deadline action is inserted only
+for a policy in the writer's book and unassigned (`deadline_actions_insert`,
+helper `app.policy_in_current_book()`). Migration
+`20261215110000_own_book_writes`.

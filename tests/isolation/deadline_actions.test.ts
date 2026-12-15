@@ -47,3 +47,16 @@ describe("deadline_actions — advisors act, never move an action to another boo
     expect(manager).toMatchObject({ ok: true, value: { count: 1 } });
   });
 });
+
+describe("deadline_actions — an advisor's insert cannot grant a read (SEC-22, QA-43)", () => {
+  it("refuses an advisor's action assigned to anyone, even on their own policy", async () => {
+    const { advisorX, orgX, advisorIdA } = h.world();
+    const { policies } = h.seed();
+    const outcome = await h.attempt(advisorX, orgX, (tx) =>
+      tx.deadlineAction.createMany({
+        data: [{ orgId: orgX, kind: "renewal_notice", subjectKey: `policy:${policies.xA}:2032-01-01`, dueOn: new Date("2026-11-20"), policyId: policies.xA, advisorId: advisorIdA, assigneeId: advisorX }],
+      }),
+    );
+    expect(!outcome.ok && isPermissionDenied(outcome.error)).toBe(true);
+  });
+});
