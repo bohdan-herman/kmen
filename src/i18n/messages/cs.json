@@ -824,6 +824,7 @@
       "clear": "Zrušit výběr (Esc)",
       "more": "Další akce",
       "limit": "Najednou lze upravit nejvýš {max} položek.",
+      "loadingGroup": "Vybírám skupinu … {count} z {total}",
       "confirm": "Potvrdit vybrané návrhy"
     },
     "announce": {

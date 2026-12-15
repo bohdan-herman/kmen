@@ -14,13 +14,17 @@ import { Kbd } from "./inbox-list";
 /**
  * The bulk-action bar (03 §19): count and sum of the selection, the primary
  * bulk action first, the rest in `⋯`. Over 1,000 selected the actions are
- * disabled with the limit message; offline they are disabled too.
+ * disabled with the limit message; offline they are disabled too. While
+ * Shift+x loads the rest of a group the bar says so and the actions wait
+ * (M9 re-check R4).
  */
 
 interface BulkBarProps {
   count: number;
   sumMinor: number;
   disabled: boolean;
+  /** The size of the group Shift+x is still loading, or null. */
+  loadingGroupOf: number | null;
   canManage: boolean;
   canConfirm: boolean;
   onClear: () => void;
@@ -49,7 +53,11 @@ export function BulkBar(props: BulkBarProps) {
       </button>
       {/* Count and sum never truncate (M9 review m4): the actions wrap to a second line before they do. */}
       <span className="mr-auto pl-1 text-sm">
-        {overLimit ? (
+        {props.loadingGroupOf !== null ? (
+          <span role="status" className="whitespace-nowrap text-fg-muted tabular-nums">
+            {t("bulk.loadingGroup", { count: formatCount(props.count, locale), total: formatCount(props.loadingGroupOf, locale) })}
+          </span>
+        ) : overLimit ? (
           <span className="text-danger-text">{t("bulk.limit", { max: formatCount(MAX_BULK, locale) })}</span>
         ) : (
           <>

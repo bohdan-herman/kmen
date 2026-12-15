@@ -824,6 +824,7 @@
       "clear": "Clear selection (Esc)",
       "more": "More actions",
       "limit": "At most {max} items can be changed at once.",
+      "loadingGroup": "Selecting the group … {count} of {total}",
       "confirm": "Confirm selected matches"
     },
     "announce": {

@@ -120,7 +120,9 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
   const openCount = visibleGroups.reduce((sum, entry) => sum + (rematching.has(entry.group.groupKey) ? 0 : entry.group.count), 0);
   const active = rows.find((entry) => entry.row.id === activeId)?.row ?? null;
   const decisions = inbox.periodClosed ? "hidden" : online ? "enabled" : "offline";
-  const canAct = decisions === "enabled";
+  // While Shift+x is still loading a group, bulk decisions would act on part of it (M9 re-check R4).
+  const [groupLoading, setGroupLoading] = useState<{ groupKey: string; total: number } | null>(null);
+  const canAct = decisions === "enabled" && groupLoading === null;
 
   // --- detail -------------------------------------------------------------
   const detailKey = active === null ? null : `${active.id}:${active.version}`;
@@ -389,6 +391,7 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
       return;
     }
     const first = entry.nextAfter;
+    setGroupLoading({ groupKey, total: entry.group.count });
     startTransition(async () => {
       const loaded: LoadedPage[] = [];
       let after: string | null = first;
@@ -408,6 +411,7 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
         return { for: inbox, byGroup: { ...base, [groupKey]: [...(base[groupKey] ?? []), ...loaded] } };
       });
       setSelected((current) => new Set([...current, ...loaded.flatMap((page) => page.rows.map((row) => row.id))]));
+      setGroupLoading(null);
     });
   };
 
@@ -623,6 +627,7 @@ export function InboxScreen({ orgId, inbox, query, today, actions }: InboxScreen
               count={selection.length}
               sumMinor={sumMinor(selection)}
               disabled={!canAct}
+              loadingGroupOf={groupLoading?.total ?? null}
               canManage={inbox.isManager}
               canConfirm={selectionCanConfirm && inbox.isManager}
               onClear={() => setSelected(new Set())}

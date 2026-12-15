@@ -187,6 +187,25 @@ describe("InboxScreen", () => {
     expect(given.groupPage).toHaveBeenCalledWith(expect.objectContaining({ orgId: ORG, period: "2026-11", groupKey: "missing_payment", after: id(108) }));
   });
 
+  it("says it is still selecting the group and holds the bulk actions until it has (M9 re-check R4)", async () => {
+    type Page = Awaited<ReturnType<InboxActions["groupPage"]>>;
+    const shown = Array.from({ length: 9 }, (_, index) => row(100 + index, "missing_payment"));
+    const rest = Array.from({ length: 14 }, (_, index) => row(200 + index, "missing_payment"));
+    let finish: (value: Page) => void = () => undefined;
+    const groupPage = vi.fn((): Promise<Page> => new Promise<Page>((resolve) => (finish = resolve)));
+    const given = renderInbox(inbox([group("missing_payment", shown, { count: 23, nextAfter: id(108) })]), actions({ groupPage }));
+    const user = userEvent.setup();
+    await user.keyboard("{Shift>}X{/Shift}");
+    const bar = await screen.findByTestId("bulk-bar");
+    expect(bar).toHaveTextContent("Vybírám skupinu … 9 z 23");
+    expect(within(bar).getByRole("button", { name: /Do reklamace/ })).toBeDisabled();
+    await user.keyboard("c");
+    expect(given.resolve).not.toHaveBeenCalled();
+    finish({ ok: true, value: { rows: rest, nextAfter: null } });
+    await waitFor(() => expect(bar).toHaveTextContent("23 vybraných"));
+    expect(within(bar).getByRole("button", { name: /Do reklamace/ })).toBeEnabled();
+  });
+
   it("sends a claim for the selection with versions and removes the rows at once", async () => {
     type Answer = Awaited<ReturnType<InboxActions["resolve"]>>;
     let finish: (value: Answer) => void = () => undefined;
