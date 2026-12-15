@@ -388,3 +388,232 @@ All 18 bugs are fixed on `feat/build`; no QA test was edited to pass.
 | QA-50 | minor | `b6ecc12` | Revoking an invitation deactivates an advisor identity nothing refers to |
 | QA-51 | minor | `15327fc` | Settings › Šablony: list per insurer with last use; delete only unused versions (RLS repeats the rule) |
 
+
+## Re-run (2026-12-15)
+
+An independent re-run after the fix pass. Tested code: `feat/build` at
+`c0e0d0d`, against a separate database `kmen_qa` (all migrations up to
+`20261214200000_mapping_template_delete` applied). The existing tests were
+not changed; the new cells are new files in `tests/qa/`.
+
+```sh
+# point both URLs at kmen_qa for this shell only (dotenv does not override them)
+export DATABASE_URL_OWNER=postgres://postgres:…@localhost:57432/kmen_qa
+export DATABASE_URL_APP=postgres://kmen_app:…@localhost:57432/kmen_qa
+npx prisma@7 migrate deploy
+npm run test:qa
+```
+
+### Counts
+
+- **The suite as it stood (9 files, 133 tests): all pass.** Every one of
+  the 23 `QA-nn` pins from the first pass still holds.
+- **With the re-run's files (16 files, 188 tests): 182 pass, 6 fail.**
+  All 6 failures are new `QA-nn` pins; every check that is not a pin
+  passes. Two full runs gave the same result.
+
+| File | Tests | Pass | Pins (fail) |
+|---|---|---|---|
+| `cross-book.test.ts` | 13 | 10 | 3 (QA-06 ×2, QA-43) |
+| `quotas.test.ts` | 12 | 12 | 0 |
+| `czech-order.test.ts` | 4 | 4 | 0 |
+| `templates.test.ts` | 5 | 5 | 0 |
+| `discard.test.ts` | 3 | 2 | 1 (QA-53) |
+| `overview.test.ts` | 7 | 6 | 1 (QA-15) |
+| `fix-neighbours.test.ts` | 11 | 10 | 1 (QA-54) |
+| **New** | **55** | **49** | **6** |
+
+### New cells
+
+| | Cells | ✓ | ✗ |
+|---|---|---|---|
+| C. Fixes checked beyond their own test | 11 | 10 | 1 |
+| D1. Tenant quotas | 12 | 12 | 0 |
+| D2. Cross-book visibility (ADR 0021) | 11 | 9 | 2 |
+| D3. Czech order of the client list | 4 | 4 | 0 |
+| D4. Mapping templates | 5 | 5 | 0 |
+| D5. Discarding a statement | 3 | 2 | 1 |
+| D6. Overview: *Termíny tento týden* | 4 | 4 | 0 |
+| D7. Overview: *Chybějící provize* = inbox *chybí* | 3 | 2 | 1 |
+| **Total** | **53** | **48** | **5** |
+
+The 113 cells of parts A and B are unchanged (113 ✓ / 0 ✗): their tests
+all pass at `c0e0d0d`. With the re-run: **166 checked cells, 161 ✓, 5 ✗.**
+
+New bugs: **5** (QA-06, QA-15, QA-43, QA-53, QA-54), 6 failing tests.
+- 0 critical
+- 1 major
+- 4 minor
+
+#### C. Fixes checked beyond their own test (`fix-neighbours`, and the D files)
+
+| Fix | Neighbouring check | Result |
+|---|---|---|
+| QA-01 | After one bulk assignment (one microsecond for 150 rows), every sort × both directions pages 150 rows once; the advisor who now holds them pages the same 150 | ✓ |
+| QA-02 | 20 insurers + 3 advisors + a search page through 140 rows; the short cursor is still bound to its filter: another insurer set, sort, search or tenant → VALIDATION | ✓ |
+| QA-05, QA-13 | `%`, `_` and `\` are literal in the book (≥ 2 characters), client and inbox searches; "100%" finds "100% Servis" and not "1000 Servis" | ✓ |
+| QA-10 | The inbox finds a missing payment by its *policy's* client name (no line): "reznickova", "ŘEZNÍČKOVÁ", "zofie"; the advisor of the book finds it, a colleague does not | ✓ |
+| QA-12 | The exception detail of B's policy of A's client opens for B with the client's name; NOT_FOUND for A and for org Y | ✓ |
+| QA-31, QA-41 | Clawback kind: B's ended policy of A's client is B's item; assigned to A, A sees it with `canAct` and closes it | ✓ |
+| QA-40 | Statement and clawback kinds done in an earlier month stay off the list | ✓ |
+| QA-42 | Manager and advisor overview for a forged context: empty blocks, no exception | ✓ |
+| QA-50 | Revoking an advisor invitation bound to an identity that holds a book keeps it active | ✓ |
+| QA-50 | … bound to an identity with payout history (splits, paid lines) but no book → deactivated | ✗ QA-54 |
+| QA-50 | Revoking a manager invitation touches no identity; a second revoke is NOT_FOUND | ✓ |
+| QA-03, QA-41 | → D2 | |
+| QA-04 | → D3 | |
+| QA-51 | → D4 | |
+| QA-52 | → D5 | |
+
+Not re-checked beyond their own tests: QA-11, QA-14 (rule creation) and
+QA-30 (payouts); their pins pass.
+
+#### D1. Tenant quotas (`quotas`)
+
+The standard tier (5,000 files, 2 GiB, 500,000 lines) and the basic
+per-user rules are covered by `tests/integration/quotas.test.ts` and
+`sandbox.test.ts`; the QA cells test the other tiers at their exact
+boundaries through the data layer.
+
+| Cell | Expected → result |
+|---|---|
+| Sandbox files | 100th live file accepted, 101st `QUOTA_EXCEEDED`, live count stays 100; the same bytes again answer with the existing file and spend nothing; a discard frees exactly one slot → ✓ |
+| Sandbox revive | Bringing back a discarded file (same bytes) at the limit → `QUOTA_EXCEEDED` as a typed answer; the file stays discarded → ✓ |
+| Demo files | 200th accepted, 201st refused → ✓ |
+| Independence | A sandbox at its limit blocks neither another sandbox nor org X → ✓ |
+| Sandbox bytes | 15 MiB + 10 MiB (= 25 MiB) accepted, 10 MiB + 1 B and then 1 B more refused; a discarded file's bytes do not count → ✓ |
+| Demo bytes | 50 MiB exactly accepted, 1 B more refused → ✓ |
+| Sandbox lines | 20,000 live + 5,000 = 25,000 accepted, 5,001 and then 1 more refused; failed imports never count; discarding a statement through the library gives its 10,000 lines back → ✓ |
+| Demo lines | 90,000 accepted, 90,001 refused → ✓ |
+| Organisations per user | Only standard organisations the user created count: a sandbox and a membership elsewhere do not; the 6th answers `QUOTA_EXCEEDED` → ✓ |
+| … concurrent | Three requests at once at four organisations: exactly one created, two `QUOTA_EXCEEDED`, five in total → ✓ |
+| One sandbox per user | `SANDBOX_EXISTS` for the same user only; another user gets theirs; a standard organisation is still allowed; one seed job per sandbox, none for the refusal → ✓ |
+| … concurrent | Two requests at once: one sandbox, one `SANDBOX_EXISTS` → ✓ |
+
+#### D2. Cross-book visibility, ADR 0021 (`cross-book`)
+
+| Cell | Expected → result |
+|---|---|
+| Client of a held policy | Advisor B reads A's client (name, contact) through B's policy; the detail lists only B's policy and B's figures (1 policy, 250,000) → ✓ |
+| Managers | Owner and manager see both policies and the full figures (2, 350,000) → ✓ |
+| Lists stay one's own book | Not in B's client list, client search or policy-form picker; B's book search by the client's name finds B's policy with the client's name → ✓ |
+| Client write refused | B cannot edit the client (kept advisor → `advisor_own`; taking it over → refused); the row is unchanged → ✓ |
+| Refusal answer | Taking over answers `VERSION_CONFLICT` although the version is current → ✗ QA-06 |
+| Own policy of that client | B saves their policy and the client stays; a new policy for that client is refused (`client_required`) → ✓ |
+| End of visibility | Once the policy moves back to A, B gets NOT_FOUND for the client → ✓ |
+| Tenants | Org Y and a forged context: NOT_FOUND for the client and both policies → ✓ |
+| Assigned deadline | The assignee reads the policy and its client and acts on the item; it is in neither their book nor their client list; the form edit is refused and the inline premium edit changes nothing (the inline *answer*: ✗ QA-06) → ✓ |
+| End of assignment | B keeps the policy; reassigning the item to the manager ends A's read; an advisor cannot assign a colleague's item to themselves (FORBIDDEN) → ✓ |
+| In SQL | An advisor inserts a deadline action on a colleague's policy, assigned to themselves, and can then read that policy and its client → ✗ QA-43 |
+
+#### D3. Czech order of the client list (`czech-order`)
+
+| Cell | Expected → result |
+|---|---|
+| Letters | Adamec < Adámek < Cibulka < Čapek < Ďuriš < Dvorak < Dvořák < Hrubý < Chalupa < Ivanov < Rybář < Řezník < Sýkora < Šimek < Tichý < Ťoupal < Úlehla < Zeman < Žák, inserted in reverse; equal to `Intl.Collator("cs")` (the members list's order) → ✓ |
+| Companies, case, ties | "ČEZ…", "Čáp…", "chata…", "Chata…", "CH-Servis", "novák"/"Novák" ×2, "Šťastná"/"Stastna", "Žluťoučký"/"Zlatý": `Intl.Collator("cs")` order, equal names by id → ✓ |
+| Keyset | 330 clients over 4 pages around č/ch and many equal names: Czech order, none lost or repeated; a row inserted between pages is listed once → ✓ |
+| Advisor | An advisor's own list follows the same order → ✓ |
+
+NULLs: n/a (`display_name` is NOT NULL).
+
+#### D4. Mapping templates (`templates`)
+
+| Cell | Expected → result |
+|---|---|
+| List | Active insurers first, then by code; per name newest version first; import count and last use (the latest import); insurers without templates left out; an inactive insurer's templates listed last → ✓ |
+| List roles | Owner and manager list; advisor NOT_FOUND; org Y and a forged context never see X's templates → ✓ |
+| Delete unused | Deleted once (a second delete NOT_FOUND); gone from the list and the mapper; audited; the next save continues after the highest remaining version → ✓ |
+| Refuse used | CONFLICT while an import refers to it, also after that import was discarded; the import keeps its mapping; in SQL the manager deletes 0 rows → ✓ |
+| Delete roles | Advisor, org Y (either organisation id), forged → NOT_FOUND; malformed id → VALIDATION; in SQL advisor and org Y delete 0 rows → ✓ |
+
+#### D5. Discarding a statement (`discard`, real matching)
+
+| Cell | Expected → result |
+|---|---|
+| Its exceptions | Matching raised an amount mismatch, an unknown policy and two missing payments; after the discard none is left, the inbox's open count equals the other insurer's exceptions, *chybí* is 0, the overview's period figures follow, and the other statement's exceptions are unchanged (ids, status, versions) → ✓ |
+| Roles | The advisor's inbox loses the exception too; the advisor cannot discard (NOT_FOUND) → ✓ |
+| What others concluded from it | Two copies of one statement: the second copy's lines were flagged as duplicates of the first; after discarding the first, they stay ignored as duplicates of lines that no longer exist → ✗ QA-53 |
+
+#### D6. Overview: *Termíny tento týden* (`overview`)
+
+Seven renewals at −2, 0, +1, +4, +5, +6 and +12 days; one done, one
+snoozed past today, one with a snooze that ended. The figure, the five rows,
+the counts by kind and the overdue count are compared with the deadlines
+list's own items (open or snooze ended, due from today to Sunday).
+
+| Cell | Result |
+|---|---|
+| Manager on a Wednesday | ✓ |
+| Manager on a Monday (the whole week) | ✓ |
+| Manager on a Sunday (only Sunday) | ✓ |
+| Advisor: own and assigned items only; a colleague's never; *Nejbližší termín* is a renewal they can act on | ✓ |
+
+#### D7. Overview: *Chybějící provize* = inbox *chybí* (`overview`)
+
+| Cell | Expected → result |
+|---|---|
+| Same month, same rows | Open and awake missing payments only (assigned, without an amount, a snooze that ended today); not snoozed, resolved or another month's; equal to `getInbox(…).missingMinor` (1,280.50 Kč); *Krátce zaplaceno* from the open mismatch → ✓ |
+| Before lines, after a decision | Null while the month has no lines; drops with a decision and stays equal to the inbox → ✓ |
+| Prague midnight | At 00:30 in Prague a snooze that ends that day: overview 150 Kč, inbox 100 Kč → ✗ QA-15 |
+
+### New bugs
+
+#### QA-53 — major — Discarding the first of two copies of a statement leaves the second copy's lines as duplicates of nothing
+
+- **Test:** `discard` "QA-53: …"
+- **Steps:**
+  1. Upload the same insurer's statement for a month twice (for example its CSV and its XLSX export: different bytes, the same lines). Matching flags every line of the second import `ignored` (step `duplicate`) and opens a `duplicate_line` exception for each.
+  2. Discard the *first* file (statement library).
+- **Expected:** the lines of the second copy are now the month's only lines: they pay their policies (or, failing that, the policies show as missing payments), and no exception points at a discarded statement.
+- **Actual:**
+  - the second copy's lines stay `ignored` with `duplicateOfImportId` = the discarded import (2 of 2);
+  - their 2 `duplicate_line` exceptions stay open;
+  - the policies are neither paid nor missing, so the month's commission disappears from payouts without any sign — *Chybějící provize* does not show it, and the inbox's primary decision for a duplicate (*Není problém*) does not re-match the line.
+- **Suspected code:** `discardStatement` in `src/features/statements/server/files.ts` (it removes the discarded imports' own lines and exceptions only); `flagDuplicates` in `src/features/matching/server/match-import.ts`. The imports whose lines name a discarded import in `duplicateOfImportId` need a re-match (for example a `match_import` job per affected import).
+
+#### QA-06 — minor — A refused write on a colleague's client or policy answers VERSION_CONFLICT
+
+- **Tests:** `cross-book` "QA-06: B's refused edit …", "QA-06: the assignee's refused inline premium edit …"
+- **Steps:**
+  1. Advisor B holds a policy of advisor A's client (ADR 0021) and opens the client; or advisor A has a deadline of B's policy assigned and calls the inline premium edit.
+  2. Save with the current version.
+- **Expected:** a refusal that says the caller may not edit (FORBIDDEN or NOT_FOUND); nothing changes.
+- **Actual:** nothing changes (✓), but the answer is `VERSION_CONFLICT` (the inline edit also returns the unchanged row as "current"). The UI tells the user someone else changed the record and to reload; reloading shows the same version, so the user loops. The client case is reachable from the UI: `ClientDetail` shows *Upravit* to every viewer.
+- **Suspected code:** `updateClient` in `src/features/clients/server/clients.ts` and `editPolicyInline` / `conflictFor` in `src/features/book/server/policies.ts`: since ADR 0021 a readable row can still be unwritable, so `count === 0` no longer means a stale version. The client detail could also hide *Upravit* for a client outside the advisor's book.
+
+#### QA-15 — minor — Between midnight in Prague and midnight UTC the overview and the inbox disagree on snoozes
+
+- **Test:** `overview` "QA-15: …"
+- **Steps:**
+  1. A missing payment snoozed until 16 December, another one not snoozed.
+  2. Open the overview and the inbox at 00:30 on 16 December in Prague (23:30 UTC on the 15th).
+- **Expected:** both show 150 Kč (*Chybějící provize* = *chybí*); "today" is the day in Prague (`src/shared/calendar-day.ts`).
+- **Actual:** the overview shows 150 Kč (`todayInPrague()`), the inbox 100 Kč: `inboxWhere` takes today from `new Date().toISOString()` (UTC). The same UTC day is used by the inbox page (`today` prop) and by `snoozeExceptions`' range check. The window is 1 hour in winter and 2 hours in summer, every night.
+- **Suspected code:** `inboxWhere` in `src/features/matching/server/inbox.ts`, `src/app/app/[orgId]/exceptions/page.tsx`, `snoozeExceptions` in `src/features/matching/server/decisions.ts`.
+
+#### QA-43 — minor — In SQL an advisor can give themselves read access to a colleague's policy and client
+
+- **Test:** `cross-book` "QA-43: …"
+- **Steps:** as advisor A under `kmen_user` with A's context, insert a `deadline_actions` row with `policy_id` = a policy of advisor B, `advisor_id` = A's identity and `assignee_id` = A.
+- **Expected:** refused, or it grants nothing: writes stay own-book only (ADR 0021), and the isolation suite tests the policies in SQL without the application.
+- **Actual:** the insert passes `deadline_actions_insert` (it checks only `advisor_id`, not that the policy belongs to that advisor; the same-org trigger checks only the organisation), and A can then read B's policy and, through it, B's client.
+- **Defence in depth only:** the application derives the advisor from the policy under RLS (`resolveSubject`), so the real request path answers NOT_FOUND. The policy id has to be known (an exception of B's book assigned to A carries it).
+- **Suspected code:** the `deadline_actions_insert` policy (migration `domain_tables`) or a BEFORE INSERT trigger that requires `advisor_id` to be the policy's advisor for non-managers (the SEC-08 trigger covers UPDATE only).
+
+#### QA-54 — minor — Revoking an invitation deactivates a departed advisor's identity that still has commission history
+
+- **Test:** `fix-neighbours` "QA-54: …"
+- **Steps:**
+  1. An identity without a login and without a book, but with an advisor split and paid statement lines (an advisor who left; the book was handed over). It is offered among the unlinked advisors of the members page.
+  2. Create an advisor invitation bound to it, then revoke the invitation.
+- **Expected:** the identity stays active and offered: it has been used.
+- **Actual:** it is deactivated. It disappears from the unlinked advisors (it can no longer be invited again or linked), from the period's adjustment picker and from the active pickers; nothing can reactivate it.
+- **Suspected code:** `retireUnusedAdvisor` in `src/features/orgs/server/invitations.ts` (the QA-50 fix). It checks memberships, clients, policies and invitations, but not splits, statement lines, exceptions, payout snapshots, adjustments or deadline actions. It could also retire only an identity the revoked invitation itself created.
+
+### Observations (re-run)
+
+- **O-10:** advisor pickers and filters (book, inbox, deadlines, client form, splits, payouts) order `advisors.display_name` in the database's default collation, so Čermák sorts before Cibulka locally and after Zeman on a `C` collation. Only clients and members have a specified Czech order; the pickers have none in the design, so this is not filed as a bug.
+- **O-11:** deleting the newest unused template version lets the next save take its number again (v2 deleted → the next save is v2). Nothing referred to the deleted version, but the audit log then has two different `template.save`/`template.delete` events for "version 2".
+- **O-12:** `getInbox(…).missingMinor` is `-0` when nothing is missing. The toolbar compares it with `=== 0` and hides it, so nothing shows; any other consumer that formats it would print "−0,00 Kč".
+- **O-13:** the quotas count files in the `uploading` state. An upload abandoned before its bytes arrive keeps a slot (100 in a sandbox) until the file is discarded; the library lists such files (status `uploading`), and a manager can discard them there.
