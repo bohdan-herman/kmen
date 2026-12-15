@@ -14,11 +14,11 @@ import { qaInsurer, setupQaWorld } from "./support";
 import { qaUser } from "./support-orgs";
 
 /**
- * Tenant quotas (migration tenant_quotas; SEC-01/SEC-02): live statement
- * files, their bytes and the lines of live imports per organisation kind
- * (standard 5,000 / 2 GiB / 500,000; demo 200 / 50 MiB / 90,000; sandbox
- * 100 / 25 MiB / 25,000), five standard organisations and one live sandbox
- * per user. The standard tier and the basic per-user rules are covered in
+ * Tenant quotas (migrations tenant_quotas and storage_quotas; SEC-01/SEC-02,
+ * SEC-25): live statement files, their bytes and the lines of live imports per
+ * organisation kind (standard 1,000 / 200 MiB / 50,000; demo 200 / 50 MiB /
+ * 90,000; sandbox 100 / 25 MiB / 25,000), three standard organisations and
+ * one live sandbox per user. The standard tier and the basic per-user rules are covered in
  * `tests/integration/quotas.test.ts` and `sandbox.test.ts`; here: the demo
  * and sandbox tiers at their exact boundaries through the data layer, what
  * gives a slot back, per-organisation independence and concurrent requests.
@@ -264,15 +264,15 @@ describe("quotas: organisations per user", () => {
       const sandbox = await h.owner().organization.create({ data: { name: "Ukázka", kind: "sandbox", createdById: userId, expiresAt: new Date(Date.now() + 86_400_000) } });
       created.push(sandbox.id);
       await h.owner().membership.create({ data: { orgId: h.world().orgX, userId, role: "manager" } });
-      for (let index = 0; index < 5; index += 1) {
+      for (let index = 0; index < 3; index += 1) {
         const result = await createOrganization(h.db(), userCtx(userId), { name: `Kancelář ${String(index + 1)}` });
         expect(result).toMatchObject({ ok: true });
         if (result.ok) {
           created.push(result.value.orgId);
         }
       }
-      expect(await createOrganization(h.db(), userCtx(userId), { name: "Šestá" })).toEqual({ ok: false, code: "QUOTA_EXCEEDED" });
-      expect(await h.owner().organization.count({ where: { createdById: userId, kind: "standard" } })).toBe(5);
+      expect(await createOrganization(h.db(), userCtx(userId), { name: "Čtvrtá" })).toEqual({ ok: false, code: "QUOTA_EXCEEDED" });
+      expect(await h.owner().organization.count({ where: { createdById: userId, kind: "standard" } })).toBe(3);
     } finally {
       await h.owner().organization.deleteMany({ where: { id: { in: created } } });
       await h.owner().membership.deleteMany({ where: { userId, orgId: h.world().orgX } });
@@ -280,10 +280,10 @@ describe("quotas: organisations per user", () => {
     }
   });
 
-  it("three requests at once at four organisations: exactly one is created", async () => {
+  it("three requests at once at two organisations: exactly one is created", async () => {
     const userId = await qaUser(h.owner(), "QA souběh");
     try {
-      for (let index = 0; index < 4; index += 1) {
+      for (let index = 0; index < 2; index += 1) {
         expect(await createOrganization(h.db(), userCtx(userId), { name: `Kancelář ${String(index + 1)}` })).toMatchObject({ ok: true });
       }
       const results = await Promise.all([1, 2, 3].map((n) => createOrganization(h.db(), userCtx(userId), { name: `Souběžná ${String(n)}` })));
@@ -292,7 +292,7 @@ describe("quotas: organisations per user", () => {
         { ok: false, code: "QUOTA_EXCEEDED" },
         { ok: false, code: "QUOTA_EXCEEDED" },
       ]);
-      expect(await h.owner().organization.count({ where: { createdById: userId, kind: "standard" } })).toBe(5);
+      expect(await h.owner().organization.count({ where: { createdById: userId, kind: "standard" } })).toBe(3);
     } finally {
       await h.owner().organization.deleteMany({ where: { createdById: userId } });
       await h.owner().user.deleteMany({ where: { id: userId } });

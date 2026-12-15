@@ -248,11 +248,15 @@ the milestone recorded · threat items of the milestone closed in
 - Local workerd runs the queue consumer in the same process as the pages, one
   batch at a time: queue-heavy e2e journeys slow each other down on a busy machine
   (`--workers=2` if the 11-file imports time out); production does not share that.
-- Tenant quotas live in DB triggers (`tenant_quotas` migration): per org kind
-  (standard / demo / sandbox) files, bytes and lines; 5 organisations and 1 live
-  sandbox per user. They answer `QUOTA_EXCEEDED` / `SANDBOX_EXISTS`; a test that
-  needs more rows than a sandbox allows must use a standard org. The daily Cron
-  warns above 70 % of the 1 GB Neon Free storage (`app.maintenance_database_bytes()`).
+- Tenant quotas live in DB triggers (`tenant_quotas`, `storage_quotas`, ADR 0022):
+  per org kind (standard 50,000 lines / demo / sandbox) files, bytes and lines;
+  3 standard organisations and 100,000 lines per user; 1 live sandbox per user.
+  A new import outside the demo is refused above 80 % of `app.storage_plan_bytes()`
+  (1 GiB; `db:setup` raises it to 50 GiB locally — rerun
+  `scripts/db/local-storage-plan.sql` on any other local database). They answer
+  `QUOTA_EXCEEDED` / `SANDBOX_EXISTS`; a test that needs more rows than a sandbox
+  allows must use a standard org. The daily Cron warns above 70 %
+  (`app.maintenance_database_bytes()`).
 - `statement_files.r2_key` must start with `org/<org_id>/` (CHECK): fixtures use
   `org/${orgId}/statements/…`, never another prefix.
 - `clients.display_name` has the ICU collation `cs-CZ-x-icu`: `ORDER BY` it is Czech

@@ -173,7 +173,9 @@ Each run wakes Neon once for seconds; CU impact is negligible. Local testing
   `postgres` for migrations, credentials in `docker-compose.yml`, local only).
 - `npm run db:setup` → `prisma migrate deploy` + sets the local-only password of
   `kmen_app` (`scripts/db/local-app-password.sql`), matching
-  `localConnectionString` in `wrangler.jsonc`.
+  `localConnectionString` in `wrangler.jsonc`, and raises the storage plan the
+  import guard reads to 50 GiB (`scripts/db/local-storage-plan.sql`; deployed
+  databases keep the migration's 1 GiB, ADR 0022).
 - `.env.db` (from `.env.db.example`) holds the tooling URLs for the Prisma CLI and
   the integration tests. Not `.env`: Next.js, OpenNext and Wrangler load `.env`,
   and OpenNext bundles it into the Worker.

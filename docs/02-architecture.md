@@ -582,6 +582,14 @@ move the floor are re-measured and recorded in `docs/perf/baseline.md`.
 Neon limit breach → compute suspended until next month (SQLSTATE `53000`):
 the deep health check reports `db: down`, the app shows the "out of capacity" system page, and the README explains the demo's free-tier nature.
 
+Storage is bounded in the database (ADR 0022): a standard organisation holds
+at most 50,000 statement lines (1,000 files, 200 MiB in R2), a user at most
+3 standard organisations and 100,000 lines across them, and a new import
+anywhere but the shared demo is refused while the database plus the import's
+worst case (4,400 B per line) would pass 80 % of the 1 GiB plan. A typical
+line costs ≈ 1,360 B with its indexes (docs/perf/baseline.md). The daily
+self-check alarms at 70 %.
+
 ### 11.4 Availability, durability, privacy
 
 - Best-effort availability; Neon Free keeps 6 h of restore history and allows one

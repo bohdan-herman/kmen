@@ -250,3 +250,20 @@ statement import) did not finish matching inside its 240 s / 120 s window
 while another import journey ran beside it; alone, the same import matched in
 about 35 s (11 jobs of 1.3–5.8 s). A coverage run on the loaded machine once
 hit Prisma's 2 s `maxWait` (P2028) in an isolation test; the rerun was green.
+
+## Re-check fix pass — 2026-12-15 (local)
+
+### Bytes per statement line (SEC-25, ADR 0022)
+
+A scratch database migrated to the current schema (Postgres 18, Docker),
+20,000 lines inserted per case, `pg_total_relation_size('statement_lines')`
+(heap, TOAST and all eight indexes) before and after:
+
+| Case | Bytes per line |
+|---|---|
+| Typical: a matched line as the demo seed writes it (12-character number, 20-character name, 8 raw cells, match reason) | **1,359** |
+| Largest the chunk schema accepts: 60-character number and key, 200-character name, 100-character product, 40-character vehicle, 2 × 1,000 incompressible raw characters | **4,355** |
+
+The quotas use 1,360 B (typical) and 4,400 B (worst case, the guard's
+reservation per declared line). The independent re-check measured 1,165 B
+and ≈ 4,400 B the same way with a leaner typical row.

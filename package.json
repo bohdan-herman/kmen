@@ -21,7 +21,7 @@
     "test:qa": "vitest run --config vitest.qa.config.ts",
     "test:e2e": "playwright test",
     "db:up": "docker compose up -d --wait",
-    "db:setup": "prisma migrate deploy && prisma db execute --file scripts/db/local-app-password.sql",
+    "db:setup": "prisma migrate deploy && prisma db execute --file scripts/db/local-app-password.sql && prisma db execute --file scripts/db/local-storage-plan.sql",
     "db:migrate": "prisma migrate dev",
     "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "check:client-bundle": "node scripts/check-client-bundle.mjs",

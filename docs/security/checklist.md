@@ -155,7 +155,7 @@ Findings and their status: `docs/security/reviews/M9.md` § Fix pass.
 
 | ID | Mitigation | Code | Verified by | Status |
 |---|---|---|---|---|
-| T-IN-02, T-DOS-02 (SEC-01) | Per-organisation quotas by kind (files, bytes, imported lines) in `BEFORE` triggers; five standard organisations per user; daily storage alarm at 70 % of the 1 GB plan | migration `20261214130000_tenant_quotas`, `src/server/jobs/cron.ts`, `src/server/errors.ts` (`QUOTA_EXCEEDED`) | `tests/integration/quotas.test.ts`, `tests/unit/cron-tasks.test.ts` › storage alarm | done |
+| T-IN-02, T-DOS-02 (SEC-01) | Per-organisation quotas by kind (files, bytes, imported lines) in `BEFORE` triggers; daily storage alarm at 70 % of the 1 GB plan (numbers resized by SEC-25 below) | migration `20261214130000_tenant_quotas`, `src/server/jobs/cron.ts`, `src/server/errors.ts` (`QUOTA_EXCEEDED`) | `tests/integration/quotas.test.ts`, `tests/unit/cron-tasks.test.ts` › storage alarm | done |
 | T-DEMO-02, T-AUTH-02 (SEC-01, SEC-02) | Turnstile (siteverify) before the shared-demo sign-in; one live sandbox per user, 25 in all | `src/server/security/turnstile.ts`, `src/features/demo/server/sign-in.ts`, `demo-sign-in-form.tsx`; `app.create_organization` | `tests/unit/demo/demo-sign-in.test.ts` › Turnstile; `sandbox.test.ts` › one per user | done |
 | T-AUTH-05 (SEC-03) | `next` resolved against a fixed base, no control characters, only `/app…` and `/invite` | `src/shared/auth/next-path.ts` | `tests/unit/auth-helpers.test.ts`; e2e `auth.spec.ts` › tab or newline | done |
 | T-DEMO-02, T-PRIV-01 (SEC-04) | No session listing or revocation endpoints; demo sessions without IP/user agent; the reset ends them | `better-auth.ts`, `src/features/demo/server/reset.ts` | `auth.test.ts` › session management; `demo-reset.test.ts` › replaces yesterday's demo | done |
@@ -170,6 +170,15 @@ Findings and their status: `docs/security/reviews/M9.md` § Fix pass.
 | T-FILE-04 (SEC-13) | Purge claims the row before deleting | `src/features/statements/server/purge.ts` | `maintenance.test.ts` › revived after discovery | done |
 | T-SC-03 (SEC-14) | Deploy job from `main` only | `.github/workflows/deploy-preview.yml` | `tests/unit/workflows.test.ts` | done (environment branch policy: owner) |
 | T-OUT-02, T-OUT-03 (SEC-21, SEC-17) | Formula prefix after whitespace and for full-width forms; HSTS on static files | `src/shared/csv-safe.ts`, `public/_headers` | `csv-safe.test.ts`; e2e `platform.spec.ts` › static assets | done |
+
+## M9 security re-check — fix pass
+
+Findings: `docs/security/reviews/M9.md` § Re-check (2026-12-15), status in its
+"Fix pass after the re-check" table.
+
+| ID | Mitigation | Code | Verified by | Status |
+|---|---|---|---|---|
+| T-DOS-02 (SEC-25) | Quotas sized to the 1 GiB plan: standard organisation 1,000 files / 200 MiB / 50,000 lines; 3 standard organisations and 100,000 lines per user; new imports outside the demo refused above 80 % of the plan (worst case 4,400 B per declared line) | migration `20261215090000_storage_quotas`, ADR 0022, `scripts/db/local-storage-plan.sql` | `recheck-sec-25-quota-sizing.test.ts`; `quotas.test.ts` › per user, global storage guard; `tests/qa/quotas.test.ts` | done |
 
 ## Observations from M3 (for the architecture owner)
 
