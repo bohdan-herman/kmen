@@ -231,7 +231,14 @@ the milestone recorded · threat items of the milestone closed in
   counts across all tenants, so another file doing it would race).
 - Never put `loading.tsx` above a page that can `notFound()`: the skeleton starts the
   stream and the status stays 200. List skeletons live in route groups
-  (`book/(list)/loading.tsx`); detail pages have none.
+  (`book/(list)/loading.tsx`); detail pages have none. A `loading.tsx` gets **no
+  props** — reading `params` there throws on every navigation (React #441 in the
+  browser); take route values from `useParams()` in a client leaf
+  (`tests/unit/loading-boundaries.test.ts`). Flex columns in skeletons need `min-w-0`
+  or a wide placeholder bar widens the phone page.
+- Local render errors are in workerd's trace store, not in the preview's stdout:
+  `.wrangler/state/v3/observability/miniflare-wobs-trace-store/*.sqlite`, table `logs`
+  (`request.error` lines with route and digest).
 - Browser-reachable modules import `z` from `@/shared/zod` (jitless): zod's
   `Function("")` probe is reported as a CSP violation even though it is caught.
 - State set inside an async transition commits only when the action returns; move
@@ -265,4 +272,7 @@ the milestone recorded · threat items of the milestone closed in
   `<html data-theme>` by the root layout; the client sets it at once on change.
 - E2E: give each test its own `cf-connecting-ip` (`asDistinctClient`) or the
   per-IP auth limits (3 sign-ins per 10 s) trip; server actions that redirect
-  navigate client-side (no `load` event) — assert with `toHaveURL`.
+  navigate client-side (no `load` event) — assert with `toHaveURL`. Measure sheets
+  and popovers after `settled(page)`: their transform transition outlives
+  `data-entering`. A server you start yourself on another port needs
+  `--var APP_URL:http://localhost:<port>` or Better Auth answers sign-ups with 403.

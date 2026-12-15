@@ -219,3 +219,34 @@ transaction timeout; the uploader retried them, but no log line recorded
 the cause — see the observability follow-up in the M9 report). On Cloudflare
 the consumer runs in its own isolates; this is a property of the local setup,
 measured here so nobody mistakes it for the production path.
+
+## M9 fix pass — 2026-12-15 (local)
+
+Same laptop and setup as above, shared with other applications (load average
+9–12 throughout). Measured on the final `feat/build` after the QA, security
+and design fix pass; nothing on Neon or the deployed preview yet.
+
+| Measure | Result |
+|---|---|
+| Worker bundle (`check:worker-size`) | **6,636 KiB gzip** of the 7,168 KiB budget (ADR 0020), 26,718 KiB raw (+34 KiB gzip since 2026-12-10: quotas, templates settings, theme, inbox and deadline fixes) |
+| `check:client-bundle` | clean: 65 files, 18 server-only markers |
+| `check:parser-bundle` | parser worker 136.7 KB gzip in 1 chunk (budget 300 KB) |
+| First-load JS (`budgets.spec.ts`, ceiling 160 KiB) | `/` 141.0 · `/sign-in` 148.7 · `/sign-up` 150.5 · `/reset-password` 147.1 · `/invite` 149.4 · `/app/new` 144.5 KiB |
+| Coverage, all projects | 91.61 % statements, 82.22 % branches, 93.86 % functions, 91.65 % lines |
+
+### Test suites
+
+| Suite | Result | Time |
+|---|---|---|
+| `npm test` (unit + component) | 80 files, 788 passed | 13 s |
+| `npm run test:integration` (incl. isolation) | 59 files, 817 passed | 24 s |
+| `npm run test:qa` (`kmen_qa`) | 9 files, 133 passed | 13 s |
+| `npm run test:coverage` | 139 files, 1,605 passed | 43 s |
+| E2E, desktop + phone, `--workers=2` | 123 passed, 23 skipped by design, 0 failed | **4.6 min** |
+
+The local-queue contention described above is unchanged: in two of four full
+e2e runs that day one 11-file import (the phone inbox journey, then the
+statement import) did not finish matching inside its 240 s / 120 s window
+while another import journey ran beside it; alone, the same import matched in
+about 35 s (11 jobs of 1.3–5.8 s). A coverage run on the loaded machine once
+hit Prisma's 2 s `maxWait` (P2028) in an isolation test; the rerun was green.
