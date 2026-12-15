@@ -19,7 +19,7 @@ export default async function DeadlinesLoading() {
           {Array.from({ length: rows }, (_, row) => (
             <div key={row} className="flex h-14 items-start gap-4 border-b border-line py-2">
               <SkeletonBlock className="h-4 w-20" />
-              <div className="flex flex-1 flex-col gap-1.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <SkeletonBlock className="h-4 w-72 max-w-full" />
                 <SkeletonBlock className="h-3.5 w-96 max-w-full" />
               </div>
