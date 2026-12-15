@@ -167,10 +167,15 @@ export async function createPolicy(db: Db, member: MemberContext, raw: unknown):
   }
 }
 
-async function conflictFor(tx: Tx, member: MemberContext, id: string): Promise<VersionConflict | null> {
+async function conflictFor(tx: Tx, member: MemberContext, id: string): Promise<VersionConflict | ReturnType<typeof fail> | null> {
   const current = await tx.policy.findFirst({ where: { id, orgId: member.orgId }, select: ROW_SELECT });
   if (current === null) {
     return null;
+  }
+  // Since ADR 0021 an advisor may read a policy outside their book (an assigned
+  // deadline) that they may not write: that is a refusal, not a stale version (QA-06).
+  if (member.role === "advisor" && current.advisorId !== member.advisorId) {
+    return fail("FORBIDDEN");
   }
   let changedBy: string | null = null;
   if (member.role !== "advisor") {

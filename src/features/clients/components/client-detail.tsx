@@ -33,11 +33,13 @@ export function ClientDetail({ orgId, client, advisors, productLabels }: { orgId
           {t(`kinds.${client.kind}`)}
           {client.ico === null ? null : <span className="font-mono"> · {client.ico}</span>} · {client.advisorName}
         </p>
-        <div className="pt-2">
-          <Button onPress={() => setEditing(true)} className={buttonClasses("secondary", "sm")}>
-            {t("detail.edit")}
-          </Button>
-        </div>
+        {client.canEdit ? (
+          <div className="pt-2">
+            <Button onPress={() => setEditing(true)} className={buttonClasses("secondary", "sm")}>
+              {t("detail.edit")}
+            </Button>
+          </div>
+        ) : null}
         {status}
       </header>
       {client.email === null && client.phone === null ? null : (

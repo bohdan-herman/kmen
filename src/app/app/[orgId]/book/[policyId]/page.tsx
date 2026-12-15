@@ -26,6 +26,8 @@ export default async function PolicyPage({ params }: PageProps<"/app/[orgId]/boo
   if (!result.ok) {
     notFound();
   }
+  // An advisor may read the policy of a deadline assigned to them but not edit it (ADR 0021, QA-06).
+  const canEdit = member.role !== "advisor" || result.value.advisorId === member.advisorId;
   return (
     <div className="flex max-w-form flex-col gap-4">
       <Link href={`/app/${orgId}/book`} className={`${buttonClasses("ghost", "sm")} self-start`}>
@@ -36,9 +38,11 @@ export default async function PolicyPage({ params }: PageProps<"/app/[orgId]/boo
         orgId={orgId}
         policy={result.value}
         actions={
-          <Link href={`/app/${orgId}/book/${policyId}/edit`} className={buttonClasses("secondary", "sm")}>
-            {t("detail.edit")}
-          </Link>
+          canEdit ? (
+            <Link href={`/app/${orgId}/book/${policyId}/edit`} className={buttonClasses("secondary", "sm")}>
+              {t("detail.edit")}
+            </Link>
+          ) : undefined
         }
       />
     </div>

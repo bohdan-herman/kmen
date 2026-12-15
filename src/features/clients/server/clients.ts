@@ -129,6 +129,8 @@ export async function listClients(db: Db, member: MemberContext, rawQuery: unkno
 }
 
 export interface ClientDetailDto extends ClientRowDto {
+  /** False for an advisor reading a colleague's client through a held policy (ADR 0021, QA-06). */
+  canEdit: boolean;
   email: string | null;
   phone: string | null;
   policies: {
@@ -167,6 +169,7 @@ export async function getClientDetail(db: Db, member: MemberContext, rawId: unkn
     }
     return ok({
       ...row,
+      canEdit: member.role !== "advisor" || row.advisorId === member.advisorId,
       email: client.email,
       phone: client.phone,
       policies: policies.map((policy) => ({
@@ -218,9 +221,13 @@ export async function updateClient(db: Db, member: MemberContext, raw: unknown):
   }
   try {
     return await withUserTx(db, member, async (tx): Promise<Result<{ id: string }>> => {
-      const existing = await tx.client.findFirst({ where: { id, orgId: member.orgId }, select: { version: true } });
+      const existing = await tx.client.findFirst({ where: { id, orgId: member.orgId }, select: { version: true, advisorId: true } });
       if (existing === null) {
         return fail("NOT_FOUND");
+      }
+      // A client read through a held policy (ADR 0021) is not the advisor's to edit (QA-06).
+      if (member.role === "advisor" && existing.advisorId !== member.advisorId) {
+        return fail("FORBIDDEN");
       }
       const { count } = await tx.client.updateMany({
         where: { id, orgId: member.orgId, version },
