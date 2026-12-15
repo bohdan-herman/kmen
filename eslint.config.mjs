@@ -8,8 +8,9 @@ import kmen from "./eslint-rules/index.mjs";
 /**
  * Module boundaries (architecture §5): app → features → server | shared.
  * A feature may import another feature's `schemas` only — except `legal`,
- * which every feature may use, `demo`, which drives the whole pipeline, and
- * `overview`, which summarises the others;
+ * which every feature may use, `demo`, which drives the whole pipeline,
+ * `overview`, which summarises the others, and `statements`, whose discard
+ * re-matches the imports that repeated the discarded lines (QA-53);
  * the isomorphic statement parser never imports server code (it runs in the
  * browser).
  * The first matching element wins, so specific patterns come first.
@@ -53,6 +54,11 @@ const boundaryPolicies = [
   {
     from: { element: { type: "feature", captured: { feature: "overview" } } },
     allow: { to: { element: { types: ["feature"] } } },
+  },
+  // Discarding a statement re-matches the imports that repeated it (QA-53).
+  {
+    from: { element: { type: "feature", captured: { feature: "statements" } } },
+    allow: { to: { element: { type: "feature", captured: { feature: "matching" } } } },
   },
   allow("feature-schemas", ["feature-schemas", "shared"]),
   allow("parser", ["parser", "feature-schemas", "shared"]),

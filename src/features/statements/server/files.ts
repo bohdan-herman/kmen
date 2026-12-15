@@ -1,10 +1,11 @@
 import "server-only";
 
 import { MAX_FILE_BYTES, registerStatementInput } from "@/features/imports/schemas";
+import { matchImport } from "@/features/matching/server/match-import";
 import { recordAudit } from "@/server/audit";
 import type { MemberContext } from "@/server/auth/context";
 import type { Db } from "@/server/db/client";
-import { withUserTx } from "@/server/db/tx";
+import { JOB_TX_LIMITS, type Tx, withUserTx } from "@/server/db/tx";
 import { expectedDbError, fail, ok, type Result } from "@/server/errors";
 import { getStatement, putStatement, STATEMENT_CONTENT_TYPES, statementKey, type StatementStore } from "@/server/storage/statement-store";
 import { sniff } from "@/shared/file-sniff";
@@ -193,9 +194,11 @@ export async function openStatementDownload(db: Db, store: StatementStore, membe
  * their lines deleted in one transaction, with every exception matching drew
  * from them — the line-level ones go with their lines, and the import-level
  * ones (missing payments) would otherwise stay open and block the period
- * close (QA-52); the R2 object is removed later by
- * the maintenance job (`app.maintenance_discarded_files`). A closed period
- * refuses (PERIOD_CLOSED).
+ * close (QA-52). Other imports whose lines were flagged as duplicates of the
+ * discarded lines are matched again in the same transaction, oldest first,
+ * so their lines pay their policies or show as missing instead of repeating
+ * nothing (QA-53); hence the job's time limits. The R2 object is removed by
+ * the action right after (SEC-26). A closed period refuses (PERIOD_CLOSED).
  */
 export async function discardStatement(db: Db, member: MemberContext, raw: unknown): Promise<Result<null>> {
   const parsed = discardStatementInput.safeParse(raw);
@@ -216,10 +219,34 @@ export async function discardStatement(db: Db, member: MemberContext, raw: unkno
       const importIds = imports.map((row) => row.id);
       await tx.exception.deleteMany({ where: { orgId: member.orgId, importId: { in: importIds } } });
       await tx.statementLine.deleteMany({ where: { orgId: member.orgId, importId: { in: importIds } } });
+      const dependants = await importsRepeating(tx, member.orgId, importIds);
+      await tx.statementLine.deleteMany({ where: { orgId: member.orgId, importId: { in: importIds } } });
       await tx.statementImport.updateMany({ where: { id: { in: importIds } }, data: { status: "discarded" } });
       await tx.statementFile.update({ where: { id: fileId }, data: { status: "discarded" }, select: { id: true } });
+      for (const importId of dependants) {
+        await matchImport(tx, member.orgId, importId, () => Promise.resolve());
+      }
       await recordAudit(tx, member, { action: "statement.discard", subjectType: "statement_file", subjectId: fileId, detail: { imports: importIds.length } });
       return ok(null);
-    }),
+    }, JOB_TX_LIMITS),
   );
+}
+
+/** Matched imports of open months with lines flagged as duplicates of the given imports' lines, oldest first. */
+async function importsRepeating(tx: Tx, orgId: string, importIds: string[]): Promise<string[]> {
+  if (importIds.length === 0) {
+    return [];
+  }
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT i.id::text AS id
+    FROM public.statement_imports i
+    WHERE i.org_id = ${orgId}::uuid AND i.status IN ('matching', 'ready') AND i.id <> ALL(${importIds}::uuid[])
+      -- A closed month is final (ADR 0010); its lines are not re-matched.
+      AND NOT EXISTS (SELECT 1 FROM public.periods p WHERE p.org_id = i.org_id AND p.month = i.period AND p.status = 'closed')
+      AND EXISTS (SELECT 1 FROM public.statement_lines l
+                  WHERE l.import_id = i.id AND l.match_status = 'ignored'
+                    AND l.match_reason ->> 'step' = 'duplicate'
+                    AND (l.match_reason ->> 'duplicateOfImportId')::uuid = ANY(${importIds}::uuid[]))
+    ORDER BY i.created_at, i.id`;
+  return rows.map((row) => row.id);
 }
