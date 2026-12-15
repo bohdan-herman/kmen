@@ -241,9 +241,11 @@ describe("sign-in, session and sign-out", () => {
 
   it("limits sign-in attempts per IP in the database (T-AUTH-01)", async () => {
     const ip = nextIp();
+    // A fresh address, so the per-account limit (kept in the same table) has no earlier attempts.
+    const email = `nobody-${randomUUID()}@example.com`;
     const statuses: number[] = [];
     for (let i = 0; i < 5; i += 1) {
-      statuses.push((await call(auth, "/sign-in/email", { body: { email: "nobody@example.com", password: "nesprávné heslo" }, ip })).status);
+      statuses.push((await call(auth, "/sign-in/email", { body: { email, password: "nesprávné heslo" }, ip })).status);
     }
     expect(statuses.slice(0, 3)).toEqual([401, 401, 401]);
     expect(statuses.slice(3)).toEqual([429, 429]);

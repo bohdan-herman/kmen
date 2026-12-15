@@ -94,9 +94,12 @@ test.describe("sign-in and sign-out", () => {
   });
 
   test("counts down after too many attempts from one client", async ({ page }) => {
+    // A fresh address: the per-account limit (10 per 10 min, kept in the database) must not
+    // carry attempts over from an earlier run or the other project.
+    const email = uniqueEmail("nobody");
     await page.goto("/sign-in");
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      await page.getByLabel("E-mail").fill("nobody@example.com");
+      await page.getByLabel("E-mail").fill(email);
       await page.getByLabel("Heslo", { exact: true }).fill("nesprávné heslo 1");
       await page.getByRole("button", { name: "Přihlásit se" }).click();
       await expect(page.getByRole("button", { name: "Přihlásit se" })).not.toHaveAttribute("aria-busy", "true");
