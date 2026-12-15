@@ -337,6 +337,18 @@ describe("sign-in attempts per account (SEC-11)", () => {
     expect(Number(right.headers.get("retry-after"))).toBeGreaterThan(500);
   });
 
+  it("refuses a sign-in body the limit cannot read before the password check (SEC-11 re-check)", async () => {
+    const { email } = await signUp();
+    const send = async (contentType: string, body: string) => {
+      const request = new Request(`${ORIGIN}/api/auth/sign-in/email`, { method: "POST", headers: { "content-type": contentType, origin: ORIGIN, "cf-connecting-ip": nextIp() }, body });
+      return (await handleAuthRequest(request, { auth, rateLimit: allowAll, accountLimit: accountLimit(app), appUrl: ORIGIN })).status;
+    };
+    const password = "kůň skáče přes 3 ploty";
+    expect(await send("text/plain", JSON.stringify({ email, password }))).toBe(400);
+    expect(await send("application/x-www-form-urlencoded", new URLSearchParams([["email", "jiny@example.com"], ["email", email], ["password", password]]).toString())).toBe(400);
+    expect(await send("application/x-www-form-urlencoded", new URLSearchParams({ email, password }).toString())).toBe(200);
+  });
+
   it("starts a new window after ten minutes", async () => {
     let now = Date.UTC(2026, 11, 14, 9, 0);
     const limit = accountLimit(app, () => now);

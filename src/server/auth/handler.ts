@@ -37,13 +37,39 @@ export async function handleAuthRequest(request: Request, deps: AuthHandlerDepen
       );
     }
     if (new URL(request.url).pathname === "/api/auth/sign-in/email") {
-      const email = signInEmailOf(await request.clone().json().catch(() => null));
-      const verdict = email === null ? null : await deps.accountLimit(email);
-      if (verdict !== null && !verdict.allowed) {
-        log.warn("auth.account_rate_limited", { route: "/api/auth/sign-in/email", status: 429 });
-        return Response.json({ code: "RATE_LIMITED" }, { status: 429, headers: { ...NO_STORE, "Retry-After": String(verdict.retryAfterSeconds) } });
-      }
+      return signInWithAccountLimit(request, deps);
     }
+  }
+  return deps.auth.handler(request);
+}
+
+/**
+ * The e-mail of a sign-in body in either encoding Better Auth accepts. Null
+ * for anything else (another media type, no e-mail, the e-mail twice in a
+ * form), which is refused: a body the limit cannot read must not reach the
+ * password check (SEC-11 re-check).
+ */
+async function signInEmailFrom(request: Request): Promise<string | null> {
+  const mediaType = (request.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
+  if (mediaType === "application/json") {
+    return signInEmailOf(await request.clone().json().catch(() => null));
+  }
+  if (mediaType === "application/x-www-form-urlencoded") {
+    const emails = new URLSearchParams(await request.clone().text()).getAll("email");
+    return emails.length === 1 ? signInEmailOf({ email: emails[0] }) : null;
+  }
+  return null;
+}
+
+async function signInWithAccountLimit(request: Request, deps: AuthHandlerDependencies): Promise<Response> {
+  const email = await signInEmailFrom(request);
+  if (email === null) {
+    return Response.json({ code: "VALIDATION" }, { status: 400, headers: NO_STORE });
+  }
+  const verdict = await deps.accountLimit(email);
+  if (!verdict.allowed) {
+    log.warn("auth.account_rate_limited", { route: "/api/auth/sign-in/email", status: 429 });
+    return Response.json({ code: "RATE_LIMITED" }, { status: 429, headers: { ...NO_STORE, "Retry-After": String(verdict.retryAfterSeconds) } });
   }
   return deps.auth.handler(request);
 }
