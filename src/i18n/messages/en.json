@@ -837,7 +837,7 @@
       "undo": "Undo",
       "resolved": "Done: {count, plural, one {# exception} other {# exceptions}} — {resolution}.",
       "conflict": "{name} changed {count, plural, one {# exception} other {# exceptions}} in the meantime. We put them back; the other {done} are resolved.",
-      "conflictAnon": "Someone changed {count, plural, one {# exception} other {# exceptions}} in the meantime. We put them back; the other {done} are resolved.",
+      "conflictAnon": "{count, plural, one {# exception} other {# exceptions}} changed in the meantime (re-matching). We put them back; the others are resolved.",
       "undone": "Undone: {count, plural, one {# exception is} other {# exceptions are}} open again.",
       "assigned": "Done: {count} assigned.",
       "snoozed": "Done: {count} snoozed until {date}.",

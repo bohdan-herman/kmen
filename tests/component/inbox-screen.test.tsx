@@ -271,6 +271,20 @@ describe("InboxScreen", () => {
     expect(rowElement(1)).toHaveAttribute("aria-selected", "false");
   });
 
+  it("says a conflict nobody signed was the re-matching (M9 re-check R5)", async () => {
+    renderInbox(
+      inbox([group("missing_payment", MISSING)]),
+      actions({
+        resolve: vi.fn(async () => ({
+          ok: true as const,
+          value: { updated: [{ id: id(1), version: 2 }], conflicts: [{ id: id(2), current: { status: "open", version: 2, changedBy: null } }] },
+        })),
+      }),
+    );
+    await userEvent.setup().keyboard("x{Shift>}J{/Shift}c");
+    expect(await screen.findByText("1 výjimka se mezitím změnila (přepárování). Vrátili jsme je; ostatní jsou vyřešené.")).toBeVisible();
+  });
+
   it("rolls back the whole decision when the server refuses it", async () => {
     renderInbox(inbox([group("missing_payment", MISSING)]), actions({ resolve: vi.fn(async () => ({ ok: false as const, code: "PERIOD_CLOSED" as const })) }));
     const user = userEvent.setup();

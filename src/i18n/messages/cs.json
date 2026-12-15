@@ -837,7 +837,7 @@
       "undo": "Zpět",
       "resolved": "Hotovo: {count, plural, one {# výjimka} few {# výjimky} other {# výjimek}} — {resolution}.",
       "conflict": "{count, plural, one {# výjimku} few {# výjimky} other {# výjimek}} mezitím změnil(a) {name}. Vrátili jsme je; ostatních {done} je vyřešeno.",
-      "conflictAnon": "{count, plural, one {# výjimku} few {# výjimky} other {# výjimek}} mezitím někdo změnil. Vrátili jsme je; ostatních {done} je vyřešeno.",
+      "conflictAnon": "{count, plural, one {# výjimka se mezitím změnila} few {# výjimky se mezitím změnily} other {# výjimek se mezitím změnilo}} (přepárování). Vrátili jsme je; ostatní jsou vyřešené.",
       "undone": "Vráceno: {count, plural, one {# výjimka je} few {# výjimky jsou} other {# výjimek je}} znovu otevřeno.",
       "assigned": "Hotovo: přiřazeno {count}.",
       "snoozed": "Hotovo: {count} odloženo do {date}.",
