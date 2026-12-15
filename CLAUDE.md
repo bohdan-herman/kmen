@@ -271,6 +271,10 @@ the milestone recorded · threat items of the milestone closed in
   request URLs never reach Cloudflare's log store; only our allowlisted `log.*` lines do.
 - LIKE searches go through `likeLiteral()` (`src/server/search/text.ts`) and names
   compare folded (`foldCzech`); Prisma's `contains` does not escape `%` and `_`.
+- A renewal notice is overdue only until its arrival date (`notice_deadline`);
+  after it the item is *Zmeškané* (`isMissed` in `features/deadlines/grouping.ts`),
+  never counted as overdue. The payout day is listed only once the org has a
+  non-house advisor and a period.
 - Clawback expectations leave the deadlines when the month they were due in is
   closed; the overview's *Termíny tento týden* counts today–Sunday only and
   *Chybějící provize* = open, awake missing payments (the inbox's *chybí*).

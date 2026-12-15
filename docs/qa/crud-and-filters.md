@@ -617,3 +617,19 @@ list's own items (open or snooze ended, due from today to Sunday).
 - **O-11:** deleting the newest unused template version lets the next save take its number again (v2 deleted → the next save is v2). Nothing referred to the deleted version, but the audit log then has two different `template.save`/`template.delete` events for "version 2".
 - **O-12:** `getInbox(…).missingMinor` is `-0` when nothing is missing. The toolbar compares it with `=== 0` and hides it, so nothing shows; any other consumer that formats it would print "−0,00 Kč".
 - **O-13:** the quotas count files in the `uploading` state. An upload abandoned before its bytes arrive keeps a slot (100 in a sandbox) until the file is discarded; the library lists such files (status `uploading`), and a manager can discard them there.
+
+## Fix pass after the re-run (2026-12-15)
+
+All five new bugs are fixed on `feat/build`; no QA test was edited. The QA
+suite on `kmen_qa` (after `migrate deploy` and
+`scripts/db/local-storage-plan.sql`): **16 files, 188 tests, all pass**.
+
+| Bug | Severity | Commit | Fix |
+|---|---|---|---|
+| QA-53 | major | `dc44d20` | Discarding a statement re-matches the open-month imports whose lines were ignored as duplicates of a discarded import, oldest first, in the same transaction |
+| QA-06 | minor | `3ae38a8` | `updateClient` and the inline policy edit answer `FORBIDDEN` for an advisor on a readable colleague's row; the client detail and the policy page hide *Upravit* when the viewer cannot edit |
+| QA-15 | minor | `57a4128` | The inbox filter, the inbox page's `today` and the snooze range check use `todayInPrague()` |
+| QA-43 | minor | `ad3f0e5` | `deadline_actions_insert`: an advisor inserts only for a policy in their own book and without an assignee (with SEC-22) |
+| QA-54 | minor | `b073893` | An identity is retired only when nothing refers to it: no login, invitation, client, policy, split, statement line, exception, payout snapshot, adjustment or deadline action |
+
+O-10 … O-13 stay observations (not filed).
