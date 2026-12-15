@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
@@ -81,13 +81,15 @@ describe("MoreSheet", () => {
     pathname = "/app/o/book";
     const { setTheme } = renderSheet();
     await user.click(screen.getByRole("button", { name: "Více" }));
-    expect(screen.getByRole("button", { name: "Podle systému" })).toHaveAttribute("aria-pressed", "true");
+    // Short labels that fit three columns at 375 px (M9 re-check R1).
+    expect(within(screen.getByRole("group", { name: "Motiv" })).getAllByRole("button").map((button) => button.textContent)).toEqual(["Systém", "Světlý", "Tmavý"]);
+    expect(screen.getByRole("button", { name: "Systém" })).toHaveAttribute("aria-pressed", "true");
     await user.click(screen.getByRole("button", { name: "Tmavý" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(screen.getByRole("button", { name: "Tmavý" })).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(setTheme).toHaveBeenCalledTimes(1));
     expect(setTheme.mock.calls[0]?.[0].get("theme")).toBe("dark");
-    await user.click(screen.getByRole("button", { name: "Podle systému" }));
+    await user.click(screen.getByRole("button", { name: "Systém" }));
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 });
