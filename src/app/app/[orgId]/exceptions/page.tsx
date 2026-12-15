@@ -18,6 +18,7 @@ import {
 } from "@/features/matching/server/inbox-actions";
 import { requireMembership } from "@/server/auth/context";
 import { getDb } from "@/server/db/client";
+import { todayInPrague } from "@/shared/calendar-day";
 
 export async function generateMetadata() {
   const t = await getTranslations("Inbox");
@@ -54,7 +55,7 @@ export default async function ExceptionsPage({ params, searchParams }: PageProps
   return (
     <NextIntlClientProvider messages={{ Inbox: messages.Inbox, Lines: messages.Lines }}>
       <h1 className="sr-only">{t("title")}</h1>
-      <InboxScreen orgId={orgId} inbox={inbox.value} query={query} today={new Date().toISOString().slice(0, 10)} actions={ACTIONS} />
+      <InboxScreen orgId={orgId} inbox={inbox.value} query={query} today={todayInPrague()} actions={ACTIONS} />
     </NextIntlClientProvider>
   );
 }

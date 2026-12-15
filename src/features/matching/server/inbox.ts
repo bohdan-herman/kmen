@@ -6,7 +6,7 @@ import type { ExceptionResolution, Prisma, ProductLine } from "@/server/db/gener
 import { type Tx, withUserTx } from "@/server/db/tx";
 import { fail, ok, type Result } from "@/server/errors";
 import { foldCzech, likeLiteral } from "@/server/search/text";
-import { todayInPrague } from "@/shared/calendar-day";
+import { dateOf, todayInPrague } from "@/shared/calendar-day";
 import { type NormalizationRule } from "@/shared/policy-key";
 
 import { EXCEPTION_KINDS, groupPageInput, type InboxExceptionKind, type InboxQuery, ruleSchema } from "../schemas";
@@ -171,7 +171,8 @@ export async function inboxSearch(tx: Tx, q: string | undefined): Promise<InboxS
 
 /** The filters of the query as a `where` on open, awake exceptions of the period. */
 export function inboxWhere(member: MemberContext, period: string, query: InboxQuery, search: InboxSearch | null): Prisma.ExceptionWhereInput {
-  const today = new Date(new Date().toISOString().slice(0, 10));
+  // "Today" is the day in Prague, as on the overview (QA-15).
+  const today = dateOf(todayInPrague());
   const assignee = query.assignee === "me" ? member.userId : query.assignee === "none" ? null : query.assignee;
   return {
     orgId: member.orgId,

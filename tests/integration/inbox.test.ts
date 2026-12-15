@@ -300,6 +300,8 @@ describe("assign and snooze", () => {
     const today = new Date("2026-12-09T10:00:00Z");
     expect(await snoozeExceptions(h.db(), manager(), { orgId: h.world().orgX, ids: [created.id], until: "2026-12-09" }, today)).toEqual({ ok: false, code: "VALIDATION", fieldErrors: { until: ["out_of_range"] } });
     expect(await snoozeExceptions(h.db(), manager(), { orgId: h.world().orgX, ids: [created.id], until: "2027-04-01" }, today)).toEqual({ ok: false, code: "VALIDATION", fieldErrors: { until: ["out_of_range"] } });
+    // 00:30 in Prague on 16 December: "tomorrow" is the 17th, not the 16th (QA-15).
+    expect(await snoozeExceptions(h.db(), manager(), { orgId: h.world().orgX, ids: [created.id], until: "2026-12-16" }, new Date("2026-12-15T23:30:00Z"))).toEqual({ ok: false, code: "VALIDATION", fieldErrors: { until: ["out_of_range"] } });
     expect(await snoozeExceptions(h.db(), manager(), { orgId: h.world().orgX, ids: [created.id], until: "2099-01-01" }, new Date("2098-12-31T00:00:00Z"))).toEqual({ ok: true, value: [{ id: created.id, version: 3 }] });
     const awake = await getInbox(h.db(), manager(), { period: "2025-08" });
     const snoozed = await getInbox(h.db(), manager(), { period: "2025-08", snoozed: "1" });

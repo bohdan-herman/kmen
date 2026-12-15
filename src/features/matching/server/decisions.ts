@@ -9,6 +9,7 @@ import { fail, guarded, ok, type Result } from "@/server/errors";
 import type { JobMessage } from "@/server/jobs/messages";
 import { enqueueJob } from "@/server/jobs/runs";
 import { foldCzech, likeLiteral } from "@/server/search/text";
+import { todayInPrague } from "@/shared/calendar-day";
 import { canonicalKey } from "@/shared/policy-key";
 
 import {
@@ -196,7 +197,7 @@ export async function snoozeExceptions(db: Db, member: MemberContext, input: unk
   }
   const { ids, until } = parsed.data;
   if (until !== null) {
-    const days = (Date.parse(`${until}T00:00:00Z`) - Date.parse(`${today.toISOString().slice(0, 10)}T00:00:00Z`)) / 86_400_000;
+    const days = (Date.parse(`${until}T00:00:00Z`) - Date.parse(`${todayInPrague(today)}T00:00:00Z`)) / 86_400_000;
     if (days < 1 || days > MAX_SNOOZE_DAYS) {
       return fail("VALIDATION", { until: ["out_of_range"] });
     }
