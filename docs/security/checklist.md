@@ -179,6 +179,7 @@ Findings: `docs/security/reviews/M9.md` § Re-check (2026-12-15), status in its
 | ID | Mitigation | Code | Verified by | Status |
 |---|---|---|---|---|
 | T-DOS-02 (SEC-25) | Quotas sized to the 1 GiB plan: standard organisation 1,000 files / 200 MiB / 50,000 lines; 3 standard organisations and 100,000 lines per user; new imports outside the demo refused above 80 % of the plan (worst case 4,400 B per declared line) | migration `20261215090000_storage_quotas`, ADR 0022, `scripts/db/local-storage-plan.sql` | `recheck-sec-25-quota-sizing.test.ts`; `quotas.test.ts` › per user, global storage guard; `tests/qa/quotas.test.ts` | done |
+| T-AI-05 (SEC-24) | AI usage rows outlive their organisation (`org_id` set to NULL), so the per-user daily cap and the monthly budget keep counting them | migration `20261215100000_ai_usage_outlives_org` | `recheck-sec-24-ai-usage-survives-org-deletion.test.ts` | done |
 
 ## Observations from M3 (for the architecture owner)
 

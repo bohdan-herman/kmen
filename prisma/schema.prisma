@@ -1134,19 +1134,20 @@ model AuditEvent {
 
 /// Token usage and cost per AI call (ADR 0012). Budget checks sum this table.
 model AiUsage {
-  id              String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  orgId           String       @map("org_id") @db.Uuid
-  userId          String       @map("user_id") @db.Uuid
+  id              String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Null once the organisation is deleted: usage stays counted by the caps (SEC-24).
+  orgId           String?       @map("org_id") @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
   feature         String
   model           String
-  inputTokens     Int          @map("input_tokens")
-  outputTokens    Int          @map("output_tokens")
-  cacheReadTokens Int          @default(0) @map("cache_read_tokens")
-  costMicroUsd    BigInt       @map("cost_micro_usd")
-  stopReason      String       @map("stop_reason")
-  latencyMs       Int          @map("latency_ms")
-  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  inputTokens     Int           @map("input_tokens")
+  outputTokens    Int           @map("output_tokens")
+  cacheReadTokens Int           @default(0) @map("cache_read_tokens")
+  costMicroUsd    BigInt        @map("cost_micro_usd")
+  stopReason      String        @map("stop_reason")
+  latencyMs       Int           @map("latency_ms")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  org             Organization? @relation(fields: [orgId], references: [id], onDelete: SetNull)
 
   @@index([orgId, createdAt])
   @@index([createdAt])
