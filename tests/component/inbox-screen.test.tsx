@@ -269,7 +269,9 @@ describe("InboxScreen", () => {
     expect(given.resolve).toHaveBeenCalledWith({ orgId: ORG, items: [{ id: id(1), version: 1 }], resolution: "accepted_difference" });
   });
 
-  it("disables bulk actions over 1,000 selected items", async () => {
+  // 1,001 rendered rows: about 2.5 s in jsdom on its own, past the default 5 s
+  // when every test file runs at once on a loaded machine.
+  it("disables bulk actions over 1,000 selected items", { timeout: 15_000 }, async () => {
     const many = Array.from({ length: 1_001 }, (_, index) => row(index + 10, "missing_payment"));
     renderInbox(inbox([group("missing_payment", many)]));
     const user = userEvent.setup();
