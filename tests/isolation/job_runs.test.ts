@@ -22,7 +22,8 @@ describeTableIsolation("job_runs", {
       tx.jobRun.create({
         data: { orgId: s.orgId, type: "match_import", idempotencyKey: `test:${randomUUID()}`, actorUserId: s.userId, payload: {} },
       }),
-    allowed: ["owner", "manager", "advisorA", "advisorB"],
+    // Every job is started by an owner or a manager (SEC-08 follow-up).
+    allowed: ["owner", "manager"],
   },
 });
 
@@ -33,5 +34,15 @@ describe("job_runs — an actor cannot hand a job to someone else (SEC-08)", () 
     const { advisorX, advisorBX, orgX } = h.world();
     const outcome = await h.attempt(advisorX, orgX, (tx) => tx.jobRun.updateMany({ where: { id: h.seed().jobRuns.xA }, data: { actorUserId: advisorBX } }));
     expect(outcome.ok === false && isPermissionDenied(outcome.error)).toBe(true);
+  });
+});
+
+describe("job_runs — the owning columns of a job are fixed for its actor (SEC-08)", () => {
+  it("refuses an advisor retargeting their own job (type, subject, idempotency key) in SQL, which RLS alone allows", async () => {
+    const { advisorX, orgX } = h.world();
+    for (const data of [{ type: "seed_sandbox" as const }, { subjectId: orgX }, { idempotencyKey: "test:retargeted" }]) {
+      const outcome = await h.attempt(advisorX, orgX, (tx) => tx.jobRun.updateMany({ where: { id: h.seed().jobRuns.xA }, data }));
+      expect(outcome.ok === false && isPermissionDenied(outcome.error)).toBe(true);
+    }
   });
 });
