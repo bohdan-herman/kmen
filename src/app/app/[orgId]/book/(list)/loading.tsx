@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
+import { NewPolicyLink } from "@/features/book/components/new-policy-link";
 import { ColdStartHint } from "@/shared/ui/cold-start-hint";
 import { SkeletonBlock } from "@/shared/ui/skeleton";
 import { buttonClasses, ICON, INPUT_CLASSES } from "@/shared/ui/styles";
@@ -13,8 +13,8 @@ const CELL_WIDTHS = ["w-32", "w-48", "w-28", "w-32", "w-28", "w-24", "w-20", "w-
  * and *Nová smlouva* where they will be (M9 review n9) — then 12 rows with
  * the column widths. Search waits for the page; *Nová smlouva* works.
  */
-export default async function BookLoading({ params }: { params: Promise<{ orgId: string }> }) {
-  const [{ orgId }, t, tb] = await Promise.all([params, getTranslations("Common"), getTranslations("Book")]);
+export default async function BookLoading() {
+  const [t, tb] = await Promise.all([getTranslations("Common"), getTranslations("Book")]);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3">
@@ -25,9 +25,7 @@ export default async function BookLoading({ params }: { params: Promise<{ orgId:
             <Search size={16} {...ICON} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-fg-subtle" />
             <input type="search" disabled aria-label={tb("search")} placeholder={tb("searchPlaceholder")} className={`${INPUT_CLASSES} pl-8`} />
           </div>
-          <Link href={`/app/${orgId}/book/new`} className={`${buttonClasses("primary")} md:ml-auto`}>
-            {tb("newPolicy")}
-          </Link>
+          <NewPolicyLink label={tb("newPolicy")} className={`${buttonClasses("primary")} md:ml-auto`} />
         </div>
       </div>
       <div className="flex animate-appear-delayed flex-col gap-4" role="status" aria-label={t("loading")}>
