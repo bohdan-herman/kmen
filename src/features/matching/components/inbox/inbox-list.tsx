@@ -166,7 +166,8 @@ export function InboxList(props: InboxListProps) {
                     {isCollapsed ? <ChevronRight size={16} {...ICON} /> : <ChevronDown size={16} {...ICON} />}
                   </button>
                   <Icon size={16} {...ICON} className="hidden shrink-0 text-fg-muted md:block" />
-                  <span className="min-w-0 truncate text-sm font-medium text-fg">
+                  {/* 80 px (about 10 characters) of the title stay before it truncates (M9 re-check m5). */}
+                  <span className="min-w-20 truncate text-sm font-medium text-fg">
                     <GroupTitle entry={entry} />
                   </span>
                   <span className="shrink-0 text-sm text-fg-subtle tabular-nums" data-testid="group-count">
@@ -179,7 +180,7 @@ export function InboxList(props: InboxListProps) {
                         : t("groupDelta", { amount: formatMoneyMinor(group.moneyMinor, locale) })}
                     </span>
                   )}
-                  {group.kind === "missing_payment" && entry === firstMissing ? <ClaimsMenu claims={props.claims} href={props.claimsHref} /> : null}
+                  {group.kind === "missing_payment" && entry === firstMissing ? <ClaimsMenu claims={props.claims} href={props.claimsHref} iconOnly /> : null}
                 </div>
                 {group.rule === null ? null : (
                   <div className="flex items-center gap-3 px-3 pb-2.5 pl-9 md:px-4 md:pl-10">

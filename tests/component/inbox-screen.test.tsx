@@ -464,4 +464,19 @@ describe("InboxScreen phone header (M9 review M10)", () => {
     expect(header.getByRole("button", { name: /Exportovat reklamaci/ })).toBeVisible();
     expect(screen.getAllByRole("button", { name: /Exportovat reklamaci/ })).toHaveLength(1);
   });
+
+  it("keeps the group title readable: the export is an icon button with a tooltip (M9 re-check m5)", async () => {
+    const user = userEvent.setup();
+    renderInbox(inbox([group("missing_payment", MISSING)], { claims: [{ insurerId: INSURER, insurerCode: "VLT", count: 3 }] }));
+    const header = within(screen.getByTestId("inbox-group"));
+    const button = header.getByRole("button", { name: "Exportovat reklamaci (CSV)" });
+    expect(button).toHaveTextContent("");
+    expect(header.getByText(/Chybějící platby/).closest("span.truncate")).toHaveClass("min-w-20");
+    // Keyboard focus opens it at once (03 §15).
+    button.focus();
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(button).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Exportovat reklamaci (CSV)");
+  });
 });
