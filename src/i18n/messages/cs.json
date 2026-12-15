@@ -1482,6 +1482,7 @@
       "thisWeek": "Tento týden · {from} – {to}",
       "nextWeek": "Příští týden",
       "later": "Později",
+      "missed": "Zmeškané",
       "snoozed": "Odložené",
       "done": "Hotové tento měsíc"
     },
@@ -1489,7 +1490,8 @@
       "today": "dnes",
       "tomorrow": "zítra",
       "inDays": "za {count, plural, one {# den} few {# dny} other {# dní}}",
-      "overdue": "po termínu {count, plural, one {# den} few {# dny} other {# dní}}"
+      "overdue": "po termínu {count, plural, one {# den} few {# dny} other {# dní}}",
+      "missed": "zmeškáno"
     },
     "sentences": {
       "renewal": "Odeslat výpověď: {client}",
@@ -1499,6 +1501,9 @@
       "payout": "Výplata poradcům za {month}"
     },
     "mustArrive": "výpověď musí dorazit do {date}",
+    "missedHint": "Výpověď už nestihne dorazit — smlouva se prodlouží {date}.",
+    "missedShow": "Zobrazit zmeškané",
+    "missedHide": "Skrýt zmeškané",
     "clawbackHint": "smlouva skončila, storno ve výpisu zatím není",
     "assignedTo": "přiřazeno: {name}",
     "snoozedUntil": "odloženo do {date}",

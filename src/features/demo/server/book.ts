@@ -4,6 +4,7 @@ import { noticeDatesFor } from "@/features/legal/server/rules";
 import { recordAudit } from "@/server/audit";
 import type { MemberContext } from "@/server/auth/context";
 import type { Tx } from "@/server/db/tx";
+import { todayInPrague } from "@/shared/calendar-day";
 
 import { addMonths, type DemoBook, insurancePeriod } from "../seed/brokerage";
 import { INSURERS } from "../seed/insurers";
@@ -14,12 +15,17 @@ import { RULES, TEMPLATES } from "../seed/templates";
  * job's actor under RLS: insurers with their mapping templates and rules,
  * agreements, advisors (reusing those that already exist by name) with their
  * payout splits, clients and policies with their current insurance period and
- * notice dates (legal_rules). Returns
+ * notice dates (legal_rules), and most renewal notices whose send-by date
+ * has passed already marked done — a working office has sent them (R2).
+ * Returns
  * false when the organisation already has insurers — a redelivered stage
  * never seeds twice.
  */
 
 const BATCH = 1_000;
+
+/** Every eighth past renewal notice stays open, so the demo shows a handful of overdue and missed ones, not hundreds. */
+const OPEN_PAST_RENEWAL_EVERY = 8;
 
 /** Advisor payout shares (basis points of the commission); the house accounts pay out nothing. */
 const SPLITS: Readonly<Record<string, number>> = {
@@ -39,7 +45,7 @@ async function inBatches<T>(rows: readonly T[], write: (batch: T[]) => Promise<u
   }
 }
 
-export async function insertBook(tx: Tx, member: MemberContext, book: DemoBook): Promise<boolean> {
+export async function insertBook(tx: Tx, member: MemberContext, book: DemoBook, today = todayInPrague()): Promise<boolean> {
   const orgId = member.orgId;
   if ((await tx.insurer.count({ where: { orgId } })) > 0) {
     return false;
@@ -125,6 +131,7 @@ export async function insertBook(tx: Tx, member: MemberContext, book: DemoBook):
     const period = insurancePeriod(policy.start, policy.end ?? reference);
     const notice = policy.end === null ? await noticeFor(period.end, policy.termKind === "indefinite" ? "CZ-OZ-2807" : "CZ-OZ-2803-2") : null;
     policies.push({
+      id: crypto.randomUUID(),
       orgId,
       clientId: clientIds[policy.client] ?? "",
       insurerId: insurerIds.get(policy.code) ?? "",
@@ -147,6 +154,7 @@ export async function insertBook(tx: Tx, member: MemberContext, book: DemoBook):
     });
   }
   await inBatches(policies, (data) => tx.policy.createMany({ data }));
+  await inBatches(pastRenewalsDone(policies, member, today), (data) => tx.deadlineAction.createMany({ data }));
   await recordAudit(tx, member, {
     action: "demo.seed_book",
     subjectType: "organization",
@@ -154,4 +162,37 @@ export async function insertBook(tx: Tx, member: MemberContext, book: DemoBook):
     detail: { policies: book.policies.length, clients: book.clients.length, anchor: book.options.anchor },
   });
   return true;
+}
+
+interface SeededPolicy {
+  id: string;
+  orgId: string;
+  advisorId: string;
+  status: "active" | "ended";
+  currentPeriodEnd: Date;
+  sendByDate: Date | null;
+}
+
+/** Done actions for the renewals whose send-by date is before `today`, except every eighth (by send-by date). */
+function pastRenewalsDone(policies: readonly SeededPolicy[], member: MemberContext, today: string) {
+  const past = policies
+    .filter((policy) => policy.status === "active" && policy.sendByDate !== null && policy.sendByDate < date(today))
+    .toSorted((a, b) => (a.sendByDate?.getTime() ?? 0) - (b.sendByDate?.getTime() ?? 0) || a.id.localeCompare(b.id));
+  return past.flatMap((policy, index) =>
+    index % OPEN_PAST_RENEWAL_EVERY === OPEN_PAST_RENEWAL_EVERY - 1 || policy.sendByDate === null
+      ? []
+      : [
+          {
+            orgId: policy.orgId,
+            kind: "renewal_notice" as const,
+            subjectKey: `policy:${policy.id}:${policy.currentPeriodEnd.toISOString().slice(0, 10)}`,
+            dueOn: policy.sendByDate,
+            status: "done" as const,
+            policyId: policy.id,
+            advisorId: policy.advisorId,
+            completedById: member.userId,
+            completedAt: policy.sendByDate,
+          },
+        ],
+  );
 }

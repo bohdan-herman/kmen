@@ -27,6 +27,22 @@ describe("groupDeadlines", () => {
     expect(sections.later.map((entry) => entry.key)).toEqual(["f"]);
   });
 
+  it("moves a renewal whose notice can no longer arrive into missed, never overdue (R2)", () => {
+    const sections = groupDeadlines(
+      [
+        item("late", "2026-12-01", { kind: "renewal_notice", noticeDeadline: "2026-12-09" }),
+        item("missed", "2026-11-20", { kind: "renewal_notice", noticeDeadline: "2026-12-08" }),
+        item("statement", "2026-11-20", { kind: "statement_overdue", noticeDeadline: null }),
+        item("missed-done", "2026-11-20", { kind: "renewal_notice", noticeDeadline: "2026-12-01", status: "done" }),
+      ],
+      TODAY,
+    );
+    // The notice may still arrive today: overdue. A day later it cannot: missed.
+    expect(sections.overdue.map((entry) => entry.key)).toEqual(["statement", "late"]);
+    expect(sections.missed.map((entry) => entry.key)).toEqual(["missed"]);
+    expect(sections.done.map((entry) => entry.key)).toEqual(["missed-done"]);
+  });
+
   it("keeps done and snoozed apart; an expired snooze is open again; dismissed disappears", () => {
     const sections = groupDeadlines(
       [

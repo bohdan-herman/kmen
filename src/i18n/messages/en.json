@@ -1482,6 +1482,7 @@
       "thisWeek": "This week · {from} – {to}",
       "nextWeek": "Next week",
       "later": "Later",
+      "missed": "Missed",
       "snoozed": "Snoozed",
       "done": "Done this month"
     },
@@ -1489,7 +1490,8 @@
       "today": "today",
       "tomorrow": "tomorrow",
       "inDays": "in {count, plural, one {# day} other {# days}}",
-      "overdue": "{count, plural, one {# day} other {# days}} late"
+      "overdue": "{count, plural, one {# day} other {# days}} late",
+      "missed": "missed"
     },
     "sentences": {
       "renewal": "Send notice: {client}",
@@ -1499,6 +1501,9 @@
       "payout": "Advisor payout for {month}"
     },
     "mustArrive": "notice must arrive by {date}",
+    "missedHint": "The notice can no longer arrive in time — the policy renews on {date}.",
+    "missedShow": "Show missed",
+    "missedHide": "Hide missed",
     "clawbackHint": "the policy ended; no clawback in a statement yet",
     "assignedTo": "assigned: {name}",
     "snoozedUntil": "snoozed until {date}",

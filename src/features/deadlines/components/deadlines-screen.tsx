@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronRight, CircleAlert, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleAlert, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -27,7 +27,7 @@ interface Message {
   undo?: () => void;
 }
 
-type SectionId = "overdue" | "week" | "next" | "later" | "snoozed" | "done";
+type SectionId = "overdue" | "week" | "next" | "later" | "missed" | "snoozed" | "done";
 
 /**
  * Deadlines (04-screens §10, US-50): overdue, this week day by day, next
@@ -69,6 +69,7 @@ export function DeadlinesScreen({
   const [message, setMessage] = useState<Message | null>(null);
   const [shown, setShown] = useState<Partial<Record<SectionId, number>>>({});
   const [overdueOpen, setOverdueOpen] = useState(showOverdue);
+  const [missedOpen, setMissedOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   useEffect(() => {
     if (message === null || message.tone === "error") {
@@ -153,10 +154,11 @@ export function DeadlinesScreen({
     week: takeFromGroups(sections.thisWeek, limit("week")),
     next: sections.nextWeek.slice(0, limit("next")),
     later: sections.later.slice(0, limit("later")),
+    missed: missedOpen ? sections.missed.slice(0, limit("missed")) : [],
     snoozed: sections.snoozed.slice(0, limit("snoozed")),
     done: sections.done.slice(0, limit("done")),
   };
-  const order = [...visible.overdue, ...visible.week.flatMap((group) => group.items), ...visible.next, ...visible.later, ...visible.snoozed, ...visible.done].map((item) => item.key);
+  const order = [...visible.overdue, ...visible.week.flatMap((group) => group.items), ...visible.next, ...visible.later, ...visible.missed, ...visible.snoozed, ...visible.done].map((item) => item.key);
   const activeKey = focusKey ?? order[0] ?? null;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement || event.metaKey || event.ctrlKey || event.altKey) {
@@ -337,6 +339,22 @@ export function DeadlinesScreen({
           </section>
           {section("next", t("sections.nextWeek"), sections.nextWeek)}
           {section("later", t("sections.later"), sections.later, { paged: true })}
+          {sections.missed.length === 0 ? null : (
+            <section aria-labelledby={`${uid}-missed`} className="flex flex-col gap-1">
+              <h2 id={`${uid}-missed`} className="text-sm font-semibold text-fg-muted">
+                <button type="button" aria-expanded={missedOpen} onClick={() => setMissedOpen((open) => !open)} className={`${buttonClasses("ghost", "sm")} -ml-2 font-semibold pointer-coarse:h-(--k-control-lg)`}>
+                  {missedOpen ? <ChevronDown size={16} {...ICON} /> : <ChevronRight size={16} {...ICON} />}
+                  {t("sections.missed")} ({sections.missed.length})
+                </button>
+              </h2>
+              {missedOpen ? (
+                <>
+                  <ul className="flex flex-col gap-2 md:gap-0">{visible.missed.map(row)}</ul>
+                  {more("missed", sections.missed.length)}
+                </>
+              ) : null}
+            </section>
+          )}
           {section("snoozed", t("sections.snoozed"), sections.snoozed, { quiet: true })}
           {section("done", t("sections.done"), sections.done, { quiet: true })}
         </>

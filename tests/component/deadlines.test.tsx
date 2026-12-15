@@ -36,6 +36,7 @@ function renewal(extra: Partial<DeadlineItemDto> = {}): DeadlineItemDto {
     insurerName: "Lipová",
     productLine: "motor_liability",
     noticeDeadline: "2026-12-17",
+    renewsOn: "2027-01-24",
     month: null,
     citation: {
       rule: {
@@ -155,6 +156,19 @@ describe("DeadlinesScreen", () => {
     await user.click(summary);
     expect(overdue).not.toHaveClass("hidden");
     expect(screen.queryByRole("button", { name: /^Po termínu 2/ })).toBeNull();
+  });
+
+  it("keeps missed renewals in a quiet collapsed Zmeškané section, out of Po termínu (R2)", async () => {
+    const user = userEvent.setup();
+    screenWith([renewal({ key: "m1", dueOn: "2026-11-20", noticeDeadline: "2026-12-01", renewsOn: "2027-01-15" }), renewal()]);
+    expect(screen.queryByRole("heading", { name: /^Po termínu/ })).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Zmeškané (1)" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText(/Výpověď už nestihne dorazit/)).toBeNull();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Výpověď už nestihne dorazit — smlouva se prodlouží 15. 1. 2027.")).toBeInTheDocument();
+    expect(screen.getByText("zmeškáno")).toBeInTheDocument();
   });
 
   it("keeps the filters in a Filtry sheet on phones and counts the active ones", async () => {

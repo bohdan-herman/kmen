@@ -12,7 +12,7 @@ import { formatDate } from "@/shared/format";
 import { MenuEntry, MenuPopover } from "@/shared/ui/menu";
 import { buttonClasses, ICON } from "@/shared/ui/styles";
 
-import { daysUntil, effectiveStatus } from "../grouping";
+import { daysUntil, effectiveStatus, isMissed } from "../grouping";
 import type { DeadlineItemDto } from "../server/deadlines";
 
 export type RowAction = { op: "done" } | { op: "reopen" } | { op: "snooze"; until: string } | { op: "snooze-custom" } | { op: "assign" } | { op: "note" };
@@ -53,8 +53,10 @@ export function DeadlineRow({
   const weekday = new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", { weekday: "short", timeZone: "UTC" }).format(dateOf(item.dueOn));
   const status = effectiveStatus(item, today);
   const until = daysUntil(item.dueOn, today);
-  const relative = until < 0 ? t("relative.overdue", { count: -until }) : until === 0 ? t("relative.today") : until === 1 ? t("relative.tomorrow") : t("relative.inDays", { count: until });
-  const tone = status !== "open" ? "text-fg-muted" : until < 0 ? "text-danger-text" : until <= 3 ? "text-warning-text" : "text-fg-muted";
+  // A renewal past the day its notice must arrive is missed (R2): quiet, never "overdue".
+  const missed = status === "open" && isMissed(item, today);
+  const relative = missed ? t("relative.missed") : until < 0 ? t("relative.overdue", { count: -until }) : until === 0 ? t("relative.today") : until === 1 ? t("relative.tomorrow") : t("relative.inDays", { count: until });
+  const tone = status !== "open" || missed ? "text-fg-muted" : until < 0 ? "text-danger-text" : until <= 3 ? "text-warning-text" : "text-fg-muted";
   const Icon = KIND_ICON[item.kind];
   const month = item.month === null ? "" : new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(dateOf(`${item.month}-01`));
   const product = item.productLine === null ? "" : tb(`products.${item.productLine}`);
@@ -75,7 +77,7 @@ export function DeadlineRow({
     item.policyNumber,
     item.insurerName,
     product === "" ? null : product,
-    item.noticeDeadline === null ? null : t("mustArrive", { date: day(item.noticeDeadline) }),
+    item.noticeDeadline === null || missed ? null : t("mustArrive", { date: day(item.noticeDeadline) }),
     item.kind === "clawback_expected" ? t("clawbackHint") : null,
     item.advisorName,
     item.assigneeName === null ? null : t("assignedTo", { name: item.assigneeName }),
@@ -103,6 +105,7 @@ export function DeadlineRow({
           <span className="break-words">{sentence}</span>
         </p>
         {secondary.length === 0 ? null : <p className="text-sm break-words text-fg-muted">{secondary.join(" · ")}</p>}
+        {missed && item.renewsOn !== null ? <p className="text-sm text-fg-muted">{t("missedHint", { date: day(item.renewsOn) })}</p> : null}
         {item.note === null ? null : <p className="text-sm whitespace-pre-line text-fg-muted">„{item.note}“</p>}
         {item.kind === "renewal_notice" && item.citation !== null ? (
           <div>

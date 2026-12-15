@@ -3,8 +3,12 @@ import { daysBetween, weekStart } from "@/shared/calendar-day";
 
 /**
  * Grouping of the deadlines list (04-screens §10, isomorphic): overdue first,
- * then this week day by day, next week, later; snoozed and done in quiet
- * sections at the bottom. A snooze that has run out is open again.
+ * then this week day by day, next week, later; missed, snoozed and done in
+ * quiet sections at the bottom. A snooze that has run out is open again.
+ * A renewal notice is overdue only between its send-by date and the day the
+ * notice must arrive; after that it can no longer stop the renewal, so it is
+ * *missed* — listed quietly and never counted as overdue (product decision
+ * of the design re-check, R2).
  */
 
 export interface Groupable {
@@ -12,6 +16,9 @@ export interface Groupable {
   dueOn: string;
   status: "open" | "done" | "snoozed" | "dismissed";
   snoozedUntil: string | null;
+  kind?: string;
+  /** Renewals: the day the notice must arrive by. */
+  noticeDeadline?: string | null;
 }
 
 export interface DeadlineSections<T extends Groupable> {
@@ -20,6 +27,8 @@ export interface DeadlineSections<T extends Groupable> {
   thisWeek: { day: string; items: T[] }[];
   nextWeek: T[];
   later: T[];
+  /** Renewal notices that can no longer arrive in time (R2). */
+  missed: T[];
   snoozed: T[];
   done: T[];
   /** The first open item after this week, for "Tento týden nic. Nejbližší: …". */
@@ -33,12 +42,17 @@ export function effectiveStatus(item: Groupable, today: string): "open" | "done"
   return item.status;
 }
 
+/** An open renewal whose notice can no longer arrive before the period ends. */
+export function isMissed(item: Groupable, today: string): boolean {
+  return item.kind === "renewal_notice" && item.noticeDeadline != null && item.noticeDeadline < today;
+}
+
 export function groupDeadlines<T extends Groupable>(items: readonly T[], today: string): DeadlineSections<T> {
   const monday = weekStart(today);
   const nextMonday = addDays(monday, 7);
   const afterNext = addDays(monday, 14);
   const byDue = items.toSorted((a, b) => a.dueOn.localeCompare(b.dueOn) || a.key.localeCompare(b.key));
-  const sections: DeadlineSections<T> = { overdue: [], thisWeek: [], nextWeek: [], later: [], snoozed: [], done: [], nearest: null };
+  const sections: DeadlineSections<T> = { overdue: [], thisWeek: [], nextWeek: [], later: [], missed: [], snoozed: [], done: [], nearest: null };
   for (const item of byDue) {
     const status = effectiveStatus(item, today);
     if (status === "dismissed") {
@@ -48,6 +62,8 @@ export function groupDeadlines<T extends Groupable>(items: readonly T[], today: 
       sections.done.push(item);
     } else if (status === "snoozed") {
       sections.snoozed.push(item);
+    } else if (isMissed(item, today)) {
+      sections.missed.push(item);
     } else if (item.dueOn < today) {
       sections.overdue.push(item);
     } else if (item.dueOn < nextMonday) {

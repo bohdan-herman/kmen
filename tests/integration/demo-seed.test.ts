@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { insertBook } from "@/features/demo/server/book";
+import { todayInPrague } from "@/shared/calendar-day";
 import { runSeedSandboxJob } from "@/features/demo/server/jobs";
 import { importDemoStatement } from "@/features/demo/server/statements";
 import { DEMO_SEED } from "@/features/demo/seed/brokerage";
@@ -101,6 +102,15 @@ describe("demo seed", () => {
     expect(await owner.client.count({ where: { orgId } })).toBe(demo.book.clients.length);
     expect(await owner.policy.count({ where: { orgId, status: "active", noticeDeadline: null } })).toBe(0);
   }, 120_000);
+
+  it("marks seven of every eight renewal notices whose send-by date has passed as done (R2)", async () => {
+    const today = todayInPrague();
+    const past = await owner.policy.count({ where: { orgId, status: "active", sendByDate: { lt: new Date(`${today}T00:00:00Z`) } } });
+    const done = await owner.deadlineAction.findMany({ where: { orgId, kind: "renewal_notice" }, select: { status: true, dueOn: true, completedAt: true } });
+    expect(past).toBeGreaterThan(4);
+    expect(done).toHaveLength(past - Math.floor(past / 8));
+    expect(done.every((action) => action.status === "done" && action.dueOn.toISOString().slice(0, 10) < today && action.completedAt?.getTime() === action.dueOn.getTime())).toBe(true);
+  });
 
   it("imports clean history months without a single exception", async () => {
     for (const month of [demo.book.history[0] ?? "", demo.book.history.at(-1) ?? ""]) {

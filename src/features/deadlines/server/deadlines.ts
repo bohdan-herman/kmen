@@ -56,6 +56,8 @@ export interface DeadlineItemDto {
   productLine: ProductLine | null;
   /** Renewal: when the notice must arrive; statement/payout: the month it is about. */
   noticeDeadline: string | null;
+  /** Renewal: the day the current period ends, i.e. the policy renews without a notice. */
+  renewsOn: string | null;
   month: string | null;
   citation: NoticeCitation | null;
   missingRule: boolean;
@@ -100,6 +102,7 @@ const EMPTY: Omit<Base, "kind" | "subjectKey" | "dueOn"> = {
   insurerName: null,
   productLine: null,
   noticeDeadline: null,
+  renewsOn: null,
   month: null,
   citation: null,
   missingRule: false,
@@ -152,6 +155,7 @@ async function renewalItems(tx: Tx, member: MemberContext, today: string, margin
         insurerName: policy.insurer.name,
         productLine: policy.productLine,
         noticeDeadline: policy.noticeDeadline === null ? null : dayOf(policy.noticeDeadline),
+        renewsOn: periodEnd,
         citation,
         missingRule: citation === null,
       },

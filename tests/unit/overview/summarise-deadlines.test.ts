@@ -26,6 +26,7 @@ function item(key: string, kind: DeadlineItemDto["kind"], dueOn: string, status:
     insurerName: null,
     productLine: null,
     noticeDeadline: null,
+    renewsOn: null,
     month: null,
     citation: null,
     missingRule: false,
