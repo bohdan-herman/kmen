@@ -1545,6 +1545,7 @@
     "noResults": "Žádný termín neodpovídá filtrům.",
     "nothingThisWeek": "Tento týden nic.",
     "nothingThisWeekNearest": "Tento týden nic. Nejbližší: {date} — {what}.",
+    "nearestPayout": "výplata poradcům za {month}",
     "loadFailed": "Termíny se nepodařilo načíst.",
     "showAll": "Zobrazit všech {count}",
     "loadMore": "Načíst další",

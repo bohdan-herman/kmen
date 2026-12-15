@@ -254,9 +254,11 @@ export async function listDeadlines(db: Db, member: MemberContext, rawFilter: un
   const filter = deadlineFilterSchema.parse(rawFilter);
   const isManager = member.role !== "advisor";
   return withUserTx(db, member, async (tx) => {
-    const [org, margin] = await Promise.all([
+    const [org, margin, advisor, period] = await Promise.all([
       tx.organization.findUnique({ where: { id: member.orgId }, select: { payoutDayOfMonth: true } }),
       sendByMarginDays(tx, member.orgId),
+      tx.advisor.findFirst({ where: { orgId: member.orgId, isHouse: false }, select: { id: true } }),
+      tx.period.findFirst({ where: { orgId: member.orgId }, select: { month: true } }),
     ]);
     // RLS hides the organisation from anyone who is not its member.
     if (org === null) {
@@ -278,10 +280,12 @@ export async function listDeadlines(db: Db, member: MemberContext, rawFilter: un
         ? tx.advisor.findMany({ where: { orgId: member.orgId, active: true }, select: { id: true, displayName: true }, orderBy: [{ isHouse: "desc" }, { displayName: "asc" }] })
         : Promise.resolve([]),
     ]);
+    // The payout day matters only once someone is paid out and there is a month to pay (M9 re-check R8).
     const payout = nextPayout(today, org.payoutDayOfMonth);
-    const payoutItem: Base = { ...EMPTY, kind: "payout_due", subjectKey: `payout:${payout.month}`, dueOn: payout.dueOn, month: payout.month };
+    const payoutItems: Base[] =
+      advisor === null || period === null ? [] : [{ ...EMPTY, kind: "payout_due", subjectKey: `payout:${payout.month}`, dueOn: payout.dueOn, month: payout.month }];
     const byKey = new Map(actions.map((action) => [`${action.kind}|${action.subjectKey}`, action]));
-    const computed = [...renewals, ...clawbacks, ...statements, payoutItem];
+    const computed = [...renewals, ...clawbacks, ...statements, ...payoutItems];
     // Done before this month: finished and off the list, not open again with no version (QA-40).
     const doneEarlier = await tx.deadlineAction.findMany({
       where: { orgId: member.orgId, status: "done", completedAt: { lt: dateOf(`${today.slice(0, 7)}-01`) }, subjectKey: { in: computed.map((item) => item.subjectKey) } },

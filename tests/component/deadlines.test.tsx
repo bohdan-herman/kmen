@@ -115,6 +115,30 @@ describe("DeadlinesScreen", () => {
     expect(screen.getByText(/Tento týden nic. Nejbližší: 15. 12. 2026 — Kučerová Hana./)).toBeInTheDocument();
   });
 
+  it("names the payout when it is the nearest deadline (M9 re-check R8)", () => {
+    screenWith([
+      renewal({
+        key: "payout_due|payout:2026-12",
+        kind: "payout_due",
+        subjectKey: "payout:2026-12",
+        dueOn: "2027-01-10",
+        advisorId: null,
+        advisorName: null,
+        policyId: null,
+        policyNumber: null,
+        clientName: null,
+        insurerCode: null,
+        insurerName: null,
+        productLine: null,
+        noticeDeadline: null,
+        renewsOn: null,
+        month: "2026-12",
+        citation: null,
+      }),
+    ]);
+    expect(screen.getByText("Tento týden nic. Nejbližší: 10. 1. 2027 — výplata poradcům za prosinec 2026.")).toBeInTheDocument();
+  });
+
   it("shows the first-run empty state", () => {
     screenWith([]);
     expect(screen.getByText(/Termíny se počítají ze smluv v kmeni/)).toBeInTheDocument();

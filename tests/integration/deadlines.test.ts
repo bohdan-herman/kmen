@@ -124,6 +124,23 @@ describe("deadline actions", () => {
     expect(after).toMatchObject({ status: "snoozed", snoozedUntil: addDays(TODAY, 7), version: 3 });
   });
 
+  it("leaves the payout day out until the organisation has an advisor and a period (M9 re-check R8)", async () => {
+    const w = h.world();
+    const org = await h.owner().organization.create({ data: { name: "Bez poradců s.r.o.", createdById: w.ownerX } });
+    try {
+      await h.owner().membership.create({ data: { orgId: org.id, userId: w.ownerX, role: "owner" } });
+      const owner = memberCtx(w.ownerX, org.id, "owner");
+      const kinds = async () => (await listDeadlines(db(), owner, {}, TODAY)).items.map((item) => item.kind);
+      expect(await kinds()).toEqual([]);
+      await h.owner().advisor.create({ data: { orgId: org.id, displayName: "Nová Poradkyně" } });
+      expect(await kinds()).toEqual([]);
+      await h.owner().period.create({ data: { orgId: org.id, month: new Date("2026-11-01T00:00:00Z") } });
+      expect(await kinds()).toEqual(["payout_due"]);
+    } finally {
+      await h.owner().organization.deleteMany({ where: { id: org.id } });
+    }
+  });
+
   it("keeps advisors off colleagues' items, payouts, statements and assignment", async () => {
     const theirs = await renewal(h.world().advisorIdB);
     const item = (await listDeadlines(db(), ctx().manager, {}, TODAY)).items.find((entry) => entry.policyId === theirs);

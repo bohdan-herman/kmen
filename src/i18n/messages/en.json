@@ -1545,6 +1545,7 @@
     "noResults": "No deadline matches the filters.",
     "nothingThisWeek": "Nothing this week.",
     "nothingThisWeekNearest": "Nothing this week. Next: {date} — {what}.",
+    "nearestPayout": "advisor payout for {month}",
     "loadFailed": "Deadlines could not be loaded.",
     "showAll": "Show all {count}",
     "loadMore": "Load more",

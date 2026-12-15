@@ -248,6 +248,11 @@ export function DeadlinesScreen({
     </>
   );
 
+  /** What the nearest item is about, never empty (M9 re-check R8). */
+  const nearestWhat = (item: DeadlineItemDto) =>
+    item.kind === "payout_due" && item.month !== null
+      ? t("nearestPayout", { month: new Intl.DateTimeFormat(locale === "cs" ? "cs-CZ" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(dateOf(`${item.month}-01`)) })
+      : (item.clientName ?? item.insurerName ?? t(`kinds.${item.kind}`));
   const monday = weekStart(data.today);
   const weekEnd = addDays(monday, 6);
   const filtered = filter.kind !== null || filter.advisor !== null || filter.mine;
@@ -326,7 +331,7 @@ export function DeadlinesScreen({
             </h2>
             {sections.thisWeek.length === 0 ? (
               <p className="text-sm text-fg-muted">
-                {sections.nearest === null ? t("nothingThisWeek") : t("nothingThisWeekNearest", { date: day(sections.nearest.dueOn), what: sections.nearest.clientName ?? sections.nearest.insurerName ?? "" })}
+                {sections.nearest === null ? t("nothingThisWeek") : t("nothingThisWeekNearest", { date: day(sections.nearest.dueOn), what: nearestWhat(sections.nearest) })}
               </p>
             ) : (
               visible.week.map((group) => (
