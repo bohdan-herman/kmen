@@ -168,6 +168,20 @@ export function BookTable(props: BookTableProps) {
     return column === "advisor" && props.canEditAdvisor ? "advisor" : null;
   };
 
+  /** The next column in `step` direction that this breakpoint shows: hidden columns (`display: none`) are skipped. */
+  const shownColumn = (from: number, step: 1 | -1) => {
+    const shown = (col: number) => {
+      const header = tableRef.current?.querySelector(`[data-cell="-1:${col}"]`)?.closest("th");
+      return header == null || getComputedStyle(header).display !== "none";
+    };
+    for (let col = from + step; col >= 0 && col < colCount; col += step) {
+      if (shown(col)) {
+        return col;
+      }
+    }
+    return focus.col;
+  };
+
   const onGridKeyDown = (event: KeyboardEvent<HTMLTableElement>) => {
     if (editing !== null || event.target instanceof HTMLInputElement) {
       return;
@@ -177,10 +191,10 @@ export function BookTable(props: BookTableProps) {
     const keys: Record<string, () => void> = {
       ArrowDown: () => moveTo(focus.row + 1, focus.col),
       ArrowUp: () => moveTo(focus.row - 1, focus.col),
-      ArrowRight: () => moveTo(focus.row, focus.col + 1),
-      ArrowLeft: () => moveTo(focus.row, focus.col - 1),
+      ArrowRight: () => moveTo(focus.row, shownColumn(focus.col, 1)),
+      ArrowLeft: () => moveTo(focus.row, shownColumn(focus.col, -1)),
       Home: () => (event.ctrlKey ? moveTo(0, 0) : moveTo(focus.row, 0)),
-      End: () => (event.ctrlKey ? moveTo(tableRows.length - 1, colCount - 1) : moveTo(focus.row, colCount - 1)),
+      End: () => (event.ctrlKey ? moveTo(tableRows.length - 1, shownColumn(colCount, -1)) : moveTo(focus.row, shownColumn(colCount, -1))),
       PageDown: () => moveTo(focus.row + page, focus.col),
       PageUp: () => moveTo(focus.row - page, focus.col),
       " ": () => toggleRow(focus.row, event.shiftKey),
@@ -228,9 +242,10 @@ export function BookTable(props: BookTableProps) {
         return row.clientName;
       case "insurer":
         return (
-          <>
-            <span className="font-mono text-fg-muted">{row.insurerCode}</span> {shortInsurerName(row.insurerName)}
-          </>
+          <span title={row.insurerName}>
+            <span className="font-mono text-fg-muted">{row.insurerCode}</span>
+            <span className="hidden min-[90rem]:inline"> {shortInsurerName(row.insurerName)}</span>
+          </span>
         );
       case "product":
         return row.vehicleCount > 1 ? `${t(`products.${row.productLine}`)} · ${t("fleet", { count: row.vehicleCount })}` : t(`products.${row.productLine}`);
@@ -239,7 +254,15 @@ export function BookTable(props: BookTableProps) {
       case "premium":
         return formatMoneyMinor(row.premiumAnnualMinor, locale);
       case "notice":
-        return day(row.noticeDeadline);
+        // Below 1440 px *Odeslat do* has no column of its own: a muted second line here (M11).
+        return columns.includes("sendBy") && row.sendByDate !== null ? (
+          <span className="flex flex-col items-end leading-none">
+            <span>{day(row.noticeDeadline)}</span>
+            <span className="mt-0.5 text-xs leading-none text-fg-muted min-[90rem]:hidden">{t("sendByLine", { date: day(row.sendByDate) })}</span>
+          </span>
+        ) : (
+          day(row.noticeDeadline)
+        );
       case "sendBy":
         return day(row.sendByDate);
       case "status":

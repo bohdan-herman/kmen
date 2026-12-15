@@ -1148,6 +1148,7 @@
       "failed": "Pohled se nepodařilo uložit.",
       "sharedMarker": "sdílený"
     },
+    "sendByLine": "odeslat do {date}",
     "columns": {
       "number": "Číslo smlouvy",
       "client": "Klient",

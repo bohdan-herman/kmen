@@ -24,16 +24,22 @@ export interface ColumnMeta {
   sort: BookSort | null;
 }
 
+/**
+ * Below 1440 px (the review's widest desktop, `min-[90rem]`) the grid is
+ * dense: the insurer by its code only, the client capped, and *Odeslat do*
+ * folded into the *Výpověď do* cell as a second line; below 1024 px product
+ * and advisor step aside too (04 §7, M9 re-check M11). From 1440 px every
+ * column has its own cell.
+ */
 export const COLUMN_META: Readonly<Record<ColumnId, ColumnMeta>> = {
-  number: { className: "w-40 min-w-40", numeric: false, sort: "number" },
-  client: { className: "w-56 min-w-48", numeric: false, sort: null },
-  insurer: { className: "w-36 min-w-32 max-w-36", numeric: false, sort: null },
-  // Below 1024 px the six key columns stay; product and advisor step aside (04 §7, M9 review M11).
+  number: { className: "w-36 min-w-36 min-[90rem]:w-40 min-[90rem]:min-w-40", numeric: false, sort: "number" },
+  client: { className: "w-44 max-w-44 min-w-40 min-[90rem]:w-56 min-[90rem]:max-w-none min-[90rem]:min-w-48", numeric: false, sort: null },
+  insurer: { className: "w-14 max-w-14 min-w-14 min-[90rem]:w-36 min-[90rem]:max-w-36 min-[90rem]:min-w-32", numeric: false, sort: null },
   product: { className: "hidden w-40 max-w-40 min-w-36 lg:table-cell", numeric: false, sort: null },
   advisor: { className: "hidden w-36 max-w-36 min-w-32 lg:table-cell", numeric: false, sort: null },
-  premium: { className: "w-36 min-w-32", numeric: true, sort: "premium" },
+  premium: { className: "w-32 min-w-32 min-[90rem]:w-36", numeric: true, sort: "premium" },
   notice: { className: "w-28 min-w-28", numeric: true, sort: "notice" },
-  sendBy: { className: "w-28 min-w-28", numeric: true, sort: null },
+  sendBy: { className: "hidden w-28 min-w-28 min-[90rem]:table-cell", numeric: true, sort: null },
   status: { className: "w-28 min-w-24", numeric: false, sort: null },
 };
 

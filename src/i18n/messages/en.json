@@ -1148,6 +1148,7 @@
       "failed": "The view could not be saved.",
       "sharedMarker": "shared"
     },
+    "sendByLine": "send by {date}",
     "columns": {
       "number": "Policy number",
       "client": "Client",

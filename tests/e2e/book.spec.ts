@@ -47,6 +47,26 @@ test.describe("book (US-30)", () => {
     await expect(grid.getByText("5 000,50 Kč")).toBeVisible();
   });
 
+  test("the grid fits its scroller at 768, 1280 and 1440 px (M9 re-check M11)", async ({ page, isMobile }) => {
+    test.skip(isMobile === true, "the grid is the desktop layout");
+    const orgId = await signUp(page, { name: "Petra Dvořáková", org: "Javor & Partneři s.r.o.", email: uniqueEmail("book-fit") });
+    await seedInsurers(orgId);
+    await seedBook(orgId, 30);
+    await page.goto(`/app/${orgId}/book`);
+    const grid = page.getByRole("grid", { name: "Kmen" });
+    await expect(grid).toBeVisible();
+    const scroller = grid.locator("xpath=..");
+    for (const width of [768, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(grid.getByRole("columnheader", { name: "Výpověď do" })).toBeVisible();
+      const { scrollWidth, clientWidth } = await scroller.evaluate((element) => ({ scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }));
+      expect(scrollWidth, `book grid at ${width} px`).toBeLessThanOrEqual(clientWidth);
+      // Below 1440 px *Odeslat do* is a second line of *Výpověď do*; from 1440 px a column of its own.
+      await expect(grid.getByRole("columnheader", { name: "Odeslat do" })).toBeVisible({ visible: width >= 1440 });
+      await expect(grid.getByText(/^odeslat do /).first()).toBeVisible({ visible: width < 1440 });
+    }
+  });
+
   test("phones get cards that open the policy page with its legal citation", async ({ page, isMobile }) => {
     test.skip(isMobile !== true, "phone layout");
     const orgId = await signUp(page, { name: "Petra Dvořáková", org: "Javor & Partneři s.r.o.", email: uniqueEmail("book-phone") });

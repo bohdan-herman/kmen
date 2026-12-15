@@ -101,6 +101,22 @@ describe("BookTable", () => {
     expect(within(grid).getByRole("status")).toHaveTextContent("Načteno 1 · načítám další…");
   });
 
+  it("below 1440 px folds Odeslat do into the Výpověď do cell and shows the insurer by its code (M9 re-check M11)", () => {
+    table({ rows: [row(1, { insurerCode: "PRI", insurerName: "Přístav pojišťovna, a.s." })] });
+    const grid = screen.getByRole("grid", { name: "Kmen" });
+    expect(within(grid).getByRole("columnheader", { name: "Odeslat do" })).toHaveClass("hidden", "min-[90rem]:table-cell");
+    const notice = within(grid).getByText("odeslat do 7. 1. 2027");
+    expect(notice).toHaveClass("text-xs", "text-fg-muted", "min-[90rem]:hidden");
+    expect(notice.closest("td")).toHaveTextContent(/14\. 1\. 2027\s*odeslat do 7\. 1\. 2027/);
+    expect(within(grid).getByText("PRI").closest("td")).toHaveAttribute("class", expect.stringContaining("max-w-14"));
+    expect(within(grid).getByText("Přístav")).toHaveClass("hidden", "min-[90rem]:inline");
+  });
+
+  it("keeps a single notice date when the Odeslat do column is not chosen", () => {
+    table({ columns: DEFAULT_COLUMNS.filter((column) => column !== "sendBy") });
+    expect(screen.queryByText(/^odeslat do/)).toBeNull();
+  });
+
   it("renders a labelled grid with sortable headers and formatted cells", () => {
     table();
     const grid = screen.getByRole("grid", { name: "Kmen" });
