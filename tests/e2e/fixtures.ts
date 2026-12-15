@@ -85,7 +85,7 @@ export { expect };
  * data-entering / data-exiting until their transition starts) and for every
  * finite animation or transition, so axe measures the final colours.
  */
-async function settled(page: Page): Promise<void> {
+export async function settled(page: Page): Promise<void> {
   await expect(page.locator("[data-entering], [data-exiting]")).toHaveCount(0);
   // Two frames: a transition started by the last style change is now running and listed.
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));

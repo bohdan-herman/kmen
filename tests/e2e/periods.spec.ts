@@ -1,5 +1,5 @@
 import { DEMO_ANCHOR, demo, importDemoMonth, seedDemoBook } from "./demo-brokerage";
-import { asDistinctClient, expect, expectAccessible, signUp, test, uniqueEmail } from "./fixtures";
+import { asDistinctClient, expect, expectAccessible, settled, signUp, test, uniqueEmail } from "./fixtures";
 
 /**
  * Closing a period (roadmap M6, US-40…42): the demo brokerage's waiting
@@ -43,7 +43,8 @@ test("a manager closes the month into payouts and exports them", async ({ page, 
   await phonePage.getByRole("button", { name: "Uzavřít období" }).click();
   const sheet = phonePage.getByRole("alertdialog", { name: "Uzavřít listopad 2026?" });
   await expect(sheet.getByRole("button", { name: "Uzavřít listopad 2026" })).toBeVisible();
-  await expect(phonePage.locator("[data-entering]")).toHaveCount(0);
+  // Measured where the sheet comes to rest, not mid-slide.
+  await settled(phonePage);
   const box = await sheet.boundingBox();
   expect(box?.x).toBe(0);
   expect(box?.width).toBeLessThanOrEqual(phoneViewport.width);

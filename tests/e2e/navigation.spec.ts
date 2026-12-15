@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { asDistinctClient, expect, inviteAdvisor, otherVisitor, PASSWORD, signUp, test, uniqueEmail } from "./fixtures";
+import { asDistinctClient, expect, inviteAdvisor, otherVisitor, PASSWORD, settled, signUp, test, uniqueEmail } from "./fixtures";
 
 /**
  * The phone tab bar (03 §25.3, M9 review B1): four role items plus *Více*
@@ -71,6 +71,8 @@ test("a manager reaches every destination in at most two taps, in Czech and in E
     await page.goto(`${base}/deadlines`);
     await bar.getByRole("button", { name: "Více" }).click();
     const sheet = page.getByRole("dialog", { name: "Více" });
+    // Measured where it comes to rest, not mid-slide.
+    await settled(page);
     await expectInsideViewport(sheet);
     await sheet.getByRole("link", { name }).click();
     await expect(page).toHaveURL(new RegExp(`${base}${path}(\\?.*)?$`));
