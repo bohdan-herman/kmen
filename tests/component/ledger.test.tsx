@@ -154,6 +154,20 @@ describe("AdjustmentDialog", () => {
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
+  it("moves focus to the field to fix and keeps the example amount on one line (M9 re-check R9)", async () => {
+    const user = userEvent.setup();
+    render(wrap(<AdjustmentDialog {...props()} />));
+    await user.click(screen.getByRole("button", { name: "Vytvořit úpravu" }));
+    // The default text matcher folds U+00A0 into a space, so read the hint itself.
+    expect(screen.getByLabelText("Částka (Kč)").getAttribute("aria-describedby")).toBe("adjustment-amount-hint");
+    expect(document.getElementById("adjustment-amount-hint")?.textContent).toContain("např. 1\u00a0500,00 nebo");
+    await user.click(screen.getByRole("button", { name: "Uložit úpravu" }));
+    expect(screen.getByLabelText("Částka (Kč)")).toHaveFocus();
+    await user.type(screen.getByLabelText("Částka (Kč)"), "250");
+    await user.click(screen.getByRole("button", { name: "Uložit úpravu" }));
+    expect(screen.getByLabelText("Důvod")).toHaveFocus();
+  });
+
   it("shows the server's refusal inside the dialog", async () => {
     const user = userEvent.setup();
     const input = { ...props(), create: vi.fn().mockResolvedValue({ ok: false, code: "PERIOD_CLOSED" }) };

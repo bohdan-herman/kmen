@@ -61,15 +61,22 @@ export function AdjustmentDialog({ orgId, periodId, advisors, snapshots, create 
     ...snapshots.filter((snapshot) => snapshot.advisorId === advisorId).map((snapshot) => ({ id: snapshot.id, label: t("adjustments.referenceOption", { month: formatMonth(snapshot.month, locale) }) })),
   ];
 
-  function submit(form: FormData) {
+  /** Focus lands on the field to fix (M13 rule, M9 re-check R9). */
+  function refuse(form: HTMLFormElement, field: "amount" | "reason") {
+    setError(field);
+    form.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
+  }
+
+  function submit(element: HTMLFormElement) {
+    const form = new FormData(element);
     const amountMinor = parseAmountInput(String(form.get("amount") ?? ""));
     const reason = String(form.get("reason") ?? "").trim();
     if (amountMinor === null || amountMinor === 0) {
-      setError("amount");
+      refuse(element, "amount");
       return;
     }
     if (reason.length < 3) {
-      setError("reason");
+      refuse(element, "reason");
       return;
     }
     setError(null);
@@ -93,7 +100,7 @@ export function AdjustmentDialog({ orgId, periodId, advisors, snapshots, create 
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            submit(new FormData(event.currentTarget));
+            submit(event.currentTarget);
           }}
           className="flex flex-col gap-4"
         >

@@ -1026,7 +1026,7 @@
       "title": "Nová úprava",
       "advisor": "Poradce",
       "amount": "Částka (Kč)",
-      "amountHint": "Kladná částka poradci přidá, záporná ubere, např. 1 500,00 nebo −250.",
+      "amountHint": "Kladná částka poradci přidá, záporná ubere, např. 1 500,00 nebo −250.",
       "reason": "Důvod",
       "reasonPlaceholder": "Oprava výplaty za říjen 2026 — chybějící provize Vltavín.",
       "reference": "Opravuje výplatu",
@@ -1036,7 +1036,7 @@
       "saved": "Úprava uložena.",
       "withReference": "{reason} (opravuje výplatu za {month})",
       "errors": {
-        "amount": "Zadejte nenulovou částku, např. 1 500,00 nebo −250.",
+        "amount": "Zadejte nenulovou částku, např. 1 500,00 nebo −250.",
         "reason": "Napište důvod, aspoň 3 znaky.",
         "advisor": "Vyberte poradce.",
         "reference": "Vybraná výplata k tomuto poradci nepatří.",
