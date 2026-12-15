@@ -1,4 +1,6 @@
-import { verifyPassword } from "better-auth/crypto";
+import { randomUUID } from "node:crypto";
+
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { describe, expect, it } from "vitest";
 
 import { insertBook } from "@/features/demo/server/book";
@@ -9,11 +11,16 @@ import { buildDemo } from "@/features/demo/seed/demo";
 import { acceptInvitation, createInvitation, revokeInvitation } from "@/features/orgs/server/invitations";
 import { removeMember, updateMemberRole } from "@/features/orgs/server/members";
 import { createOrganization, deleteOrganization } from "@/features/orgs/server/organizations";
+import { accountLimit } from "@/server/auth/account-limit";
+import { createAuth } from "@/server/auth/better-auth";
+import { handleAuthRequest } from "@/server/auth/handler";
 import { JOB_TX_LIMITS, withUserTx } from "@/server/db/tx";
+import { parseServerEnv } from "@/server/env";
 import { randomToken, sha256Hex } from "@/server/security/tokens";
 import { DEMO_ACCOUNTS, DEMO_ORG_NAME } from "@/shared/demo-accounts";
 
-import { FakeQueue } from "../support/bindings";
+import { FakeQueue, MemoryBucket } from "../support/bindings";
+import { appDatabaseUrl } from "../support/db";
 import { memberCtx, userCtx } from "../support/contexts";
 import { sqlStateOf } from "../support/errors";
 import { setupIsolationWorld } from "../support/isolation";
@@ -177,5 +184,49 @@ describe("the demo lock in SQL (SEC-09)", () => {
       tx.invitation.create({ data: { orgId, tokenHash: "e".repeat(64), role: "manager", createdById: manager.id, expiresAt: new Date(Date.now() + 86_400_000) } }),
     );
     await expect(insert).rejects.toSatisfy((error) => sqlStateOf(error) === "42501");
+  });
+});
+
+describe("demo sessions keep no client data (SEC-04)", () => {
+  it("stores no IP address or user agent for a demo sign-in, and keeps them for anyone else", async () => {
+    await reset();
+    const origin = "http://localhost:3000";
+    const allowAll: RateLimit = { limit: () => Promise.resolve({ success: true }) };
+    const auth = createAuth(
+      h.db(),
+      parseServerEnv({
+        APP_ENV: "local",
+        APP_URL: origin,
+        HYPERDRIVE: { connectionString: appDatabaseUrl() },
+        BETTER_AUTH_SECRET: "test-secret-".repeat(4),
+        TURNSTILE_SITE_KEY: "1x00000000000000000000BB",
+        TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+        RL_AUTH: allowAll,
+        RL_INGEST: allowAll,
+        STATEMENTS: new MemoryBucket().asBinding(),
+        JOBS: new FakeQueue().asBinding(),
+      }),
+    );
+    const other = `sec04-${randomUUID()}@example.com`;
+    const user = await h.owner().user.create({ data: { name: "Kontrolní", email: other, emailVerified: true } });
+    await h.owner().account.create({ data: { userId: user.id, accountId: user.id, providerId: "credential", password: await hashPassword(PASSWORD) } });
+    const signIn = async (email: string, ip: string) => {
+      const request = new Request(`${origin}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin, "cf-connecting-ip": ip, "x-forwarded-for": ip, "user-agent": "Prohlizec/1.0" },
+        body: JSON.stringify({ email, password: PASSWORD }),
+      });
+      const response = await handleAuthRequest(request, { auth, rateLimit: allowAll, accountLimit: accountLimit(h.db()), appUrl: origin });
+      expect(response.status).toBe(200);
+    };
+    try {
+      await signIn(DEMO_ACCOUNTS.manager.email, "198.51.100.41");
+      await signIn(other, "198.51.100.42");
+      const demoUser = await h.owner().user.findUniqueOrThrow({ where: { email: DEMO_ACCOUNTS.manager.email }, select: { id: true } });
+      expect(await h.owner().session.findMany({ where: { userId: demoUser.id }, select: { ipAddress: true, userAgent: true } })).toEqual([{ ipAddress: null, userAgent: null }]);
+      expect(await h.owner().session.findMany({ where: { userId: user.id }, select: { ipAddress: true, userAgent: true } })).toEqual([{ ipAddress: "198.51.100.42", userAgent: "Prohlizec/1.0" }]);
+    } finally {
+      await h.owner().user.delete({ where: { id: user.id } });
+    }
   });
 });

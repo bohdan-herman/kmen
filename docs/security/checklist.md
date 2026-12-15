@@ -186,6 +186,7 @@ Findings: `docs/security/reviews/M9.md` § Re-check (2026-12-15), status in its
 | T-DB-05 (SEC-08 job runs) | Job runs are inserted by managers only; the owning-columns trigger has its own failing test (type, subject, idempotency key — RLS alone allows those changes) | migration `20261215120000_job_runs_insert_managers` | `tests/isolation/job_runs.test.ts` › insert matrix, retargeting | done |
 | T-DOS-02 (SEC-27) | At most three sandboxes created per user per Prague day, counted on the profile by `app.create_organization` (columns no runtime role may write); deleting a sandbox does not free a creation | migration `20261215130000_sandbox_daily_cap`, `src/server/errors.ts` (`SANDBOX_DAILY`) | `sandbox.test.ts` › three sandboxes a day | done |
 | T-FILE-04, T-DOS-02 (SEC-26) | A discarded original leaves R2 right after the discard (claimed under lock as in SEC-13, as the discarding manager); the daily purge only retries failures — discarded bytes are outside the quota and no longer stay in R2 | `src/features/statements/server/{purge,actions}.ts` | `maintenance.test.ts` › right after the manager's discard; `server-actions.test.ts` › discards a statement file | done |
+| T-PRIV-01 (SEC-04 hook) | The session hook that drops IP and user agent of demo sessions is pinned by a real sign-in through Better Auth (fails when the hook is unwired) | `src/server/auth/better-auth.ts` (`session.create.before`) | `demo-reset.test.ts` › demo sessions keep no client data | done |
 
 ## Observations from M3 (for the architecture owner)
 
