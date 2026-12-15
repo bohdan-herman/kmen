@@ -132,6 +132,9 @@ test("an advisor has four items and the rest in the user menu", async ({ page, b
   ] as const) {
     await advisor.goto(base);
     await advisor.getByRole("button", { name: /Uživatelská nabídka/ }).filter({ visible: true }).click();
+    // The menu's header is the advisor's long test e-mail: it truncates instead of widening the menu.
+    await settled(advisor);
+    await expectInsideViewport(advisor.getByRole("menu"));
     await advisor.getByRole("menuitem", { name }).click();
     await expect(advisor).toHaveURL(new RegExp(`${base}${path}(\\?.*)?$`));
     await expectNoSidewaysScroll(advisor);

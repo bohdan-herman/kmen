@@ -8,10 +8,11 @@ import { ICON } from "./styles";
 
 /**
  * Menu and popover styling (03 §13): raised surface, 4 px padding, 32 px items
- * (48 px on touch), fade and scale from the trigger side.
+ * (48 px on touch), fade and scale from the trigger side. At most 320 px wide,
+ * so a long header (the e-mail) truncates instead of leaving a 375 px phone.
  */
 export const POPOVER =
-  "min-w-56 rounded-lg bg-raised p-1 shadow-popover outline-none transition duration-(--k-dur-2) ease-enter " +
+  "min-w-56 max-w-80 rounded-lg bg-raised p-1 shadow-popover outline-none transition duration-(--k-dur-2) ease-enter " +
   "data-entering:scale-(--k-scale-enter) data-entering:opacity-0 data-exiting:opacity-0 data-exiting:duration-100 data-exiting:ease-exit";
 
 export const ITEM =
