@@ -267,3 +267,20 @@ A scratch database migrated to the current schema (Postgres 18, Docker),
 The quotas use 1,360 B (typical) and 4,400 B (worst case, the guard's
 reservation per declared line). The independent re-check measured 1,165 B
 and ≈ 4,400 B the same way with a leaner typical row.
+
+### Final verification of the fix pass (`712f2dd`, local)
+
+| Check | Result |
+|---|---|
+| Worker bundle (`check:worker-size`) | **6,650 KiB gzip** of the 7,168 KiB budget (ADR 0020), 26,766 KiB raw (+14 KiB gzip since the re-check: missed renewals, tooltip, quota and sign-in changes) |
+| Parser worker (`check:parser-bundle`) | 136.7 KB gzip in 1 chunk (budget 300 KB) |
+| Client bundles (`check:client-bundle`) | 65 files, 18 markers, clean |
+| Entry pages first-load JS (`budgets.spec.ts`) | all five ≤ 160 KiB gzip |
+| Parse ≈ 50,000 rows in the worker (`import.spec.ts`) | within 3 s, no long task on the main thread |
+| Tests | unit + component 80 files / 799; integration + isolation 63 / 837; QA 16 / 188; all projects with coverage 143 / 1,636 (lines 91.6 %); e2e 125 passed, 25 skipped by profile (desktop + phone, `--workers=2`) |
+| Contrast (`design:contrast`) | 126 checks, 0 failures |
+
+On a machine with load average ≈ 12 (other projects running), two of four
+integration runs had one file fail with Prisma's
+`Unable to start a transaction in the given time` (2 s `maxWait`) or a 30 s
+hook timeout; the same files pass alone and the full run passed twice.
