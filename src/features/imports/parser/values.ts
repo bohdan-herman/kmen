@@ -91,15 +91,22 @@ export function parseAmount(value: CellValue, decimal: "," | "."): Parsed<number
 const MIN_YEAR = 1990;
 const MAX_YEAR = 2100;
 
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+function daysIn(year: number, month: number): number {
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return month === 2 && leap ? 29 : (DAYS_IN_MONTH[month - 1] ?? 0);
+}
+
+/** Arithmetic only, no Date object: it runs for every date cell of a 50,000-row statement. */
 function isoDate(year: number, month: number, day: number): string | undefined {
-  if (year < MIN_YEAR || year > MAX_YEAR || month < 1 || month > 12 || day < 1 || day > 31) {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
     return undefined;
   }
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+  if (year < MIN_YEAR || year > MAX_YEAR || month < 1 || month > 12 || day < 1 || day > daysIn(year, month)) {
     return undefined;
   }
-  return date.toISOString().slice(0, 10);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
 /** Excel's day 0 is 1899-12-30 (the 1900 leap-year bug makes this right from March 1900). */

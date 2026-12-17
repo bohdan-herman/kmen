@@ -62,22 +62,35 @@ function columnIndexes(labels: readonly string[], spec: MappingSpec): Columns | 
   return columns;
 }
 
-function rawCells(labels: readonly string[], row: readonly CellValue[]): Record<string, string> {
-  const raw: Record<string, string> = {};
-  let size = 2;
-  row.forEach((cell, index) => {
-    const text = cellText(cell).slice(0, RAW_VALUE_CHARS);
-    const label = (labels[index] ?? "").slice(0, 120) || `#${index + 1}`;
-    if (text === "" || label in raw) {
-      return;
+/** A sheet's raw-cell writer: each label's key and its JSON size are worked out once, not per row. */
+function rawCellsOf(labels: readonly string[]): (row: readonly CellValue[]) => Record<string, string> {
+  const keys: { label: string; size: number }[] = [];
+  const keyAt = (index: number) => {
+    let key = keys[index];
+    if (key === undefined) {
+      const label = (labels[index] ?? "").slice(0, 120) || `#${index + 1}`;
+      key = { label, size: JSON.stringify(label).length };
+      keys[index] = key;
     }
-    const added = JSON.stringify(label).length + JSON.stringify(text).length + 2;
-    if (size + added <= MAX_RAW_CHARS) {
-      raw[label] = text;
-      size += added;
-    }
-  });
-  return raw;
+    return key;
+  };
+  return (row) => {
+    const raw: Record<string, string> = {};
+    let size = 2;
+    row.forEach((cell, index) => {
+      const text = cellText(cell).slice(0, RAW_VALUE_CHARS);
+      const { label, size: labelSize } = keyAt(index);
+      if (text === "" || label in raw) {
+        return;
+      }
+      const added = labelSize + JSON.stringify(text).length + 2;
+      if (size + added <= MAX_RAW_CHARS) {
+        raw[label] = text;
+        size += added;
+      }
+    });
+    return raw;
+  };
 }
 
 function isSkipped(row: readonly CellValue[], prefixes: readonly string[]): boolean {
@@ -210,6 +223,7 @@ export function mapRows(sheets: readonly SheetData[], spec: MappingSpec, maxRows
     if (columns === null) {
       return { ok: false, code: "header_mismatch" };
     }
+    const rawCells = rawCellsOf(labels);
     if (result.labels.length === 0) {
       result.labels = labels;
     }
@@ -245,7 +259,7 @@ export function mapRows(sheets: readonly SheetData[], spec: MappingSpec, maxRows
           result.errors.push(error);
         }
       } else if (outcome.row !== null) {
-        result.rows.push({ ...outcome.row, lineNo: result.rows.length + 1, raw: rawCells(labels, row) });
+        result.rows.push({ ...outcome.row, lineNo: result.rows.length + 1, raw: rawCells(row) });
         result.amountTotalMinor += outcome.row.amountMinor;
       }
       if (result.preview.length < PREVIEW_ROWS) {
