@@ -44,12 +44,15 @@ by a **160 KiB ceiling** = floor (≈ 133 KiB) + ≤ 27 KiB of own code
 These are local numbers without network distance; the targets apply to the
 deployed preview.
 
-### Pending: deployed preview (M0.7, blocked on the owner's resources)
+### Deployed preview (M0.7)
+
+Measured on 2026-12-17; see [Preview deploy — 2026-12-17](#preview-deploy--2026-12-17).
 
 | Metric | Target | Measured |
 |---|---|---|
-| Warm TTFB `/api/health` from CZ through Hyperdrive | ≤ 600 ms p75 (app routes) | _after M0.7_ |
-| Cold TTFB after ≥ 6 min idle (Neon wake + isolate) | ≤ 2.5 s | _after M0.7_ |
+| Warm TTFB from CZ, public routes (`/`, `/sign-in`, `/api/health`) | ≤ 600 ms p75 (app routes) | p75 32–108 ms on a reused connection |
+| Warm TTFB through Hyperdrive (signed-in app routes) | ≤ 600 ms p75 | _not yet: needs a session (see below)_ |
+| Cold TTFB after ≥ 6 min idle (Neon wake + isolate) | ≤ 2.5 s | 162–209 ms on routes without a DB query; Neon wake _not yet_ |
 
 ## M1 — 2026-12-08 (local)
 
@@ -326,3 +329,72 @@ On a machine with load average ≈ 12 (other projects running), two of four
 integration runs had one file fail with Prisma's
 `Unable to start a transaction in the given time` (2 s `maxWait`) or a 30 s
 hook timeout; the same files pass alone and the full run passed twice.
+
+## Preview deploy — 2026-12-17
+
+The first deploys of `kmen-preview` ran from `deploy-preview.yml`: run
+50031383345 (`d4ea119`) and run 50034764248 (`2108844`, Version ID
+`77ac677f`). Both passed migrate (no pending migrations, 25 applied),
+the invariants on Neon `preview`, the deploy and the smoke step:
+`{"ok":true,"db":"up"}` on the deep health check.
+
+Client: a laptop on a home connection in CZ, against
+`https://kmen-preview.bohdan-herman.workers.dev`. TTFB is time to the first
+response byte. The routes measured are the public ones: no session was
+available (see below).
+
+### Warm TTFB on a reused connection (Node `fetch`, keep-alive, 20 requests after one warm-up)
+
+| Route | Deploy | min | p50 | p75 | p95 | max |
+|---|---|---|---|---|---|---|
+| `/` (landing, dynamic) | `d4ea119` | 49 | 70 | 82 | 92 | 100 ms |
+| `/` | `2108844` | 30 | 51 | 56 | 62 | 66 ms |
+| `/sign-in` | `d4ea119` | 75 | 93 | 108 | 584 | 977 ms |
+| `/sign-in` | `2108844` | 52 | 59 | 78 | 813 | 1,307 ms |
+| `/api/health` (public, no DB) | `d4ea119` | 38 | 45 | 50 | 66 | 78 ms |
+| `/api/health` | `2108844` | 23 | 26 | 32 | 67 | 113 ms |
+
+### TTFB on a new connection per request (`curl`, 30 requests 0.3 s apart, two samples)
+
+Each request does its own TCP and TLS handshake (TLS done at about 55–75 ms).
+
+| Route | p50 | p75 | p95 | max | > 500 ms |
+|---|---|---|---|---|---|
+| `/` | 156–181 | 570–817 | 1,416–1,538 | 2,069 ms | 8–10 of 30 |
+| `/sign-in` | 184–199 | 302–337 | 491–910 | 1,038 ms | 1–4 of 30 |
+| `/api/health` | 115–166 | 143–211 | 213–499 | 753 ms | 1 of 30 |
+
+The slow tail comes with new connections; reused connections do not show it.
+The likely cause is requests that land on a Worker isolate that has not
+started yet: it must load the 6.6 MiB gzip bundle and compile the Prisma
+wasm. This is consistent with the local first request after start, 366 ms
+(M0 above). It has not been confirmed from Workers metrics. In this mode the p75 of `/`
+is around the 600 ms app-route target (§11.1). The target is a p75 over real
+traffic, so the check against it belongs to the Lighthouse and k6 runs on
+this deploy.
+
+### Cold probe after 7 min idle (12:00 CET, deploy `2108844`)
+
+| Route | TTFB |
+|---|---|
+| `/` | 162 ms |
+| `/sign-in` | 209 ms |
+| `/api/health` (public) | 162 ms |
+
+None of these routes queries the database. So the probe measures the isolate
+only, not the Neon wake-up from scale-to-zero (5 min). The deep health check
+does query the DB, but its token is replaced on every deploy, and the smoke
+step does not record a time.
+
+### Not measured yet: signed-in routes, Neon wake-up, sign-in CPU (M1.8)
+
+All three need a session. The shared-demo buttons and sign-up need a
+Turnstile token. In headless Chromium, Cloudflare's real widget shows its
+interactive checkbox and does not issue a token. Completing a challenge
+automatically is not something the tooling does. The next steps:
+
+- measure these from a signed-in browser session (DevTools timing for the
+  app routes and the first request after ≥ 6 min idle);
+- read the sign-in CPU time from the Workers dashboard (*Metrics → CPU time*
+  for `POST /api/auth/sign-in/email`) and compare it with the 300 ms budget.
+
