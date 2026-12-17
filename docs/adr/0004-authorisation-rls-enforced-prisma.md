@@ -1,6 +1,7 @@
 # ADR 0004 — Authorisation: application checks plus RLS enforced on the Prisma path
 
-- Status: accepted
+- Status: accepted; writing definer functions amended by [ADR 0017](0017-owner-issued-password-reset-links.md);
+  the read policies of `clients` and `policies` amended by [ADR 0021](0021-cross-book-visibility.md)
 - Date: 2026-12-08
 
 ## Context
@@ -106,7 +107,9 @@ COMMIT
   house advisor + first period, with a global sandbox cap) and
   `app.accept_invitation()` (validates the hashed token, adds the caller). They
   exist because a user who is not yet a member cannot pass the membership
-  policies. Everything else that changes tenant data runs under RLS. Trigger
+  policies. (ADR 0017 adds `app.issue_password_reset()` and
+  `app.consume_password_reset()` for owner-issued reset links.) Everything
+  else that changes tenant data runs under RLS. Trigger
   functions (same-org checks, period lock, append-only) are definer functions
   that only *reject* writes.
 
@@ -134,4 +137,4 @@ bypassed. Switching to option 1 is **not** an allowed fallback.
 
 - PostgreSQL RLS: https://www.postgresql.org/docs/current/ddl-rowsecurity.html
 - Neon serverless driver, self-verification pattern with `set_config(…, true)`: https://neon.com/docs/serverless/serverless-driver-configuration
-- `db/rls.sql` (draft policies), `docs/security/threat-model.md`
+- `prisma/migrations/` (roles, policies, functions — the draft `db/rls.sql` became migrations in M0/M1.5), `docs/security/threat-model.md`

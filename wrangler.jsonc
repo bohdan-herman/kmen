@@ -12,6 +12,11 @@
   // Custom entry: re-exports OpenNext's fetch handler and adds queue() and
   // scheduled() (https://opennext.js.org/cloudflare/howtos/custom-worker).
   "main": "worker.ts",
+  // The queue and cron handlers import the data layer, which starts with
+  // `import "server-only"` (throws outside Next's react-server condition).
+  // Wrangler bundles worker.ts itself, so it gets an empty stand-in; Next.js
+  // builds keep the real guard (src/server/server-only-shim.ts).
+  "alias": { "server-only": "./src/server/server-only-shim.ts" },
   // Pinned at scaffold time (M0); bump deliberately. OpenNext needs ≥ 2024-09-23.
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
@@ -22,7 +27,10 @@
   // Run the fetch handler next to Neon (Frankfurt): 4–6 DB round trips per request.
   "placement": { "region": "aws:eu-central-1" },
   "limits": { "cpu_ms": 30000 },
-  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  // Workers Logs keep our structured, allowlisted log lines only. Invocation
+  // logs record each request URL, and search terms (client names, policy
+  // numbers) travel in query strings, so they are off (SEC-07, T-PRIV-01).
+  "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": false } },
 
   // Hyperdrive MUST be created with --caching-disabled (threat T-DB-03).
   // The connection string (login role kmen_app + password, Neon DIRECT host)
@@ -56,7 +64,9 @@
         "max_retries": 5,
         "retry_delay": 30,
         "dead_letter_queue": "kmen-jobs-dlq"
-      }
+      },
+      // Dead letters: the same Worker marks their jobs dead and acknowledges them.
+      { "queue": "kmen-jobs-dlq", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3 }
     ]
   },
 
@@ -70,8 +80,8 @@
     { "name": "RL_AI", "namespace_id": "1104", "simple": { "limit": 10, "period": 60 } }
   ],
 
-  // UTC. Daily maintenance, nightly demo reset, monthly demo regeneration.
-  "triggers": { "crons": ["15 1 * * *", "30 1 * * *", "0 2 1 * *"] },
+  // UTC. Daily maintenance; nightly demo reset (it also moves the demo to the new month on the 1st, ADR 0019).
+  "triggers": { "crons": ["15 1 * * *", "30 1 * * *"] },
 
   "vars": {
     "APP_ENV": "production",
@@ -79,7 +89,9 @@
     "AI_MAPPING_ENABLED": "false",
     "AI_MODEL": "claude-haiku-5-5",
     "AI_MONTHLY_BUDGET_USD": "10",
-    "AI_GATEWAY_BASE_URL": "TODO(user): https://gateway.ai.cloudflare.com/v1/<account_id>/kmen/anthropic"
+    "AI_GATEWAY_BASE_URL": "TODO(user): https://gateway.ai.cloudflare.com/v1/<account_id>/kmen/anthropic",
+    // Public Turnstile site key (not a secret); the widget is created in the dashboard.
+    "TURNSTILE_SITE_KEY": "TODO(user): Turnstile site key for kmen.bohdan-herman.workers.dev"
   },
   // Secrets (wrangler secret put …): BETTER_AUTH_SECRET, TURNSTILE_SECRET_KEY,
   // DEMO_ACCOUNT_PASSWORD, ANTHROPIC_API_KEY and AI_GATEWAY_TOKEN (M8).
@@ -90,11 +102,13 @@
       "name": "kmen-preview",
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "kmen-preview" }],
       "placement": { "region": "aws:eu-central-1" },
-      "observability": { "enabled": true, "head_sampling_rate": 1 },
+      "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": false } },
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
-          "id": "TODO(user): wrangler hyperdrive create kmen-preview --caching-disabled …",
+          // kmen-preview: origin = Neon branch `preview` (direct host) as kmen_app,
+          // caching disabled (verified with `wrangler hyperdrive get`). Ids are not secrets.
+          "id": "3697e42066a64853928c05e63cfcaa0a",
           "localConnectionString": "postgres://kmen_app:kmen_app_local_only@localhost:57432/kmen"
         }
       ],
@@ -111,7 +125,8 @@
             "max_retries": 5,
             "retry_delay": 30,
             "dead_letter_queue": "kmen-jobs-preview-dlq"
-          }
+          },
+          { "queue": "kmen-jobs-preview-dlq", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3 }
         ]
       },
       "ratelimits": [
@@ -120,14 +135,15 @@
         { "name": "RL_INGEST", "namespace_id": "2103", "simple": { "limit": 60, "period": 10 } },
         { "name": "RL_AI", "namespace_id": "2104", "simple": { "limit": 10, "period": 60 } }
       ],
-      "triggers": { "crons": ["15 1 * * *", "30 1 * * *", "0 2 1 * *"] },
+      "triggers": { "crons": ["15 1 * * *", "30 1 * * *"] },
       "vars": {
         "APP_ENV": "preview",
         "APP_URL": "https://kmen-preview.bohdan-herman.workers.dev",
         "AI_MAPPING_ENABLED": "false",
         "AI_MODEL": "claude-haiku-5-5",
         "AI_MONTHLY_BUDGET_USD": "2",
-        "AI_GATEWAY_BASE_URL": "TODO(user): https://gateway.ai.cloudflare.com/v1/<account_id>/kmen-preview/anthropic"
+        "AI_GATEWAY_BASE_URL": "TODO(user): https://gateway.ai.cloudflare.com/v1/<account_id>/kmen-preview/anthropic",
+        "TURNSTILE_SITE_KEY": "TODO(user): Turnstile site key for kmen-preview.bohdan-herman.workers.dev"
       }
     }
   }

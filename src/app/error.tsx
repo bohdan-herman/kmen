@@ -1,30 +1,28 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-
+import { ERROR_COPY } from "@/i18n/error-copy";
+import { useAppLocale } from "@/i18n/locale-context";
 import { errorCode, PageMessage } from "@/shared/ui/page-message";
+import { buttonClasses } from "@/shared/ui/styles";
 
 interface ErrorPageProps {
   error: unknown;
   retry: () => void;
 }
 
+/** Wraps every route, so it reads its copy from ERROR_COPY rather than next-intl (ADR 0016). */
 export default function ErrorPage({ error, retry }: ErrorPageProps) {
-  const t = useTranslations("Error");
+  const copy = ERROR_COPY[useAppLocale()];
 
   return (
     <PageMessage
-      title={t("title")}
-      body={t("body")}
+      title={copy.title}
+      body={copy.body}
       code={errorCode(error)}
-      codeLabel={t("codeLabel")}
+      codeLabel={copy.codeLabel}
       action={
-        <button
-          type="button"
-          onClick={retry}
-          className="h-(--k-control-md) rounded-md bg-accent px-3 font-medium text-on-accent transition-colors duration-(--k-dur-1) ease-standard hover:bg-accent-hover"
-        >
-          {t("action")}
+        <button type="button" onClick={retry} className={buttonClasses("primary", "md")}>
+          {copy.action}
         </button>
       }
     />

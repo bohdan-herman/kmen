@@ -1,0 +1,8 @@
+name: kmen CodeQL config
+
+# docs/design/tools holds the design team's local capture scripts (Playwright
+# screenshots, prototype builds). They run only on a designer's machine, are
+# never bundled, deployed or run in CI, and take their arguments from the
+# person running them. Everything else, tests and scripts included, is analysed.
+paths-ignore:
+  - docs/design/tools/**

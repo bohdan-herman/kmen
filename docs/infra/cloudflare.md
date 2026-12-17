@@ -39,7 +39,9 @@
    `production`) and in the local `.env` (gitignored) only if you want to run
    migrations against Neon from your machine.
 2. **(owner's go-ahead)** Run `npx prisma@7 migrate deploy` against the branch with its
-   owner URL (`DATABASE_URL_OWNER=… npx prisma@7 migrate deploy`): creates schemas,
+   owner URL (`DATABASE_URL_OWNER=… npx prisma@7 migrate deploy`; format:
+   `postgresql://<owner>:<password>@<direct-host>/neondb?sslmode=require&sslaccept=strict`,
+   see the TLS note below): creates schemas,
    roles `kmen_user` and `kmen_app` (no password), tables and policies. For `preview`
    the deploy workflow does this on every push to `main`; then
    `DATABASE_URL_OWNER=… npx vitest run --project integration tests/integration/db-invariants.test.ts`
@@ -60,6 +62,9 @@
    ```
    Put the returned ids into `wrangler.jsonc` (ids are not secrets). Verify with
    `npx wrangler hyperdrive get <id>` that caching is disabled.
+   *Status 2026-12-08:* `kmen-preview` exists (Neon `preview` direct host,
+   `kmen_app`, caching disabled, verified) and its id is in `wrangler.jsonc`;
+   `kmen-prod` is still to be created.
 6. **(user)** R2 and Queues:
    ```sh
    npx wrangler r2 bucket create kmen-statements --jurisdiction eu
@@ -67,10 +72,13 @@
    npx wrangler queues create kmen-jobs && npx wrangler queues create kmen-jobs-dlq
    npx wrangler queues create kmen-jobs-preview && npx wrangler queues create kmen-jobs-preview-dlq
    ```
-7. **(user)** Turnstile: create a widget (managed mode) with the hostnames `localhost`,
-   `kmen-preview.bohdan-herman.workers.dev`, `kmen.bohdan-herman.workers.dev`; site
-   key → `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (GitHub Actions variable and
-   `.env.local`); secret → `wrangler secret put TURNSTILE_SECRET_KEY [--env preview]`.
+7. **(user)** Turnstile: create a widget (**invisible** mode, as the design
+   asks — "Turnstile runs invisibly") with the hostnames
+   `kmen-preview.bohdan-herman.workers.dev` and `kmen.bohdan-herman.workers.dev`
+   (local development uses Cloudflare's test keys, so `localhost` is not
+   needed); site key → `TURNSTILE_SITE_KEY` in `wrangler.jsonc` (`vars` and
+   `env.preview.vars`, replacing the TODO; not a secret); secret →
+   `wrangler secret put TURNSTILE_SECRET_KEY [--env preview]`.
 8. **(user)** Secrets per environment:
    ```sh
    npx wrangler secret put BETTER_AUTH_SECRET [--env preview]      # openssl rand -base64 48
@@ -85,12 +93,30 @@
    *Workers R2 Storage*, *Queues*, *Hyperdrive* edit only if CI should manage
    them), `CLOUDFLARE_ACCOUNT_ID`, `DATABASE_URL_OWNER` per environment.
    Optional: `NEON_API_KEY`, `NEON_PROJECT_ID` for the load-test branch.
+   Set each environment's *Deployment branches and tags* to **Selected
+   branches: `main`**. The deploy job also refuses any other ref
+   (`github.ref == 'refs/heads/main'`, checked by `tests/unit/workflows.test.ts`),
+   so a manual dispatch from an unreviewed branch never gets the secrets.
 10. **(owner's go-ahead)** First deploy to `kmen-preview`: set the repository variable
     `DEPLOY_PREVIEW=true` and push `main` (workflow `deploy-preview.yml`: migrate →
-    invariants → OpenNext build → deploy → `/api/health` smoke test), or run it by
+    invariants → OpenNext build → deploy → `/api/health` smoke test: public
+    liveness, then the deep check with a per-deploy token the workflow sets itself), or run it by
     hand with `workflow_dispatch`. `APP_URL` is already set:
     `https://kmen-preview.bohdan-herman.workers.dev` (preview),
     `https://kmen.bohdan-herman.workers.dev` (production).
+
+**TLS on the owner URL (checked 2026-12-08, Prisma 7.10.1, pg 8.23.1).** The
+Prisma CLI's schema engine enforces TLS for `sslmode=require` and verifies the
+certificate with `sslaccept=strict`, but it does **not** understand
+`sslmode=verify-full` or `verify-ca`: against a server without TLS it
+connected in plain text. node-postgres, which the integration tests use with
+the same URL, treats `require` as `verify-full` today and warns that pg v9 will
+switch to libpq semantics (encryption without verification). So the documented
+URL keeps `sslmode=require&sslaccept=strict` for the CLI, and
+`tests/support/db.ts` rewrites it to `sslmode=verify-full` for node-postgres.
+Hyperdrive connection strings keep `sslmode=require` (Hyperdrive's own
+origin TLS setting; `verify-full` there needs a CA certificate uploaded to
+Hyperdrive).
 
 ## 4. Deploy pipeline
 
@@ -99,7 +125,9 @@
   CodeQL separately.
 - Push to `main`: `prisma migrate deploy` (preview branch, owner URL) →
   `opennextjs-cloudflare build` → `wrangler deploy --env preview` → smoke test
-  `/api/health` → Lighthouse CI against preview.
+  `/api/health` (public liveness; then `wrangler secret put HEALTH_CHECK_TOKEN`
+  with a fresh random value and the deep check through Hyperdrive + RLS) →
+  Lighthouse CI against preview.
 - Production: manual `workflow_dispatch` with environment approval: Neon
   snapshot (manual in Console on Free: one snapshot) → `migrate deploy` →
   `wrangler deploy` → smoke test. Rollback: `wrangler rollback` for code; for
@@ -131,9 +159,8 @@
 
 | Cron (UTC) | Handler work |
 |---|---|
-| `15 1 * * *` | roll policy periods per org (as owner), re-enqueue stale jobs, delete discarded files > 7 days, purge expired invitations and sessions, self-check (DLQ, dead jobs, Neon `53000`) |
-| `30 1 * * *` | enqueue `reset_demo`; enqueue deletion of expired sandboxes |
-| `0 2 1 * *` | regenerate the demo organisation for the new month |
+| `15 1 * * *` | re-enqueue stale jobs, roll policy periods per org (as owner), delete discarded files > 7 days, purge expired invitations, sessions, verifications and rate-limit counters, self-check (dead jobs in 24 h, jobs without a heartbeat for an hour) |
+| `30 1 * * *` | reset the shared demo (`app.demo_reset()` + the seed job, relative to the current month — this also replaces the monthly regeneration, ADR 0019); delete expired sandboxes as their owner; delete R2 prefixes of organisations that no longer exist |
 
 Each run wakes Neon once for seconds; CU impact is negligible. Local testing
 (verified in M0 against the custom `worker.ts` entry, after `npm run cf:build`):
@@ -146,7 +173,9 @@ Each run wakes Neon once for seconds; CU impact is negligible. Local testing
   `postgres` for migrations, credentials in `docker-compose.yml`, local only).
 - `npm run db:setup` → `prisma migrate deploy` + sets the local-only password of
   `kmen_app` (`scripts/db/local-app-password.sql`), matching
-  `localConnectionString` in `wrangler.jsonc`.
+  `localConnectionString` in `wrangler.jsonc`, and raises the storage plan the
+  import guard reads to 50 GiB (`scripts/db/local-storage-plan.sql`; deployed
+  databases keep the migration's 1 GiB, ADR 0022).
 - `.env.db` (from `.env.db.example`) holds the tooling URLs for the Prisma CLI and
   the integration tests. Not `.env`: Next.js, OpenNext and Wrangler load `.env`,
   and OpenNext bundles it into the Worker.

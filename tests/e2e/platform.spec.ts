@@ -1,6 +1,9 @@
 import type { Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { devVar, expect, test } from "./fixtures";
+
+/** The deep-check header (architecture §9.1). */
+const HEALTH_TOKEN_HEADER = "x-health-token";
 
 interface ScriptTag {
   src: string | null;
@@ -33,16 +36,28 @@ const STATIC_HEADERS = {
 };
 
 test.describe("health", () => {
-  test("reports the database up through the runtime role path", async ({ request }) => {
+  test("reports liveness only to the public", async ({ request }) => {
     const response = await request.get("/api/health");
     expect(response.status()).toBe(200);
     expect(response.headers()["cache-control"]).toBe("no-store");
+    expect(await response.json()).toEqual({ ok: true, version: expect.any(String) });
+  });
+
+  test("reports the database up through Hyperdrive and the RLS path with the deploy token", async ({ request }) => {
+    const response = await request.get("/api/health", { headers: { [HEALTH_TOKEN_HEADER]: devVar("HEALTH_CHECK_TOKEN") } });
+    expect(response.status()).toBe(200);
     expect(await response.json()).toEqual({ ok: true, db: "up", version: expect.any(String) });
+  });
+
+  test("rejects a wrong token without a database check", async ({ request }) => {
+    const response = await request.get("/api/health", { headers: { [HEALTH_TOKEN_HEADER]: "not-the-token" } });
+    expect(response.status()).toBe(401);
+    expect(await response.json()).toEqual({ ok: false });
   });
 });
 
 test.describe("security headers", () => {
-  for (const path of ["/", "/api/health", "/this/does/not/exist"]) {
+  for (const path of ["/", "/sign-in", "/sign-up", "/api/health", "/this/does/not/exist"]) {
     test(`are set on ${path}`, async ({ request }) => {
       const headers = (await request.get(path)).headers();
       for (const [name, pattern] of Object.entries(STATIC_HEADERS)) {
@@ -54,6 +69,7 @@ test.describe("security headers", () => {
       expect(csp).toContain("object-src 'none'");
       expect(csp).not.toContain("unsafe-inline");
       expect(csp).not.toContain("unsafe-eval");
+      expect(csp).toContain(path === "/sign-up" ? "frame-src https://challenges.cloudflare.com" : "frame-src 'none'");
     });
   }
 
@@ -73,13 +89,14 @@ test.describe("security headers", () => {
 });
 
 test.describe("static assets", () => {
-  test("are immutable and never sniffed", async ({ page, request }) => {
+  test("are immutable, never sniffed and HTTPS-only (SEC-17)", async ({ page, request }) => {
     const scripts = await scriptTags(page, await (await request.get("/")).text());
     const script = scripts.find((tag) => tag.src?.startsWith("/_next/static/") === true)?.src;
     expect(script).toBeDefined();
     const headers = (await request.get(script ?? "")).headers();
     expect(headers["cache-control"]).toBe("public,max-age=31536000,immutable");
     expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["strict-transport-security"]).toBe("max-age=63072000; includeSubDomains");
   });
 });
 

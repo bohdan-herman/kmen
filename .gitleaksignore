@@ -1,0 +1,7 @@
+# Findings reviewed as false positives. One fingerprint per line; history
+# cannot change, so the exact finding is listed instead of widening a rule.
+#
+# tests/unit/health-handler.test.ts: a fake deep-check token for a unit test
+# (a 64-character hex pattern, never configured anywhere). The constant is now
+# built from a repeated pattern; this entry covers the commit that added it.
+1b9828f8bbf0bc0f71f5f42993bb3fd4409ec80a:tests/unit/health-handler.test.ts:generic-api-key:5

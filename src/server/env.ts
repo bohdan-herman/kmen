@@ -3,7 +3,7 @@ import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { z } from "zod";
 
-const appEnvSchema = z.enum(["local", "preview", "production"]);
+import { appEnvSchema, demoPasswordSchema, hyperdriveBinding, queueBinding, r2Binding, rateLimitBinding } from "./bindings";
 
 /**
  * Runtime configuration of the Worker: bindings and vars from wrangler.jsonc,
@@ -15,9 +15,24 @@ export const serverEnvSchema = z
   .object({
     APP_ENV: appEnvSchema,
     APP_URL: z.url({ protocol: /^https?$/, hostname: z.regexes.hostname }),
-    HYPERDRIVE: z.object({
-      connectionString: z.string().regex(/^postgres(ql)?:\/\//, "expected a postgres:// URL"),
-    }),
+    HYPERDRIVE: hyperdriveBinding,
+    /** Enables the deep /api/health check; set per deploy by the deploy workflow. */
+    HEALTH_CHECK_TOKEN: z.string().min(32).optional(),
+    /** Signs session cookies (ADR 0006). */
+    BETTER_AUTH_SECRET: z.string().min(32),
+    /** Public Turnstile site key for the sign-up widget; the secret verifies its tokens. */
+    TURNSTILE_SITE_KEY: z.string().min(1),
+    TURNSTILE_SECRET_KEY: z.string().min(1),
+    /** Workers Rate Limiting binding: per-IP limit on the auth endpoints (T-AUTH-01). */
+    RL_AUTH: rateLimitBinding,
+    /** Per-user limit on the import endpoints: 60 requests per 10 s (T-IN-02). */
+    RL_INGEST: rateLimitBinding,
+    /** Private R2 bucket of original statement files, EU jurisdiction (ADR 0007). */
+    STATEMENTS: r2Binding,
+    /** Producer of the background job queue (ADR 0011). */
+    JOBS: queueBinding,
+    /** The demo accounts' password (US-03); unset = no demo panel on the sign-in page. */
+    DEMO_ACCOUNT_PASSWORD: demoPasswordSchema.optional(),
   })
   .refine((env) => env.APP_ENV === "local" || env.APP_URL.startsWith("https://"), {
     message: "APP_URL must use https outside local development",

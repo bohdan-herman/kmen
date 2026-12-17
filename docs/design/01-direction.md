@@ -196,3 +196,19 @@ next*; errors never blame and never joke ([S21]). Plurals use ICU rules
 | notice deadline | výpověď musí dorazit do | notice must arrive by | — |
 | send by | odeslat do | send by | — |
 | snooze | odložit | snooze | uspat |
+| the account a team works in (tenant) | organizace | organisation | kancelář (in labels), firma, workspace |
+| the sample data set | ukázková kancelář | sample brokerage | demo organizace |
+| the office's own book | vlastní kmen kanceláře | house book | kancelář (alone) |
+
+*Added in the M1 review:* every label, button and system sentence about the
+tenant says **organizace** — sign-up field *„Název organizace“* with the
+description *„Obvykle název vaší kanceláře, např. Javor & Partneři s.r.o.“*,
+*Nová organizace*, *Založit organizaci*. *Kancelář* stays only where it names
+the business itself (*ukázková kancelář*, *vlastní kmen kanceláře*).
+
+**Names in sentences.** Czech personal and company names are not declined by
+the i18n layer, so a name never fills a slot that needs another case: not
+*„Odebrat Tomáš Krejčí?“* or *„Pozvat do Javor & Partneři s.r.o.“*, but
+*„Odebrat člena?“* + *„Tomáš Krejčí ztratí přístup…“* (nominative) or a
+generic noun before the name (*„do organizace Javor & Partneři s.r.o.“*). No
+sentence ends with an organisation name (they end in *s.r.o.*).

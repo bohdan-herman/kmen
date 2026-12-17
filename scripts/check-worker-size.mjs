@@ -11,7 +11,9 @@ import { closeSync, fstatSync, openSync, readdirSync, readFileSync } from "node:
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-const BUDGET_GZIP_BYTES = 4 * 1024 * 1024;
+// 7 MiB gzip (ADR 0020): the measured 6,602 KiB plus headroom, under the
+// Workers Paid 10 MiB compressed limit. Guards against regressions.
+const BUDGET_GZIP_BYTES = 7 * 1024 * 1024;
 
 const outdir = process.argv[2];
 if (outdir === undefined) {

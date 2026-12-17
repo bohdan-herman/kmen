@@ -13,7 +13,12 @@ export interface CspOptions {
   isDev: boolean;
   /** Only over HTTPS: on plain-HTTP local servers the upgrade would break every request. */
   upgradeInsecureRequests: boolean;
+  /** Pages with the Turnstile widget may frame Cloudflare's challenge (ADR 0015); nothing else frames anything. */
+  allowTurnstile: boolean;
 }
+
+/** Turnstile's challenge iframe origin. Its script is loaded by our nonced code, so 'strict-dynamic' covers it. */
+export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
 /** 128 bits from the platform CSPRNG, base64-encoded. */
 export function createNonce(): string {
@@ -21,7 +26,7 @@ export function createNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-export function buildContentSecurityPolicy({ nonce, isDev, upgradeInsecureRequests }: CspOptions): string {
+export function buildContentSecurityPolicy({ nonce, isDev, upgradeInsecureRequests, allowTurnstile }: CspOptions): string {
   const directives = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
@@ -31,7 +36,7 @@ export function buildContentSecurityPolicy({ nonce, isDev, upgradeInsecureReques
     "connect-src 'self'",
     "worker-src 'self'",
     "manifest-src 'self'",
-    "frame-src 'none'",
+    allowTurnstile ? `frame-src ${TURNSTILE_ORIGIN}` : "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

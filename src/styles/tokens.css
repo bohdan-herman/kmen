@@ -360,6 +360,17 @@
   --k-focus-offset: 2px;
 }
 
+/* Touch layouts (02 §5): when the primary pointer is coarse (phones, tablets)
+   every control size resolves to 44 px, the small one included — the M1
+   review measured 28 px role selects, "Odebrat" and language buttons on a
+   phone. Declared after the metrics so it wins at equal specificity. */
+@media (pointer: coarse) {
+  :root {
+    --k-control-sm: var(--k-control-lg);
+    --k-control-md: var(--k-control-lg);
+  }
+}
+
 /* ------------------------------------------------------------------------ */
 /* 5. Variants                                                               */
 /* ------------------------------------------------------------------------ */

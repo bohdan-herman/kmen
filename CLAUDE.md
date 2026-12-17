@@ -38,16 +38,28 @@ Node 24 (`.nvmrc`), npm. Local Postgres runs in Docker on port **57432**.
 | Typecheck / lint | `npm run typecheck` / `npm run lint` |
 | Unit + component tests | `npm test` |
 | Integration + isolation tests (needs the local DB) | `npm run test:integration`; all projects with coverage: `npm run test:coverage` |
-| E2E (desktop + phone, against workerd; build first) | `npm run cf:build && npm run test:e2e` |
-| Bundle checks (after `cf:build`) | `npm run check:client-bundle`, `npm run check:worker-size` |
+| QA suite (CRUD, filters, roles; `QA-nn` regression tests) | separate DB `kmen_qa`: `DATABASE_URL_OWNER`/`DATABASE_URL_APP` pointing at it, `npx prisma@7 migrate deploy`, `npm run test:qa` (docs/qa/crud-and-filters.md) |
+| Statement fixtures (11 layouts, 50k bench, edge cases → `tests/fixtures/generated`, never committed) | `npm run seed:fixtures` |
+| E2E (desktop + phone, against workerd; build and fixtures first; import journeys seed insurers via `DATABASE_URL_OWNER`) | `npm run cf:build && npm run seed:fixtures && npm run test:e2e`; a server already on :3000 is reused as is (stale build or `.dev.vars`!) — `E2E_PORT=3100 npm run test:e2e` starts a fresh one |
+| Bundle checks (after `cf:build`) | `npm run check:client-bundle`, `npm run check:worker-size`, `npm run check:parser-bundle` (worker chunk ≤ 300 KB gzip) |
+| SheetJS source check (CDN tarball, never registry `xlsx`) | `npm run check:sheetjs` |
 | Design contrast check | `npm run design:contrast` |
+| Mapping suggestion locally (fake model, no key) | `AI_MAPPING_ENABLED=true` + `AI_PROVIDER=fake` in `.dev.vars`; the golden-set eval against Claude is not built yet and costs money (ask first) |
 | Parse benchmark | _M2_ |
-| Seed demo data | _M3/M7_ |
+| Seed demo data | job `seed_sandbox` (`queueDemoSeed()` in `src/features/demo/server/jobs.ts`; generator in `src/features/demo/seed`, manifest via `buildDemo()`); a sandbox from the empty overview (*Načíst ukázkovou kancelář*); the shared demo from the nightly Cron below |
+| Cron locally (against `npm run preview`) | daily maintenance: `curl "http://localhost:3000/cdn-cgi/local/scheduled?cron=15+1+*+*+*"`; demo reset + sandbox expiry + orphaned files: `…?cron=30+1+*+*+*` (needs `DEMO_ACCOUNT_PASSWORD` in `.dev.vars`) |
 | Deploy preview | CI workflow `deploy-preview.yml` on push to `main` (enabled by repo variable `DEPLOY_PREVIEW=true`) |
 
 Local files (gitignored, copy from the examples): `.env.db` (tooling DB URLs —
 never `.env`, which Next/OpenNext/Wrangler would bundle into the Worker) and
-`.dev.vars` (Worker vars and secrets).
+`.dev.vars` (Worker vars and secrets). `.dev.vars` needs `BETTER_AUTH_SECRET`
+(`openssl rand -base64 48`) and, for the deep health check in e2e,
+`HEALTH_CHECK_TOKEN` (`openssl rand -hex 32`) and, for the shared demo and its
+e2e journey, `DEMO_ACCOUNT_PASSWORD` (`openssl rand -base64 18`; never
+committed); the Turnstile keys in the
+example are Cloudflare's documented **test** keys (always pass, invisible) —
+never put real keys there. E2E needs internet for one journey (Cloudflare's
+real Turnstile widget) and for siteverify; the other journeys stub the widget.
 
 ## Docs map
 
@@ -58,11 +70,14 @@ never `.env`, which Next/OpenNext/Wrangler would bundle into the Worker) and
 - `docs/adr/` — 0001 Neon instead of Supabase · 0002 OpenNext hosting · 0003 Prisma + Hyperdrive ·
   0004 RLS-enforced Prisma · 0005 migrations · 0006 Better Auth · 0007 R2 · 0008 browser parsing ·
   0009 matching · 0010 money/ledger · 0011 jobs · 0012 AI · 0013 legal rules · 0014 grid/UI ·
-  0015 CSP nonces (every page dynamic)
+  0015 CSP nonces (every page dynamic) · 0016 auth pages: native controls, fetch to Better Auth,
+  copy as props · 0017 owner-issued password reset links · 0018 matching details and staged demo seed ·
+  0019 demo reset and Cron maintenance tasks · 0020 Worker bundle budget 7 MiB ·
+  0021 cross-book visibility (client of a held policy, policy of an assigned deadline)
 - `docs/security/threat-model.md` — threats T-xx mapped to roadmap tasks
 - `docs/infra/cloudflare.md` + `wrangler.jsonc` — resources, bootstrap, limits
-- `prisma/schema.prisma` (migrated tables only), `prisma/migrations/` (DDL + roles, RLS, triggers);
-  `db/schema.draft.prisma` + `db/rls.sql` — architect drafts for M1.5, deleted after it
+- `prisma/schema.prisma` (every table), `prisma/migrations/` (DDL + roles, RLS, triggers,
+  definer functions, legal-rule seed rows) — the single source of truth since M1.5
 - `docs/security/checklist.md` — threat items → code and tests; `docs/perf/` — measured numbers
 - `docs/design/**` — design system and screens (design-director)
 
@@ -108,6 +123,13 @@ never `.env`, which Next/OpenNext/Wrangler would bundle into the Worker) and
 - Code, comments, commits and docs in English; UI in Czech and English.
 - Conventional Commits; commit dates are always real.
 
+## Working mode (from M2)
+
+Code phase M2–M8: per milestone only typecheck + lint; tests are written with
+the code but run in the verification phase (M9): full suite green, one design
+review across all screens with one fix pass, security pass, then
+PR/CI/merge, migrations to Neon, preview deploy, load test, README.
+
 ## Definition of done (per milestone)
 
 Acceptance criteria met · typecheck, lint, unit, component, integration,
@@ -148,3 +170,125 @@ the milestone recorded · threat items of the milestone closed in
   (package.json); approve new ones deliberately with `npm install-scripts`.
 - Queue messages are ≤ 128 KB: ids only, never rows.
 - Zod < 4.5 uses much more memory on Workers.
+- Never edit a committed migration (the init one is applied on Neon `preview`);
+  every schema change is a new migration.
+- Prisma's CLI ignores `sslmode=verify-full`/`verify-ca` (it connected in plain
+  text to a non-TLS server): owner URLs use `sslmode=require&sslaccept=strict`;
+  `tests/support/db.ts` turns that into `verify-full` for node-postgres.
+- Better Auth: import from `better-auth/minimal` (the default entry bundles
+  Kysely twice); its rate limits and Turnstile plugin run only on HTTP calls to
+  `/api/auth/*`, not on `auth.api.*`; its logger is reduced to error fields
+  because messages contain e-mails.
+- Entry pages (`/sign-in`, `/sign-up`, `/invite`, `/app/new`,
+  `/reset-password`) have a 160 KiB JS ceiling: no React Aria, zod, next/link,
+  lucide-react or client next-intl there — client components get a typed
+  `copy` prop built in `src/features/*/server/copy.ts` (ADR 0016). Neither the
+  root nor the `(auth)` layout renders `NextIntlClientProvider`; the root
+  `error.tsx` uses `ERROR_COPY` + `useAppLocale()`. Credential forms are
+  `method="post"`, uncontrolled (read `FormData`) and disabled until hydrated.
+- Password reset and invitation links carry the token in the URL **fragment**
+  (`/reset-password#<token>`, `/invite#<token>`) so it never reaches a server
+  log; never move it into the path or query (ADR 0017). The invitation token
+  crosses sign-in/sign-up in `sessionStorage`; `next` is the bare `/invite`. The issuing rule lives in
+  `app.password_reset_allowed()` — change it only with a migration and the
+  tests in `tests/integration/password-reset.test.ts`.
+- CSP and React Aria: `<meta property="csp-nonce">` in the root layout feeds the
+  styles it injects; `SelectField` renders after hydration (its hidden
+  `<select>` has an inline `style` attribute the CSP blocks in server HTML).
+  Never server-render a `style` attribute.
+- `INSERT … RETURNING` needs the SELECT policy too: write rows the writer may
+  not read back (audit events by advisors) with `createMany`.
+- `worker.ts` is the jobs' composition root: `src/server/jobs` knows no feature,
+  so each feature's handler is registered there. Wrangler aliases
+  `server-only` to `src/server/server-only-shim.ts` for that bundle.
+- The demo generator is pure and deterministic; its amounts use the twins in
+  `src/shared/commission.ts`. Change the matching SQL ⇒ change the twin and the
+  generator together, or the demo month stops matching its manifest.
+- Inbox decisions are versioned bulk updates (`UPDATE … FROM unnest(ids,
+  versions)`): a row changed meanwhile comes back as a conflict, never
+  overwritten; the UI hides rows with `useOptimistic` and the action's
+  `revalidatePath` brings the truth. The keyboard model lives in
+  `features/matching/components/inbox/inbox-model.ts` (pure, unit-tested).
+- Ledger (ADR 0010): a closed period row is final (trigger), snapshots are
+  inserted only while the period is `closing` — tests that need a snapshot
+  set the period to `closing` first. Adjustments bump the period's version.
+  Payout arithmetic: `features/ledger/payout.ts` (TS) = `advisorTotals` (SQL).
+- Client search: `clients.name_search` is generated from
+  `app.fold_czech(display_name)` with a trigram index; compare it with
+  `app.fold_czech(query)`, never translate() at query time.
+- E2E inbox journeys seed the demo book as the owner (`tests/e2e/demo-brokerage.ts`)
+  and import the generated statements through the UI; they take minutes.
+- Cron tasks are registered in `worker.ts` (`createScheduledHandler`); discovery
+  goes through `app.maintenance_*()` as `kmen_app`, every write per org as its
+  current owner (`ownerContext`). Tests call the per-org functions, never a
+  whole task that would touch other test files' tenants.
+- The shared demo is rebuilt only by `app.demo_reset()` (kmen_app, definer) +
+  the seed job; RLS refuses deleting a demo org to everyone. Demo profiles
+  (`is_demo`) get `DEMO_LOCKED` for new orgs, sandboxes and invitations.
+  Running `tests/integration/demo-reset.test.ts` replaces the local demo and
+  its password — run the `30 1 * * *` Cron again afterwards.
+- Only `tests/integration/sandbox.test.ts` creates live sandboxes (the cap of 25
+  counts across all tenants, so another file doing it would race).
+- Never put `loading.tsx` above a page that can `notFound()`: the skeleton starts the
+  stream and the status stays 200. List skeletons live in route groups
+  (`book/(list)/loading.tsx`); detail pages have none. A `loading.tsx` gets **no
+  props** — reading `params` there throws on every navigation (React #441 in the
+  browser); take route values from `useParams()` in a client leaf
+  (`tests/unit/loading-boundaries.test.ts`). Flex columns in skeletons need `min-w-0`
+  or a wide placeholder bar widens the phone page.
+- Local render errors are in workerd's trace store, not in the preview's stdout:
+  `.wrangler/state/v3/observability/miniflare-wobs-trace-store/*.sqlite`, table `logs`
+  (`request.error` lines with route and digest).
+- Browser-reachable modules import `z` from `@/shared/zod` (jitless): zod's
+  `Function("")` probe is reported as a CSP violation even though it is caught.
+- State set inside an async transition commits only when the action returns; move
+  cursors/selection before `startTransition`, keep only `useOptimistic` setters inside.
+- The parser runs in up to two workers (`parser-client.ts`, one per core beside the
+  page's thread); a file stays with the worker that read it, and the workbench reads
+  one file per worker at a time so each 30 s watchdog times only its own file. The
+  worker reads only messages from its own port that pass `toWorkerSchema`.
+- Keyset pages read their cursor through `readPageCursor()` (the first page is `""`):
+  the HMAC check runs on every request, never only when a cursor was sent.
+- Every import/statement route, including the status poll, counts against `RL_INGEST`
+  (60 per user per 10 s): never poll several imports at once.
+- Local workerd runs the queue consumer in the same process as the pages, one
+  batch at a time: queue-heavy e2e journeys slow each other down on a busy machine
+  (`--workers=2` if the 11-file imports time out); production does not share that.
+- Tenant quotas live in DB triggers (`tenant_quotas`, `storage_quotas`, ADR 0022):
+  per org kind (standard 50,000 lines / demo / sandbox) files, bytes and lines;
+  3 standard organisations and 100,000 lines per user; 1 live sandbox per user and
+  3 created per day (`profiles.sandboxes_on_day`; tests reset it).
+  A new import outside the demo is refused above 80 % of `app.storage_plan_bytes()`
+  (1 GiB; `db:setup` raises it to 50 GiB locally — rerun
+  `scripts/db/local-storage-plan.sql` on any other local database). They answer
+  `QUOTA_EXCEEDED` / `SANDBOX_EXISTS`; a test that needs more rows than a sandbox
+  allows must use a standard org. The daily Cron warns above 70 %
+  (`app.maintenance_database_bytes()`).
+- `statement_files.r2_key` must start with `org/<org_id>/` (CHECK): fixtures use
+  `org/${orgId}/statements/…`, never another prefix.
+- `clients.display_name` has the ICU collation `cs-CZ-x-icu`: `ORDER BY` it is Czech
+  order with no `COLLATE` in queries. People are stored surname first.
+- Sessions end 30 days after sign-in whatever the activity
+  (`SESSION_ABSOLUTE_LIFETIME_MS` in `getRequestContext`); sign-in also has a
+  per-account limit (10 failures per 10 min, `auth.rate_limits` key
+  `signin-account:<sha256>`; a successful sign-in gives its slot back) that the
+  shared demo accounts skip. Only JSON and form-encoded sign-in bodies pass.
+- Workers invocation logs are off (`observability.logs.invocation_logs: false`):
+  request URLs never reach Cloudflare's log store; only our allowlisted `log.*` lines do.
+- LIKE searches go through `likeLiteral()` (`src/server/search/text.ts`) and names
+  compare folded (`foldCzech`); Prisma's `contains` does not escape `%` and `_`.
+- A renewal notice is overdue only until its arrival date (`notice_deadline`);
+  after it the item is *Zmeškané* (`isMissed` in `features/deadlines/grouping.ts`),
+  never counted as overdue. The payout day is listed only once the org has a
+  non-house advisor and a period.
+- Clawback expectations leave the deadlines when the month they were due in is
+  closed; the overview's *Termíny tento týden* counts today–Sunday only and
+  *Chybějící provize* = open, awake missing payments (the inbox's *chybí*).
+- The theme (*Systém / Světlý / Tmavý*) is the `kmen-theme` cookie, rendered as
+  `<html data-theme>` by the root layout; the client sets it at once on change.
+- E2E: give each test its own `cf-connecting-ip` (`asDistinctClient`) or the
+  per-IP auth limits (3 sign-ins per 10 s) trip; server actions that redirect
+  navigate client-side (no `load` event) — assert with `toHaveURL`. Measure sheets
+  and popovers after `settled(page)`: their transform transition outlives
+  `data-entering`. A server you start yourself on another port needs
+  `--var APP_URL:http://localhost:<port>` or Better Auth answers sign-ups with 403.

@@ -4,7 +4,7 @@
  * handler verifies the session itself.
  *
  * Better Auth's default cookie names; the `__Secure-` prefix is used over
- * HTTPS. M1 confirms them against the configured Better Auth instance.
+ * HTTPS (asserted in tests/integration/auth.test.ts).
  */
 export const SESSION_COOKIE_NAMES = ["__Secure-better-auth.session_token", "better-auth.session_token"] as const;
 

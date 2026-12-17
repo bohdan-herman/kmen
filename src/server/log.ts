@@ -9,6 +9,8 @@
  * is bundled by Wrangler outside Next.js. The module holds no secrets.
  */
 
+import { sqlStateOf } from "./db/errors";
+
 const ALLOWED_FIELDS = [
   "requestId",
   "route",
@@ -25,6 +27,14 @@ const ALLOWED_FIELDS = [
   "code",
   "sqlState",
   "errorName",
+  "digest",
+  "routeType",
+  // AI usage (ADR 0012): model id, token counts, cost and stop reason — never prompt or answer text.
+  "model",
+  "inputTokens",
+  "outputTokens",
+  "costMicroUsd",
+  "stopReason",
 ] as const;
 
 type AllowedField = (typeof ALLOWED_FIELDS)[number];
@@ -33,9 +43,6 @@ export type LogFields = Partial<Record<AllowedField, LogValue>>;
 export type LogLevel = "info" | "warn" | "error";
 
 const CODE_PATTERN = /^[A-Za-z0-9_.-]{1,40}$/;
-// Prisma reports driver errors as "… Code: `42501`. Message: …"; only the
-// five-character SQLSTATE is taken from the message.
-const SQLSTATE_IN_MESSAGE = /Code: `([0-9A-Z]{5})`/;
 
 function write(level: LogLevel, event: string, fields: LogFields): void {
   const entry: Record<string, LogValue> = { ts: new Date().toISOString(), level, event };
@@ -86,7 +93,7 @@ export function errorFields(error: unknown): Pick<LogFields, "errorName" | "code
   if (code !== undefined) {
     fields.code = code;
   }
-  const sqlState = SQLSTATE_IN_MESSAGE.exec(error.message)?.[1];
+  const sqlState = sqlStateOf(error);
   if (sqlState !== undefined) {
     fields.sqlState = sqlState;
   }

@@ -73,9 +73,16 @@ under 3 s.”*
 ```
 
 (*Zobrazit* is the Lucide `eye` icon in a 32 px ghost button with the
-accessible name *Zobrazit heslo*.) Desktop: two columns (form `max-w-[360px]` left at 40 % of
-width, demo panel on `bg-sunken` right). No hero illustration, no feature
-cards, no logo wall. Headline `text-3xl` is the only 30 px text in the product.
+accessible name *Zobrazit heslo*.) Desktop: two columns (the headline and form
+column is `max-w-dialog-sm` — 400 px — left at 40 % of width, demo panel on
+`bg-sunken` right). No hero illustration, no feature cards, no logo wall.
+Headline `text-3xl` is the only 30 px text in the product.
+
+*Changed in the M1 review (2026-12-08):* the column was `max-w-[360px]`, an
+arbitrary value outside 02 §12; the build uses the `dialog-sm` token (400 px)
+and the difference is invisible in a left-aligned column, so the token wins.
+Until the demo accounts exist (roadmap M7.3) the page is the left column alone;
+the right panel is added then, not as an empty placeholder.
 
 **States**
 
@@ -83,7 +90,7 @@ cards, no logo wall. Headline `text-3xl` is the only 30 px text in the product.
 |---|---|
 | First-run / default | empty form, focus in e-mail; demo panel visible |
 | Loading | button `aria-busy`, label unchanged (*Přihlašuji…* in the live region) |
-| Validation | e-mail format on blur; password ≥ 12 chars on sign-up with a live counter *„ještě 3 znaky“*; breached-password list → *„Toto heslo se objevilo v únicích dat. Zvolte jiné.“* |
+| Validation | e-mail format on blur; password ≥ 12 chars on sign-up with a live counter: while typing, the description reads *„Aspoň 12 znaků · ještě 3 znaky“* in `text-fg-muted` (not an error); after blur or submit a short password becomes the error *„Heslo musí mít aspoň 12 znaků, chybí ještě 3.“*; breached-password list → *„Toto heslo se objevilo v únicích dat. Zvolte jiné.“* On submit with errors: focus the first invalid field; with more than three errors also show the summary block above the form (03 §2, §22) |
 | Wrong credentials | neutral, above the form: *„E-mail nebo heslo nesouhlasí.“* (never which one); e-mail kept, password cleared, focus in password |
 | Rate-limited | *„Příliš mnoho pokusů. Zkuste to znovu za 60 s.“* with a countdown |
 | Duplicate e-mail on sign-up | neutral: *„Pokud účet s tímto e-mailem existuje, přihlaste se.“* (US-01) |
@@ -95,10 +102,16 @@ cards, no logo wall. Headline `text-3xl` is the only 30 px text in the product.
 
 **Invitation accept** (`/invite/[token]`): one card-free column: *„Petra
 Dvořáková vás zve do organizace Javor & Partneři s.r.o. jako poradce Tomáš
-Krejčí.“* + sign-in/sign-up inline + [Přijmout pozvánku]. Expired: *„Pozvánka
+Krejčí.“* (organisation and advisor names in `font-medium`, each wrapped in
+`whitespace-nowrap` when shorter than 40 characters so *s.r.o.* never starts a
+line) + sign-in/sign-up inline + [Přijmout pozvánku]. Signed in: *„Přihlášeni
+jako ondrej@svoboda-finance.cz. Nejste to vy? [Přihlásit se jiným účtem]“* —
+the link signs out and returns to the same invitation. Expired: *„Pozvánka
 vypršela 15. 12. 2026. Požádejte o novou.“* Used: *„Pozvánka už byla
 použita.“* No password-reset e-mails exist in the MVP: *„Zapomněli jste heslo?
-Požádejte vlastníka organizace o odkaz pro obnovení.“*
+Požádejte vlastníka organizace o odkaz pro obnovení.“* — this sentence may be
+shown only while the owner can actually create that link (§11 Members, *Odkaz
+pro obnovení hesla*).
 
 **Keyboard:** `Enter` submits; demo buttons are reachable in tab order after
 the form. Password managers and paste work (WCAG 3.3.8).
@@ -165,7 +178,7 @@ month's payout estimate; 3) own open exceptions; 4) deadlines list.
 
 | State | Spec |
 |---|---|
-| First-run empty (new brokerage) | Title *„Vítejte v Kmeni.“*; three numbered steps as text: *1. Přidejte pojišťovny · 2. Nahrajte výpis · 3. Vyřešte výjimky*; actions [Načíst ukázkovou kancelář] (primary — fastest way to see value, US-04) and [Přidat pojišťovnu]; one sentence on the sandbox: *„Ukázka se vytvoří jako samostatná organizace a za 7 dní se smaže.“* |
+| First-run empty (new brokerage) | Title *„Vítejte v Kmeni.“*; three numbered steps as text: *1. Přidejte pojišťovny · 2. Nahrajte výpis · 3. Vyřešte výjimky*; actions [Načíst ukázkovou kancelář] (primary — fastest way to see value, US-04) and [Přidat pojišťovnu]; one sentence on the sandbox: *„Ukázka se vytvoří jako samostatná organizace a za 7 dní se smaže.“* **Interim (until M5/M7, accepted in the M1 review):** both actions disabled; the reason (*„Ukázková kancelář a správa pojišťoven přibudou v dalších verzích.“*) sits directly under them and the sandbox sentence is hidden while the action cannot run; the owner's [Pozvat kolegy] is a `secondary` button in the same row, so the screen has one action that works |
 | Sandbox being created | progress block: *„Vytvářím ukázkovou kancelář · 1 500 smluv · krok 3 z 5 (výpisy)“* with a determinate bar; leave allowed; done → *„Hotovo. [Otevřít ukázku]“* (≤ 60 s) |
 | Sandbox cap reached | *„Právě běží 25 ukázek, víc najednou neumíme. Zkuste to za hodinu, nebo si projděte sdílenou ukázku.“* [Otevřít sdílenou ukázku] |
 | No results | n/a (period switcher shows only periods that exist) |
@@ -189,6 +202,24 @@ Missing commission found* · *Welcome to Kmen.*
 **Edge:** 0 deadlines → *„Tento týden žádné termíny.“* with the next one
 *„Nejbližší: 14. 1. (výpověď)“*; 15 insurers → *15 / 15*; missing commission
 `1 234 567,00 Kč` fits (figure blocks ≥ 200 px).
+
+*Changed in the M9 review (2026-12-10):*
+- **No counter animation** on the figures and **no *„stav k 14:02“* label**
+  offline (accepted deviation): the figures change between visits, not in
+  place, so a count-up explains nothing; offline, the banner already says the
+  page is not live.
+- **Period block:** *Období listopad 2026 · Otevřené · 96,9 % spárováno* +
+  [Otevřít období] (`secondary`). The close action lives on the period page
+  (§9.2, enabled even with open exceptions — the dialog offers the choice) and
+  in the inbox-zero sentence above; "disabled with a reason" contradicted §9.2.
+- **Tento týden** counts due dates from Monday to Sunday of the current week
+  only. Overdue items are a second line under the figure (*„+ 439 po termínu“*,
+  link to *Termíny* filtered to overdue) and never fill the five rows. The
+  advisor's *Nejbližší termín* is the earliest **upcoming** actionable deadline
+  (renewal send-by first), never an overdue clawback expectation.
+- **Chybějící provize** is the sum of missing payments — the same number as the
+  inbox's *chybí* (docs/04 §3: 41 200 Kč); shortfalls from amount mismatches
+  go to a muted line under it (*„+ 1 756,55 Kč v rozdílech částek“*).
 
 ---
 
@@ -361,6 +392,13 @@ The preview re-validates on every change (< 100 ms, worker). Errors are next
 to the column they concern. AI suggestion states: [03 §32](03-components.md#32-ai-mapping-suggestion-m8--the-only-ai-in-the-product).
 Phone: one column at a time (swipe-free *Předchozí / Další sloupec* buttons).
 
+*M9 review (2026-12-10, accepted):* [Navrhnout mapování] is the first element of
+the dialog **body**, directly above its disclosure sentence (*„Odešle záhlaví a
+10 anonymizovaných řádků …“* + [Co se odešle?]), not in the header — the header
+cannot hold the sentence, and the button must not be separated from it.
+Required-field messages are a neutral checklist (*„Ještě chybí: Číslo smlouvy,
+Částka.“*, `text-fg-muted`) until the first *Uložit šablonu*, then errors.
+
 ---
 
 ## 5. Import summary and statement lines (Řádky)
@@ -458,6 +496,26 @@ above the tab bar.
 | Missing payments | *Vybrat skupinu* → *Do reklamace* | adds to the insurer's claim list; [Exportovat reklamaci (CSV)] appears in the group header |
 | Suggested matches | *Potvrdit vybrané návrhy* | shows similarity (*jméno 0,82 · pojistné −1,2 %*) per row |
 | Duplicates | *Vybrat skupinu* → *Není problém* | resolution `not_an_issue` |
+
+*M9 review (2026-12-10):*
+- **Long groups (accepted deviation).** Each group renders its first 9 rows and
+  *„Zobrazit všech 140 · dalších 131“* loads the rest (keyset) instead of a
+  virtualised list; fine up to the 1 000-item bulk limit. **Selection is never
+  limited to rendered rows:** `Shift+x` and *Vybrat skupinu* select the group by
+  its key and the current filters; the bulk bar shows the group's full count and
+  sum (*„37 vybraných · 41 200,00 Kč“*).
+- **Split (accepted):** fixed list width 40 % (min 420 px), no draggable divider
+  in the MVP; both panes fill the height below the toolbar and scroll on their own.
+- **Phone (unchanged, required):** compact header, *Filtry (n)* sheet, detail
+  full-screen with the sticky decision row.
+- **Primary decision per kind:** missing payment, amount mismatch → *Do
+  reklamace*; unexpected clawback → *Rozporovat* (claim); unknown policy with a
+  candidate → *Spárovat s …* (resolution *Spárováno ručně*), without one →
+  *Založit smlouvu*; suggested match → *Potvrdit návrh*; duplicate → *Není
+  problém*. The rule (*Vytvořit pravidlo R*) stays the group-level primary.
+- **Default period:** the oldest open period that has statements or exceptions,
+  otherwise the newest open one; *Uzavřít …* is offered only for a month that
+  has ended.
 
 **Resolutions** (the `e` menu, digits as shortcuts): `1` Spárováno ručně ·
 `2` Rozdíl přijat · `3` Do reklamace · `4` Odepsat · `5` Není problém. Notes
@@ -573,6 +631,14 @@ validation messages:
 Notice deadline and send-by recompute live under the period fields with the
 rule citation, so the user sees the consequence before saving.
 
+*M9 review (2026-12-10, accepted):* the policy form uses native `<select>` and
+`<input type="date">` (better pickers on phones, nothing styled inline under the
+CSP). Native date fields show the **browser's** format, so each carries a
+description with the Czech example (*„např. 12. 11. 2024“*). Policy detail is a
+**page** (`/book/[policyId]`) with a back link on all widths; the 480 px side
+panel is a later enhancement. A missing or foreign policy renders the 404 inside
+the app shell with *„Smlouva nenalezena.“*
+
 **States**
 
 | State | Spec |
@@ -620,6 +686,11 @@ toggle (segmented).
 **Edge:** company names up to 160 chars; a person with 40 policies; clients
 without policies (ended) in `fg-muted`.
 
+*M9 review (2026-12-10, accepted):* client detail is a **page**
+(`/clients/[clientId]`: name, kind · advisor, [Upravit klienta], the client's
+policies as a list linking to each policy) instead of a side panel. Lists show
+people surname first (*Kučerová Hana*) and sort by surname.
+
 ---
 
 ## 9. Periods and payouts (Období a výplaty)
@@ -632,6 +703,12 @@ action:** *Uzavřít listopad 2026* (only for the oldest open period).
 1440 table: Období · Stav (*Otevřené / Uzavírá se… / Uzavřené*) · Výpisy
 (11/11) · Spárováno (96,9 %) · Otevřené výjimky · Provize celkem · Výplaty
 poradcům · Uzavřela · Datum. 375: cards per period.
+
+*M9 review (2026-12-10):* the list's primary *Uzavřít listopad 2026* links to
+the period page with the close dialog already open (`?close=1`), so the totals
+behind it are visible; one press, not two. On phones the period page's payouts
+are cards (advisor + *K výplatě* on the first line, *Provize · Storna · Úpravy*
+muted below), never a table wider than the screen.
 
 ### 9.2 Period detail and close (US-40)
 
@@ -808,13 +885,99 @@ States for all: loading skeleton per section; errors inline; offline disables
 saves; permission: managers see all but Members (owner only); advisors see
 Profil only.
 
+**Sub-navigation.** Desktop (≥ 1280): a 192 px column of links. Below 1280 it
+becomes a horizontal row above the page title (tablet included — a 192 px
+column next to the 56 px rail leaves the members table about 450 px), each
+link ≥ 44 px tall on touch. When the role sees a single section (advisors:
+Profil), the sub-navigation is not rendered.
+
+### 11.1 Members — rules added in the M1 review (2026-12-08)
+
+- **Columns.** Name and e-mail share one cell (name `text-base`, e-mail
+  `text-sm text-fg-muted` below it), so the table fits the tablet width:
+  *Člen · Role · Poradce · Poslední přihlášení · (actions)*. *Poslední
+  přihlášení* is deferred until session data can be read for the organisation;
+  the column is omitted, not shown empty. The owner's own advisor identity
+  reads *„vlastní kmen kanceláře“ / “house book”*, never the bare word
+  *kancelář*.
+- **Changing a role is never a single keystroke.** The role control opens a
+  list and applies only an item chosen in it (no type-ahead commit on a closed
+  trigger). Any change shows an inline status next to the control for 6 s:
+  *„Role změněna na Manažer. [Zpět]“* / *“Role changed to Manager. [Undo]”*.
+- **Making someone an owner asks first** (`alertdialog`, `max-w-dialog-sm`):
+  title *„Přidat vlastníka?“* / *“Add an owner?”*; body *„Lenka Marková bude
+  moct spravovat členy, smazat organizaci a odebrat i vás. Roli jí můžete
+  později zase změnit.“* / *“Lenka Marková will be able to manage members,
+  delete the organisation and remove you too. You can change the role back
+  later.”*; buttons [Zrušit] [Udělat vlastníkem] (`primary`, not `danger` —
+  nothing is lost).
+- **Remove confirmation** never puts a name in the accusative slot of a verb
+  (Czech names do not decline automatically): title *„Odebrat člena?“* /
+  *“Remove member?”*; body *„Tomáš Krejčí ztratí přístup do organizace.
+  Smlouvy, výplaty a záznamy, které v ní vznikly, zůstanou beze změny.“* /
+  *“Tomáš Krejčí loses access to the organisation. Policies, payouts and
+  records created there stay as they are.”*
+- **Row actions** (*Odebrat*, *Odkaz pro obnovení hesla*) are `ghost` text in
+  `text-fg-muted`; red appears only inside the confirmation (01 §1 *calm*).
+- **Invite dialog.** Title *„Nová pozvánka“* / *“New invitation”* (no
+  organisation name — it is in the switcher). Fields: Role (default
+  **Poradce** — the most common and least privileged role), Poradce (existing
+  identity or *Nový poradce…*), *Pro koho* (optional label, e.g. *„Lenka
+  Marková“*, shown only to owners in the pending list), then [Zrušit] [Vytvořit
+  odkaz]. Focus starts in the Role field. A missing advisor name says *„Zadejte
+  jméno poradce, jak ho chcete vidět ve výplatách.“*
+- **Link ready** (the link is shown once): title *„Odkaz je připravený“*; the
+  URL in a read-only `font-mono text-sm` block that wraps (`break-all`), never
+  a one-line input cut to *„http://localhos“*; **[Kopírovat odkaz] is the
+  primary button** (full width on phones), *Hotovo* is `secondary`. After
+  copying: the button reads *„Zkopírováno“* with `check` for 2 s and a polite
+  announcement. If the clipboard is refused, the URL is selected and the line
+  under it says *„Zkopírujte odkaz ručně (⌘C / Ctrl+C).“* Focus moves to
+  [Kopírovat odkaz] when the link appears.
+- **Pending invitations** use the members table's width and columns. Row:
+  label or advisor name (*„Ondřej Svoboda“*, or *„Manažer bez označení“*) ·
+  role · *„vytvořeno 8. 12. 2026, platí do 15. 12. 2026“* · [Zrušit pozvánku].
+  The role is printed once. Revoking removes the row and leaves an inline line
+  *„Pozvánka pro Ondřej Svoboda zrušena.“* for 6 s.
+- **Password reset link** (MVP, no e-mails): row action *Odkaz pro obnovení
+  hesla* on every other member → confirmation *„Vytvořit odkaz pro obnovení
+  hesla?“* with body *„Odkaz platí 24 hodin a jde použít jednou. Dosavadní
+  heslo přestane platit, až ho člen použije.“* → the same link-ready view as
+  invitations. Copy, lifetime and session handling follow the architect's
+  answer to the open security question; the sign-in sentence of §1 depends on
+  this action existing.
+
+### 11.2 Advisor splits (Podíly poradců) — written from the build in the M9 review
+
+**Purpose:** set each advisor's share of the commission from a given month.
+Owners and managers; advisors do not see the section.
+
+- **Table** (`max-w-form` is not used — it is a table): *Poradce* (`font-medium`)
+  · *Podíl teď* (right-aligned, `tabular-nums`, `40 %`) · *Historie* (muted,
+  newest first: *„60 % od ledna 2026 · 55 % od července 2024“*). The house
+  advisor (owner's own book) is not listed: the house keeps the remainder.
+  Phone: cards (name + current share on one line, history below).
+- **Form *Nový podíl*** under the table: *Poradce* (select), *Podíl (%)*
+  (0–100, up to two decimals, `inputmode="decimal"`), *Platí od* — a select of
+  months from the oldest **open** period onward (*listopad 2026, prosinec
+  2026, …*), not a native month input; description *„Nejdřív od listopadu 2026
+  — starší období jsou uzavřená.“* [Uložit podíl] (`primary`).
+- **Copy:** months after *od* are genitive (*od ledna 2019*, *od listopadu
+  2026*), 02 §10 *date in sentence*. Success inline under the form, with the
+  name in the nominative so no declension of names is needed: *„Uloženo: Jana
+  Horáková · 45 % od prosince 2026.“*
+- **States:** empty (no advisors) *„Zatím žádní poradci. Vzniknou s pozvánkou
+  poradce.“* [Pozvat]; demo: form disabled with *„V ukázce nelze měnit podíly.“*;
+  a share for a closed month is refused with the description's sentence as the
+  error; offline disables *Uložit*.
+
 ---
 
 ## 12. System pages
 
 | Page | Copy (cs) | Copy (en) | Action |
 |---|---|---|---|
-| 404 (also foreign objects) | **Stránka nenalezena.** Odkaz je špatně, nebo k této části nemáte přístup. | **Page not found.** The link is wrong, or you don't have access to this part. | [Přejít na přehled] |
+| 404 (also foreign objects) | **Stránka nenalezena.** Odkaz je špatně, nebo k této části nemáte přístup. | **Page not found.** The link is wrong, or you don't have access to this part. | [Přejít na přehled] as a `secondary` button. Layout: the standalone layout of §1 (wordmark *Kmen* top left, content column at the same left edge), not a centred block without the wordmark |
 | 500 | **Něco se pokazilo na naší straně.** Zkuste stránku obnovit. Pokud to přetrvává, pošlete nám kód chyby. `K-7F3A21` | **Something broke on our side.** Try reloading. If it keeps happening, send us the error code. | [Obnovit] |
 | Database over limit (Neon `53000`) | **Ukázka je pro tento měsíc vyčerpaná.** Bezplatná databáze dosáhla měsíčního limitu; znovu poběží 1. 1. 2027. | **The demo is out of capacity this month.** The free database hit its monthly limit; it runs again on 1 Jan 2027. | link to the README |
 | Maintenance / demo reset (01:30 UTC) | **Ukázka se obnovuje.** Za pár minut bude zpátky s čerstvými daty. | **The demo is resetting.** It will be back in a few minutes with fresh data. | auto-retry every 30 s |

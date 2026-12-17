@@ -37,6 +37,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - name: SheetJS comes from the pinned CDN tarball (ADR 0008)
+        run: npm run check:sheetjs
       - run: npm test
       - run: npm run design:contrast
 
@@ -103,9 +105,16 @@ jobs:
         run: npm run check:client-bundle
       - name: Worker bundle budget
         run: npm run check:worker-size
+      - name: Parser worker chunk budget (SheetJS + Papa Parse ≤ 300 KB gzip)
+        run: npm run check:parser-bundle
+      - name: Statement fixtures for the import journeys
+        run: npm run seed:fixtures
       - name: E2E against the Worker in workerd (desktop + phone)
         run: |
           cp .dev.vars.example .dev.vars
+          echo "HEALTH_CHECK_TOKEN=$(openssl rand -hex 32)" >> .dev.vars
+          echo "BETTER_AUTH_SECRET=$(openssl rand -base64 48 | tr -d '\n')" >> .dev.vars
+          echo "DEMO_ACCOUNT_PASSWORD=$(openssl rand -base64 18)" >> .dev.vars
           npx playwright install --with-deps chromium
           npm run test:e2e
       - if: failure()

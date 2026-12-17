@@ -45,6 +45,15 @@ describe("errorFields", () => {
     expect(errorFields(error)).toEqual({ errorName: "PrismaClientKnownRequestError", code: "P2010", sqlState: "42501" });
   });
 
+  it("takes the SQLSTATE from Prisma's driver-adapter details", () => {
+    const error = Object.assign(new Error("Invalid `prisma.client.create()` invocation: Petra"), {
+      name: "PrismaClientKnownRequestError",
+      code: "P2004",
+      meta: { driverAdapterError: { cause: { originalCode: "42501", originalMessage: "new row violates row-level security policy" } } },
+    });
+    expect(errorFields(error)).toEqual({ errorName: "PrismaClientKnownRequestError", code: "P2004", sqlState: "42501" });
+  });
+
   it("reads a code from the cause and ignores codes that could carry data", () => {
     expect(errorFields(new Error("x", { cause: { code: "ECONNREFUSED" } }))).toEqual({ errorName: "Error", code: "ECONNREFUSED" });
     expect(errorFields(Object.assign(new Error("x"), { code: "value with spaces and data" }))).toEqual({ errorName: "Error" });

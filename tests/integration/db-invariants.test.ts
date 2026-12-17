@@ -9,7 +9,7 @@ import { createOwnerDb } from "../support/db";
 
 /**
  * Catalog invariants that must hold after `prisma migrate deploy` (ADR 0004,
- * ADR 0005, db/rls.sql §11). Each query lists violations; the expectation is
+ * ADR 0005). Each query lists violations; the expectation is
  * an empty list. A new table, role or function that breaks the security model
  * fails CI here, before any feature test runs.
  */

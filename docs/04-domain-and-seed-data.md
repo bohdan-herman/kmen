@@ -161,7 +161,7 @@ covers — used to demo manual mapping and the AI mapping suggestion (M8).
 
 | Data set | Where | Contents | Approx. size |
 |---|---|---|---|
-| Demo organisation | production branch, regenerated monthly, reset nightly | §3 above | ~120 MB incl. indexes |
+| Demo organisation | production branch, rebuilt nightly relative to the current month (ADR 0019) | §3 above | ~120 MB incl. indexes |
 | Sandbox ("Load sample brokerage") | production branch, per user, deleted after 7 days; at most 25 at once | 1,500 policies, 3 closed months, 11 waiting files | ~8 MB each |
 | Load-test | Neon branch `loadtest`, created for a run and deleted after | 1 large org (10,000 policies, 24 months ≈ 200k lines) + 50 sandbox-size orgs + 60 users | ~400 MB |
 | CI fixtures | generated in CI from the same seed | the 11 formats × 3 months, a 50k-row parse benchmark set, edge-case files (empty, BOM-less 1250, zip bomb, formula cells) | ~10 MB, not committed |

@@ -48,6 +48,11 @@ UTC, up to 1,000 triggers on Paid, local test path `/cdn-cgi/local/scheduled`.
 | `30 1 * * *` | Reset the demo organisation (enqueue `reset_demo`); delete sandbox organisations older than 7 days (enqueue `delete_org_files`, then delete as owner) |
 | `0 2 1 * *` | Regenerate the demo organisation relative to the new month |
 
+*Amended by [ADR 0019](0019-demo-reset-and-maintenance-tasks.md):* two
+triggers; the demo reset is a definer function plus the ordinary seed job, the
+monthly trigger and the `reset_demo` / `delete_org_files` jobs are dropped,
+and a nightly sweep deletes the R2 files of organisations that no longer exist.
+
 Cross-tenant discovery uses `app.maintenance_*()` functions that **return ids
 only**; all writes happen as the owning user.
 

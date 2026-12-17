@@ -1,27 +1,41 @@
 /**
  * Queue and cron entry points of the Worker (ADR 0011), wired in worker.ts.
  *
- * No `server-only` import: worker.ts is bundled by Wrangler outside Next.js.
+ * worker.ts is bundled by Wrangler outside Next.js; wrangler.jsonc aliases
+ * `server-only` to an empty module for that bundle (it is server code by
+ * definition), so the job modules share the data layer with the routes.
  */
+import { createDb } from "../db/create";
 import { log } from "../log";
+import { consumeBatch, type JobHandlers, type QueueBatch } from "./consumer";
+import { parseJobEnv } from "./env";
+import { runScheduledTasks, type Schedule } from "./scheduled";
 
-/** The parts of a queue batch these handlers use. */
-export interface RetryableBatch {
-  readonly messages: readonly unknown[];
-  retryAll(): void;
+/** Builds the queue handler with the job handlers of the features (the composition root is worker.ts). */
+export function createQueueHandler(handlers: JobHandlers): (batch: QueueBatch, env: unknown) => Promise<void> {
+  return async (batch, rawEnv) => {
+    const env = parseJobEnv(rawEnv);
+    await consumeBatch(batch, { db: createDb(env.HYPERDRIVE.connectionString), env, handlers });
+  };
 }
 
 /**
- * Job routing arrives with the first job type in M3. Until then nothing sends
- * messages; any that arrive are retried and end in the dead-letter queue
- * instead of being acknowledged unprocessed.
+ * Builds the cron handler: the tasks of the schedule that fired, in order.
+ * An unknown schedule is logged and ignored. Fails the invocation when any
+ * task failed, after all of them ran.
  */
-export function handleQueueBatch(batch: RetryableBatch): void {
-  log.warn("queue.unhandled_batch", { count: batch.messages.length });
-  batch.retryAll();
-}
-
-/** Cron work lands in M3 (stale jobs) and M7 (roll-over, demo reset). */
-export function handleScheduled(controller: { readonly cron: string }): void {
-  log.info("cron.tick", { cron: controller.cron });
+export function createScheduledHandler(schedule: Schedule): (controller: { readonly cron: string; readonly scheduledTime: number }, env: unknown) => Promise<void> {
+  return async (controller, rawEnv) => {
+    log.info("cron.tick", { cron: controller.cron });
+    const tasks = schedule[controller.cron];
+    if (tasks === undefined || tasks.length === 0) {
+      return;
+    }
+    const env = parseJobEnv(rawEnv);
+    const db = createDb(env.HYPERDRIVE.connectionString);
+    const failed = await runScheduledTasks(tasks, { cron: controller.cron, db, env, now: new Date(controller.scheduledTime) });
+    if (failed.length > 0) {
+      throw new Error(`Scheduled tasks failed: ${failed.join(", ")}`);
+    }
+  };
 }

@@ -59,8 +59,8 @@ flowchart TB
     edge["Edge: TLS, WAF,<br/>Turnstile, Rate Limiting"]
     subgraph W["Worker 'kmen' (OpenNext + custom entry)"]
       fetch["fetch(): pages, server actions,<br/>route handlers, Better Auth"]
-      queue["queue(): jobs<br/>(match, rematch, seed, reset, delete)"]
-      cron["scheduled(): daily/monthly"]
+      queue["queue(): jobs<br/>(match, rematch, seed)"]
+      cron["scheduled(): daily + nightly"]
     end
     hd["Hyperdrive<br/>(pooling, caching DISABLED)"]
     r2[("R2 bucket<br/>kmen-statements (EU)")]
@@ -120,12 +120,11 @@ prisma/
   schema.prisma                # tables, enums, indexes (ADR 0005)
   migrations/                  # Prisma DDL + hand-written SQL (roles, RLS, triggers)
 prisma.config.ts               # owner DATABASE_URL for migrate only
-db/rls.sql, db/schema.draft.prisma  # architect's drafts of what M1.5 migrates; deleted after M1.5
 src/
   proxy.ts                     # CSP nonce + cookie-presence redirect only (never authorisation)
   app/
     (marketing)/               # landing, legal (rendered per request for the CSP nonce, ADR 0015)
-    (auth)/sign-in, sign-up, invite/[token]
+    (auth)/sign-in, sign-up, invite (token in the fragment, ADR 0017)
     app/[orgId]/               # every tenant page; orgId validated as UUID
       overview/ statements/ statements/import/ inbox/ book/ book/[policyId]/
       clients/ deadlines/ periods/ periods/[periodId]/ settings/(members|insurers|agreements|rules|templates)/
@@ -134,7 +133,8 @@ src/
       statements/…, imports/…, files/[fileId]/route.ts
       exports/…, ai/suggest-mapping/route.ts, vitals/route.ts, health/route.ts
   features/
-    orgs/          { components, server, schemas }   # members, invitations, sandbox
+    account/       { components, server }            # sign-in/up forms, language, password (ADR 0016)
+    orgs/          { components, server, schemas }   # app shell, members, invitations, sandbox
     statements/    { components, server, schemas }   # library grid, file upload/download
     imports/
       parser/      # ISOMORPHIC: decode, readSheet, locateHeader, mapRows, normalise, validate
@@ -183,6 +183,11 @@ only; `server` never imports `features/*/components`; `imports/parser` and
 - Better Auth (self-hosted, [ADR 0006](adr/0006-authentication-better-auth.md)),
   tables in schema `auth`, session cookie `HttpOnly; Secure; SameSite=Lax`,
   7 days, no cookie cache.
+- `/api/auth/*` sits behind our own `Origin` check and the per-IP `RL_AUTH`
+  binding (`src/server/auth/handler.ts`): Better Auth checks `Origin` only when
+  cookies are sent. Better Auth is built from its `minimal` entry (no Kysely)
+  per request; endpoints Kmen does not use are disabled. The browser calls
+  the endpoints with plain `fetch` (ADR 0016).
 - `getRequestContext()` (server-only): Better Auth `getSession({ headers })` →
   `{ userId, sessionId }`; for tenant routes also `orgId` from the path (UUID) →
   `requireMembership()` reads the member's role **through RLS** (zero rows →
@@ -198,7 +203,7 @@ only; `server` never imports `features/*/components`; `imports/parser` and
 | Insurers, templates, rules (write) | ✓ | ✓ | read insurers only | app + RLS |
 | Commission agreements (read/write) | ✓ | ✓ | — | RLS (rates are confidential) |
 | Statement library, files, imports | ✓ | ✓ | — | app + RLS |
-| Clients and policies | all | all | **own book only**; cannot reassign | RLS `advisor_id = current_advisor_id()` + WITH CHECK |
+| Clients and policies | all | all | write **own book only**, cannot reassign; read own book, plus the client of any policy they hold and the policy of a deadline assigned to them (ADR 0021) | RLS `advisor_id = current_advisor_id()` + WITH CHECK; read arms in `clients_select` / `policies_select` |
 | Statement lines | all | all | lines matched to own book | RLS on denormalised `advisor_id` |
 | Exceptions: read / resolve | all / ✓ | all / ✓ | own book or assigned / only if assigned | RLS |
 | Periods: close | ✓ | ✓ | — | app + RLS + trigger |
@@ -222,7 +227,9 @@ only; `server` never imports `features/*/components`; `imports/parser` and
 
 ### 6.4 Authorisation layers
 
-1. Edge: Turnstile on sign-up; Rate Limiting per IP (auth) and per user (API).
+1. Edge: Turnstile on sign-up; Rate Limiting per IP (auth: `RL_AUTH` and Better
+   Auth's database limiter) and per user (API); `Origin` must equal `APP_URL`
+   on every `/api/auth/*` mutation.
 2. `src/proxy.ts`: cookie-presence redirect for UX. Not a security boundary.
 3. Server action / route handler: zod parse → `getRequestContext()` →
    `requireRole()` → feature server function. Mutating route handlers also check
@@ -343,8 +350,9 @@ sequenceDiagram
 
 ## 8. Data model
 
-Full schema: [`prisma/schema.prisma`](../prisma/schema.prisma); policies, roles
-and triggers: [`db/rls.sql`](../db/rls.sql); domain arithmetic and seed data:
+Full schema: [`prisma/schema.prisma`](../prisma/schema.prisma); policies, roles,
+functions and triggers: the hand-written parts of
+[`prisma/migrations/`](../prisma/migrations/); domain arithmetic and seed data:
 [`docs/04-domain-and-seed-data.md`](04-domain-and-seed-data.md).
 
 ```mermaid
@@ -431,9 +439,23 @@ UUIDs; money in DTOs is `number` (haléře, safe integer asserted).
 
 ### 9.1 Route handlers (JSON or binary)
 
+**As built in M2 (2026-12-09).** Routes without a JSON body (`content`,
+`chunks`, `complete`, `GET` status and files) take the organisation as
+`?orgId=`; every statement and import route runs `gateManager`
+(`src/server/http/api-gate.ts`): Origin → session (401) → manager of that
+organisation (404 otherwise) → `RL_INGEST` per user (429). `POST
+/api/statements` also returns `duplicate: { uploadedAt, importId } | null`;
+`POST /api/imports` also takes `skippedRowCount`. Until matching lands (M3),
+`complete` answers `200 { status: 'received', rowCount, amountTotalMinor }`;
+`409 { code: 'CHUNKS_MISSING', missingChunks }` and `422 { code:
+'TOTALS_MISMATCH', declared, received }` are as specified. A replayed chunk
+with a different body answers `409 CHUNK_MISMATCH`. File ids are random UUID
+v4 and part of the R2 key `org/{orgId}/statements/{fileId}/{sha256}.{ext}`.
+The policy-key normaliser is `src/shared/policy-key.ts` (worker and server).
+
 | Method & path | Who | Purpose | Contract (zod sketch) |
 |---|---|---|---|
-| `GET/POST /api/auth/[...all]` | public | Better Auth (sign-up with Turnstile header, sign-in, sign-out) | Better Auth's own |
+| `GET/POST /api/auth/[...all]` | public | Better Auth: sign-up (header `x-captcha-response`), sign-in, sign-out, session, change password; other endpoints disabled | Better Auth's own; mutations need `Origin` = `APP_URL` (403) and pass `RL_AUTH` (429 + `Retry-After`) |
 | `POST /api/statements` | manager | Register a file before upload | `{ orgId: uuid, insurerId: uuid, period: isoMonth, originalName: string.max(200), fileKind: enum(xlsx,csv), sizeBytes: int.min(1).max(15_728_640), sha256: hex64 }` → `{ fileId, status, alreadyStored: boolean }` |
 | `PUT /api/statements/{fileId}/content` | manager | Upload the original (raw body) | headers `Content-Type ∈ allowlist`, `Content-Length ≤ 15 MiB` → `{ status: 'stored' }` |
 | `GET /api/files/{fileId}` | manager | Download original | streams with `Content-Disposition: attachment` |
@@ -445,16 +467,18 @@ UUIDs; money in DTOs is `number` (haléře, safe integer asserted).
 | `GET /api/exports/payouts/{periodId}` | manager | Payout CSV from snapshots | CSV, audited |
 | `POST /api/ai/suggest-mapping` | manager | Mapping suggestion (M8) | `{ orgId, insurerId, headerRows: string[][].max(3), sampleRows: string[][].max(10), columnCount: int.max(40) }` (≤ 16 KB) → `{ mapping: MappingSpec, confidence: Record<field, 'high'|'medium'|'low'> }` |
 | `POST /api/vitals` | any | Web-vitals beacon (10 % sample) | `{ name: enum(LCP,INP,CLS,TTFB), value: number, route: string.max(100) }` |
-| `GET /api/health` | public | Liveness + DB round trip (no data) | `{ ok, db: 'up'|'down', version }` |
+| `GET /api/health` | public: liveness only, **never touches the database**; with header `x-health-token` (compared in constant time with the `HEALTH_CHECK_TOKEN` secret): also a DB round trip through Hyperdrive as `kmen_app` → `kmen_user` under RLS (no data) | Smoke tests; the public form exists so external pingers cannot keep Neon awake (T-DOS-03) | public `{ ok: true, version }`; with a valid token `{ ok, db: 'up'|'down', version }` (503 when down); wrong or unconfigured token `401 { ok: false }` |
 
 ### 9.2 Server actions (all re-authorise inside)
 
 | Action | Who | Input (zod sketch) | Notes |
 |---|---|---|---|
 | `createOrganization` | user | `{ name: string.min(2).max(120), kind: enum(standard,sandbox) }` | `app.create_organization()`; sandbox → enqueue `seed_sandbox` |
-| `createInvitation` / `revokeInvitation` | owner | `{ role: enum(manager,advisor), advisorId?: uuid, invitedEmail?: email }` | returns the link once; stores SHA-256 |
-| `acceptInvitation` | user | `{ token: string.length(43) }` | `app.accept_invitation(sha256(token))` |
+| `createInvitation` / `revokeInvitation` | owner | `{ role: enum(manager,advisor), advisorId?: uuid, newAdvisorName?: string.max(120), label?: string.max(80) }` | returns the link once; stores SHA-256; `label` ("Pro koho") is shown only to owners |
+| `acceptInvitation` | user | `{ token: string.length(43) }` | `app.accept_invitation(sha256(token))`; the page first shows `app.invitation_preview(sha256(token))`, read by the login role because the visitor may have no account yet |
 | `updateMemberRole` / `removeMember` | owner | `{ membershipId: uuid, role? }` | trigger keeps an owner |
+| `issuePasswordResetLink` | owner | `{ membershipId: uuid }` | `app.issue_password_reset()`: only for members whose every organisation the caller owns; 24 h, single use, `/reset-password#<token>`; `RL_AUTH` per owner ([ADR 0017](adr/0017-owner-issued-password-reset-links.md)) |
+| `previewPasswordReset` / `resetPassword` | public (link holder) | `token: string.length(43)`; `{ token, password: string.min(12).max(128) }` | login role through `app.password_reset_preview()` / `app.consume_password_reset()`: new Better Auth hash, all sessions deleted, audit event; `RL_AUTH` per IP |
 | `upsertInsurer`, `upsertAgreement`, `saveMappingTemplate` | manager | entity schemas; `MappingSpec` shared with the parser | template versioned |
 | `createPolicy` / `updatePolicy` | manager, advisor (own) | `PolicyInput` with cross-field refinements; `{ id, version, patch }` for edits | optimistic; `VERSION_CONFLICT` returns the current row |
 | `bulkAssignAdvisor` | manager | `{ policyIds: uuid[].max(1000), advisorId: uuid }` | one statement |
@@ -469,6 +493,10 @@ UUIDs; money in DTOs is `number` (haléře, safe integer asserted).
 | `upsertDeadlineAction` | manager, advisor (own) | `{ kind, subjectKey, dueOn, status, assigneeId?, snoozedUntil?, note?, version? }` | lazily created |
 | `saveView` / `deleteView` | user | `{ screen, name: string.max(60), state: ViewState[screen], isShared }` | |
 | `changePassword` | user (not demo) | Better Auth API | |
+
+Client components on the entry pages (sign-in, sign-up, invitation, new
+organisation, password reset) receive server-rendered copy as props and ship
+no next-intl client runtime (ADR 0016, update).
 
 No MCP server in the MVP.
 
@@ -498,7 +526,7 @@ No MCP server in the MVP.
 | INP (p75) | ≤ 200 ms field; lab: select-all 1,000 rows + bulk action ≤ 100 ms, filter keystroke ≤ 100 ms | Playwright + Event Timing, field beacon |
 | CLS | ≤ 0.05 | Lighthouse, field |
 | TTFB, warm (CZ) | ≤ 600 ms p75 on app routes | field beacon, k6 |
-| First-load JS (gzip) | landing, sign-in ≤ 120 KB; app shell + inbox ≤ 190 KB; book ≤ 200 KB; import ≤ 210 KB; **parser worker ≤ 300 KB, lazy** | Playwright measures the JS each route loads (`tests/e2e/budgets.spec.ts`; Next.js 16 no longer reports per-route sizes); size-limit for the parser worker chunk (M2.7). M0: Next.js 16.5 + React 19.3 alone load 133 KB, landing 152.5 KB — see `docs/perf/baseline.md` |
+| First-load JS (gzip) | landing, sign-in **≤ 160 KiB ceiling** (see below); app shell + inbox ≤ 190 KB; book ≤ 200 KB; import ≤ 210 KB; **parser worker ≤ 300 KB, lazy** | Playwright measures the JS each route loads (`tests/e2e/budgets.spec.ts`; Next.js 16 no longer reports per-route sizes) and CI fails above the ceiling; size-limit for the parser worker chunk (M2.7) |
 | Main thread during import | no long task > 50 ms | Playwright trace on the 11-file fixture |
 | Parse throughput | 50k rows (11 files, ~6 MB) ≤ 3.0 s on the CI runner, ≤ 2.0 s on an M1-class laptop | `perf/parse-bench` in Playwright |
 | Virtualised tables | ≤ 60 rows in the DOM; no long task > 50 ms while scrolling 7,000 rows | Playwright trace |
@@ -507,6 +535,20 @@ No MCP server in the MVP.
 | Jobs | match 10k-line file ≤ 8 s enqueue→ready; 11-file demo month ≤ 15 s; sandbox seed ≤ 60 s | job_runs timestamps |
 | DB time | §8.1 per query; matching ≤ 5 s / 10k lines | `EXPLAIN (ANALYZE, BUFFERS)` on the load-test branch |
 | Cold start | first request after ≥ 6 min idle: TTFB ≤ 2.5 s (Neon wake + isolate) | k6 `cold_probe` scenario, reported separately from p95 |
+| Worker bundle | **≤ 7 MiB gzip** (Workers Paid limit 10 MiB; see [ADR 0020](adr/0020-worker-bundle-budget.md)) | `npm run check:worker-size` in CI |
+
+The auth pages meet the ceiling with native controls, plain links and fetch
+to Better Auth ([ADR 0016](adr/0016-auth-pages-light-client.md)); measured
+numbers per milestone are in `docs/perf/baseline.md`.
+
+**Why 160 KiB for the landing and sign-in (decided 2026-12-08, after M0).** The
+original 120 KB target is below the framework floor: Next.js 16.5 + React 19.3
+load **≈ 133 KiB gzip** (React DOM, the App Router runtime, the Turbopack
+runtime) before any application code (measured in M0, `docs/perf/baseline.md`).
+The ceiling is that floor plus **≤ 27 KiB of our own code** (next-intl's client
+runtime, the pages' client components), so it constrains exactly the part we
+control. It is a hard ceiling, not a target: CI fails above it. Upgrades that
+move the floor are re-measured and recorded in `docs/perf/baseline.md`.
 
 ### 11.2 Load test target (k6, against the preview deployment + `loadtest` Neon branch)
 
@@ -538,7 +580,15 @@ No MCP server in the MVP.
 | **Total** | | **≈ $5/month** (+ cents of AI usage, capped at $10) | |
 
 Neon limit breach → compute suspended until next month (SQLSTATE `53000`):
-`/api/health` reports it, and the README explains the demo's free-tier nature.
+the deep health check reports `db: down`, the app shows the "out of capacity" system page, and the README explains the demo's free-tier nature.
+
+Storage is bounded in the database (ADR 0022): a standard organisation holds
+at most 50,000 statement lines (1,000 files, 200 MiB in R2), a user at most
+3 standard organisations and 100,000 lines across them, and a new import
+anywhere but the shared demo is refused while the database plus the import's
+worst case (4,400 B per line) would pass 80 % of the 1 GiB plan. A typical
+line costs ≈ 1,360 B with its indexes (docs/perf/baseline.md). The daily
+self-check alarms at 70 %.
 
 ### 11.4 Availability, durability, privacy
 
@@ -585,11 +635,13 @@ Neon limit breach → compute suspended until next month (SQLSTATE `53000`):
 | `ASSETS`, `WORKER_SELF_REFERENCE` | bindings | `wrangler.jsonc` | no | OpenNext |
 | `APP_ENV` | var | `wrangler.jsonc` | no | `local` / `preview` / `production` |
 | `APP_URL` (= Better Auth base URL) | var | `wrangler.jsonc` | no | origin checks, links |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | build-time var | GitHub Actions env / `.env.local` | no | Turnstile widget |
+| `TURNSTILE_SITE_KEY` | runtime var (decided in M1 instead of a build-time `NEXT_PUBLIC_` var: one build serves every environment) | `wrangler.jsonc` vars per env / `.dev.vars` (Cloudflare's test key locally) | no | Turnstile widget on `/sign-up` |
 | `TURNSTILE_SECRET_KEY` | secret | `wrangler secret put` / `.dev.vars` | **yes** | siteverify |
-| `BETTER_AUTH_SECRET` | secret | `wrangler secret put` / `.dev.vars` | **yes** | session signing |
-| `DEMO_ACCOUNT_PASSWORD` | secret | `wrangler secret put` / `.dev.vars` | not sensitive (shown on the sign-in page) but kept out of git so secret scanners stay meaningful | demo seed and sign-in panel |
+| `BETTER_AUTH_SECRET` | secret | `wrangler secret put` / `.dev.vars` (generated locally; CI generates one per run) | **yes** | session signing |
+| `HEALTH_CHECK_TOKEN` | secret, optional | generated per deploy by the deploy workflow (`openssl rand -hex 32` → `wrangler secret put`); `.dev.vars` locally; unset = deep check disabled | **yes** (short-lived) | enables the deep `/api/health` check; nobody stores it — the next deploy replaces it |
+| `DEMO_ACCOUNT_PASSWORD` | secret, optional | `wrangler secret put` / `.dev.vars` (CI generates one per run) | low (shared demo accounts only), never shown: the sign-in page's demo buttons sign in server-side (ADR 0019) | nightly demo reset (sets the demo accounts' password), `/api/demo/sign-in`; unset = no demo panel and no reset |
 | `AI_MAPPING_ENABLED`, `AI_MONTHLY_BUDGET_USD`, `AI_MODEL` | vars | `wrangler.jsonc` | no | feature flag, budget, model id |
+| `AI_PROVIDER` | var | `.dev.vars` (unset in `wrangler.jsonc`, so deployments use the default) | no | `anthropic` (default) or `fake` — a deterministic local model for development and e2e; `fake` is rejected when `APP_ENV=production` (`src/server/ai/env.ts`) |
 | `AI_GATEWAY_BASE_URL` | var | `wrangler.jsonc` | no | `https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/anthropic` |
 | `AI_GATEWAY_TOKEN` | secret | `wrangler secret put` | **yes** | `cf-aig-authorization` |
 | `ANTHROPIC_API_KEY` | secret | `wrangler secret put` | **yes** | Claude API (M8) |

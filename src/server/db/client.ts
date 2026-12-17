@@ -1,21 +1,11 @@
 import "server-only";
 
-import { PrismaPg } from "@prisma/adapter-pg";
 import { cache } from "react";
 
 import { getServerEnv } from "../env";
-import { PrismaClient } from "./generated/client";
+import { createDb, type Db } from "./create";
 
-export type Db = PrismaClient;
-
-/**
- * A new client per request (ADR 0003). `maxUses: 1` closes each socket after
- * one use: a Worker must not carry I/O objects from one request into the next,
- * and Hyperdrive already pools the real connections to Postgres.
- */
-export function createDb(connectionString: string): Db {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString, maxUses: 1 }) });
-}
+export { createDb, type Db };
 
 /**
  * The request's client, connected through Hyperdrive as `kmen_app`.
