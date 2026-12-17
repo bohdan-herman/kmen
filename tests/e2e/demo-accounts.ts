@@ -35,7 +35,8 @@ export async function ensureDemo(password: string): Promise<void> {
       const id = user.rows[0]?.id ?? "";
       const updated = await client.query("UPDATE auth.accounts SET password = $2, updated_at = now() WHERE user_id = $1 AND provider_id = 'credential'", [id, hash]);
       if (updated.rowCount === 0) {
-        await client.query("INSERT INTO auth.accounts (user_id, account_id, provider_id, password, updated_at) VALUES ($1, $1::text, 'credential', $2, now())", [id, hash]);
+        // One parameter type per placeholder: `$1` is the uuid; account_id is its text form.
+        await client.query("INSERT INTO auth.accounts (user_id, account_id, provider_id, password, updated_at) VALUES ($1::uuid, $1::uuid::text, 'credential', $2, now())", [id, hash]);
       }
       ids.push(id);
     }
