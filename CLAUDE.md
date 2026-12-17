@@ -243,6 +243,12 @@ the milestone recorded · threat items of the milestone closed in
   `Function("")` probe is reported as a CSP violation even though it is caught.
 - State set inside an async transition commits only when the action returns; move
   cursors/selection before `startTransition`, keep only `useOptimistic` setters inside.
+- The parser runs in up to two workers (`parser-client.ts`, one per core beside the
+  page's thread); a file stays with the worker that read it, and the workbench reads
+  one file per worker at a time so each 30 s watchdog times only its own file. The
+  worker reads only messages from its own port that pass `toWorkerSchema`.
+- Keyset pages read their cursor through `readPageCursor()` (the first page is `""`):
+  the HMAC check runs on every request, never only when a cursor was sent.
 - Every import/statement route, including the status poll, counts against `RL_INGEST`
   (60 per user per 10 s): never poll several imports at once.
 - Local workerd runs the queue consumer in the same process as the pages, one

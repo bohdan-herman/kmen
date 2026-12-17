@@ -188,6 +188,16 @@ Findings: `docs/security/reviews/M9.md` § Re-check (2026-12-15), status in its
 | T-FILE-04, T-DOS-02 (SEC-26) | A discarded original leaves R2 right after the discard (claimed under lock as in SEC-13, as the discarding manager); the daily purge only retries failures — discarded bytes are outside the quota and no longer stay in R2 | `src/features/statements/server/{purge,actions}.ts` | `maintenance.test.ts` › right after the manager's discard; `server-actions.test.ts` › discards a statement file | done |
 | T-PRIV-01 (SEC-04 hook) | The session hook that drops IP and user agent of demo sessions is pinned by a real sign-in through Better Auth (fails when the hook is unwired) | `src/server/auth/better-auth.ts` (`session.create.before`) | `demo-reset.test.ts` › demo sessions keep no client data | done |
 
+## CI findings of the first pull-request run (2026-12-17)
+
+| Ref | Finding | Resolution | Verified by | Status |
+|---|---|---|---|---|
+| T-SC-02 | gitleaks `generic-api-key` in `tests/unit/health-handler.test.ts` (commit `1b9828f`): a fake 64-hex deep-check token in a unit test, no real secret | The exact fingerprint in `.gitleaksignore` (history cannot change; no rule widened in `.gitleaks.toml`); the constant is now built from a repeated pattern so later commits do not match | CI job `secrets` | done |
+| T-DOS-01 | CodeQL `js/user-controlled-bypass` on the book and client lists: whether the cursor's HMAC was checked depended on whether the request carried a cursor. A missing cursor never granted anything (first page, scoped by the member context and RLS) | `readPageCursor()` checks the signature on every page request (the first page as `""`, which never verifies); input decides only how the result is read | `tests/unit/security/cursor.test.ts` › reading a page request's cursor; `book-paging.test.ts`, `book-branches.test.ts` (forged and foreign cursors) | done |
+| T-IN-11 | CodeQL `js/missing-origin-check` on the parser worker's `message` listener. A dedicated worker hears only the page that created it | The worker reads only messages with an empty `origin` (its own port; a window's postMessage always carries one) whose shape passes `toWorkerSchema`; a malformed message naming a file is answered `failed` so the page does not wait | `tests/unit/imports/worker-protocol.test.ts`; e2e `import.spec.ts` (every import goes through the check) | done |
+| T-SC-01 | CodeQL `js/insecure-temporary-file` in the e2e helper writing demo statements to the OS temp dir | `mkdtempSync` (unpredictable name, mode 0700) and files written `wx`, mode 0600 | e2e inbox journeys (`tests/e2e/demo-brokerage.ts`) | done |
+| T-SC-01 | CodeQL alerts in `docs/design/tools/**` (`js/file-system-race`, `js/regex-injection`, `js/insecure-temporary-file`): the design team's local capture scripts, never bundled, deployed or run in CI, arguments from the person running them | Excluded from analysis by `paths-ignore` in `.github/codeql/codeql-config.yml` (referenced from `codeql.yml`); the scripts are the design-director's and stay as written. Everything else, tests and `scripts/` included, is analysed | CodeQL workflow | done |
+
 ## Observations from M3 (for the architecture owner)
 
 | Ref | Observation | Proposal |

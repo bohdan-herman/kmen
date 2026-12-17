@@ -190,6 +190,36 @@ desktop Chromium:
 The budget holds when the browser gets a core; the second row is CPU
 starvation of the test machine, not the parser.
 
+#### First pull-request CI run (2026-12-16) and the fix (2026-12-17)
+
+The hosted runner (4 vCPU, two Playwright workers beside workerd) measured
+**3,681 ms**, then **3,245 ms** on the retry. Two things were in that number:
+
+- **The check itself.** A locator assertion polls at 0, 20, 50, 100, 100 ms
+  and then every 500 ms, so the measured time was the next poll after the
+  last file, up to ½ s late. The test now polls the same locator every 20 ms
+  (`expect.poll`); the budget and the start (before the picker click) are
+  unchanged.
+- **The parse.** A Chrome trace of one local run: the page's main thread was
+  busy 96 ms of the run, the worker the rest — the parser, not the page, is
+  the critical path. Changes:
+  - two parser workers (one per core beside the page's thread, at most two),
+    one file per worker at a time, in the order dropped;
+  - the workers start when the picker opens or files are dragged over, so
+    their load and compile overlap the person choosing files;
+  - dates are formatted with arithmetic instead of a `Date` per cell, and the
+    raw-cell snapshot works out each column label's JSON size once per sheet
+    (Node, 3 warm rounds: row mapping 147 → 128 ms for the 50,036 rows).
+
+Local, desktop Chromium, test alone, median of 3–4 runs:
+
+| Measure | Before | After |
+|---|---|---|
+| Last file shown, in-page clock from `setFiles` | 460 ms | 360 ms |
+| First file shown | 197 ms | 131 ms |
+| Test's elapsed (picker click → all 11 "bez chyb") | 840 ms | 420 ms |
+| Long tasks > 50 ms on the main thread | none | none |
+
 ### Sandbox seed (reduced generator, docs/04 §5)
 
 | Measure | Result |
