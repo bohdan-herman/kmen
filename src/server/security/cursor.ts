@@ -8,6 +8,8 @@
  * the caller still validates the decoded values with zod.
  */
 
+import type { z } from "zod";
+
 const LABEL = "kmen:keyset-cursor:v1";
 
 const encoder = new TextEncoder();
@@ -74,4 +76,25 @@ export async function verifyCursor(secret: string, scope: string, cursor: string
   } catch {
     return null;
   }
+}
+
+/** Where a keyset page starts: after the cursor's row, at the top (`after: null`), or nowhere (a bad cursor). */
+export type PageStart<T> = { ok: true; after: T | null } | { ok: false };
+
+/**
+ * Reads a page request's cursor: `""` asks for the first page; anything else
+ * must be a cursor signed for exactly `scope` whose payload passes `schema`.
+ *
+ * The signature is checked on every request, the first page included (`""`
+ * never verifies), so request input decides only how the result is read,
+ * never whether the check runs. The first page grants nothing either: the
+ * query stays scoped by the caller's context and RLS.
+ */
+export async function readPageCursor<T>(secret: string, scope: string, cursor: string, schema: z.ZodType<T>): Promise<PageStart<T>> {
+  const verified = await verifyCursor(secret, scope, cursor);
+  if (cursor === "") {
+    return { ok: true, after: null };
+  }
+  const payload = schema.safeParse(verified);
+  return payload.success ? { ok: true, after: payload.data } : { ok: false };
 }

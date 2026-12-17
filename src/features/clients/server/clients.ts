@@ -8,7 +8,7 @@ import type { Db } from "@/server/db/client";
 import { type Tx, withUserTx } from "@/server/db/tx";
 import { expectedDbError, fail, ok, type Result } from "@/server/errors";
 import { clientBookOf, nearestClientNames, similarClientIds } from "@/server/search/clients";
-import { signCursor, verifyCursor } from "@/server/security/cursor";
+import { readPageCursor, signCursor } from "@/server/security/cursor";
 import { dayOf } from "@/shared/calendar-day";
 import { fieldErrorsOf } from "@/shared/field-errors";
 import { minorToNumber } from "@/shared/minor-number";
@@ -92,14 +92,12 @@ const CLIENT_SELECT = { id: true, version: true, displayName: true, kind: true, 
 export async function listClients(db: Db, member: MemberContext, rawQuery: unknown, cursor: string | null, cursorSecret: string): Promise<Result<ClientListDto>> {
   const q = clientSearchSchema.parse(rawQuery);
   const scope = `clients:${member.orgId}`;
-  let after: z.infer<typeof cursorPayload> | null = null;
-  if (cursor !== null) {
-    const payload = cursorPayload.safeParse(await verifyCursor(cursorSecret, scope, cursor));
-    if (!payload.success || q.length >= 2) {
-      return fail("VALIDATION");
-    }
-    after = payload.data;
+  const start = await readPageCursor(cursorSecret, scope, cursor ?? "", cursorPayload);
+  // A search has one page only: a cursor with it is a client bug.
+  if (!start.ok || (start.after !== null && q.length >= 2)) {
+    return fail("VALIDATION");
   }
+  const after = start.after;
   // The list is the member's book; RLS alone would add the clients of colleagues' policies they hold (ADR 0021).
   const book = clientBookOf(member);
   return withUserTx(db, member, async (tx): Promise<Result<ClientListDto>> => {

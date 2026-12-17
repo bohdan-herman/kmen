@@ -9,7 +9,7 @@ import { type Tx, withUserTx } from "@/server/db/tx";
 import { fail, ok, type Result } from "@/server/errors";
 import { similarClientIds } from "@/server/search/clients";
 import { likeLiteral } from "@/server/search/text";
-import { signCursor, verifyCursor } from "@/server/security/cursor";
+import { readPageCursor, signCursor } from "@/server/security/cursor";
 import { addDays } from "@/features/legal/dates";
 import { dateOf, dayOf, todayInPrague } from "@/shared/calendar-day";
 import { minorToNumber } from "@/shared/minor-number";
@@ -225,14 +225,11 @@ export async function listPolicies(db: Db, member: MemberContext, rawFilter: unk
     return fail("VALIDATION");
   }
   const filter = parsed.data;
-  let after: CursorPayload | null = null;
-  if (cursor !== null) {
-    const payload = cursorPayload.safeParse(await verifyCursor(deps.cursorSecret, cursorScope(member.orgId, filter), cursor));
-    if (!payload.success) {
-      return fail("VALIDATION");
-    }
-    after = payload.data;
+  const start = await readPageCursor(deps.cursorSecret, cursorScope(member.orgId, filter), cursor ?? "", cursorPayload);
+  if (!start.ok) {
+    return fail("VALIDATION");
   }
+  const after = start.after;
   const today = deps.today ?? todayInPrague();
   const rows = await withUserTx(db, member, async (tx) => {
     const where = await filterWhere(tx, member, filter, today);
