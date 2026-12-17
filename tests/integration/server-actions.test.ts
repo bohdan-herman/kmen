@@ -346,7 +346,10 @@ describe("client actions", () => {
   it("create, update, read and list a client for a manager", async () => {
     const { managerX, orgX, advisorIdA, advisorIdB } = h.world();
     signIn(managerX);
-    const name = `Klientka Akční ${randomUUID().slice(0, 6)}`;
+    // The list search is fuzzy (trigram similarity >= 0.3): the name shares no word with the
+    // file's other clients ("Akční Jitka n" from the policy tests), so only this client matches.
+    // A random suffix made it match them in about 1 run of 4.
+    const name = "Ovocná Zdeňka";
     const created = await clients.createClientAction(orgX, { advisorId: advisorIdA, client: { kind: "person", displayName: name, ico: "", email: "", phone: "" } });
     if (!created.ok) throw new Error(created.code);
     expect(nextCache.revalidatePath).toHaveBeenCalledWith(`/app/${orgX}/clients`);
