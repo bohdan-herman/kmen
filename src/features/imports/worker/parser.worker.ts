@@ -4,7 +4,7 @@ import { chunkBody } from "@/features/imports/parser/chunks";
 import type { NormalisedRow } from "@/features/imports/schemas";
 import { sha256Hex } from "@/shared/sha256";
 
-import type { FromWorker, ToWorker } from "./protocol";
+import { type FromWorker, messageFileId, type ToWorker, toWorkerSchema } from "./protocol";
 
 /**
  * The parser worker (ADR 0008): parses off the main thread and keeps each
@@ -100,10 +100,26 @@ async function handle(message: ToWorker): Promise<void> {
   }
 }
 
-self.addEventListener("message", (event: MessageEvent<ToWorker>) => {
-  handle(event.data).catch(() => {
+self.addEventListener("message", (event: MessageEvent<unknown>) => {
+  // Only the page that created this dedicated worker can post to it. Its
+  // messages arrive through the worker's own port, which leaves `origin`
+  // empty (HTML "message port post message steps"); a window's postMessage
+  // always carries one. Anything else, or any shape outside the protocol,
+  // is not read.
+  if (event.origin !== "") {
+    return;
+  }
+  const message = toWorkerSchema.safeParse(event.data);
+  if (!message.success) {
+    const named = messageFileId.safeParse(event.data);
+    if (named.success) {
+      post({ type: "failed", id: named.data.id, code: "internal" });
+    }
+    return;
+  }
+  handle(message.data).catch(() => {
     // Never echo library errors (they can quote file content); the page shows a generic failure.
-    post({ type: "failed", id: event.data.id, code: "internal" });
+    post({ type: "failed", id: message.data.id, code: "internal" });
   });
 });
 
