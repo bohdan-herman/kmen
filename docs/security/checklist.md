@@ -198,6 +198,12 @@ Findings: `docs/security/reviews/M9.md` § Re-check (2026-12-15), status in its
 | T-SC-01 | CodeQL `js/insecure-temporary-file` in the e2e helper writing demo statements to the OS temp dir | `mkdtempSync` (unpredictable name, mode 0700) and files written `wx`, mode 0600 | e2e inbox journeys (`tests/e2e/demo-brokerage.ts`) | done |
 | T-SC-01 | CodeQL alerts in `docs/design/tools/**` (`js/file-system-race`, `js/regex-injection`, `js/insecure-temporary-file`): the design team's local capture scripts, never bundled, deployed or run in CI, arguments from the person running them | Excluded from analysis by `paths-ignore` in `.github/codeql/codeql-config.yml` (referenced from `codeql.yml`); the scripts are the design-director's and stay as written. Everything else, tests and `scripts/` included, is analysed | CodeQL workflow | done |
 
+## Findings of the first preview deploy (2026-12-17)
+
+| Ref | Finding | Resolution | Verified by | Status |
+|---|---|---|---|---|
+| T-OUT-03 | On `kmen-preview` the shared-demo buttons on `/sign-in` stayed disabled: the CSP allowed Turnstile's challenge frame on `/sign-up` only, so the widget on the sign-in page (and on an organisation's first-run overview) was blocked and never issued a token. The e2e journeys stub the widget, which renders no frame | `rendersTurnstile()` in `src/server/security/headers.ts` lists the pages that render the widget (`/sign-up`, `/sign-in`, `/app/<org id>`); only they get `frame-src https://challenges.cloudflare.com`, every other page keeps `frame-src 'none'` | `tests/unit/proxy.test.ts` › frame only on widget pages; e2e `platform.spec.ts` › security headers; e2e `demo.spec.ts` › manager entry with the real widget (fails on the old policy) | done |
+
 ## Observations from M3 (for the architecture owner)
 
 | Ref | Observation | Proposal |

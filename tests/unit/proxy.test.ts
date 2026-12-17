@@ -22,12 +22,16 @@ describe("proxy", () => {
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
   });
 
-  it("allows the Turnstile frame on the sign-up page only", () => {
+  it("allows the Turnstile frame only on the pages that render the widget", () => {
     const frameSrc = (path: string) =>
       /frame-src ([^;]+)/.exec(proxy(new NextRequest(`https://kmen.example.dev${path}`)).headers.get("Content-Security-Policy") ?? "")?.[1];
-    expect(frameSrc("/sign-up")).toBe("https://challenges.cloudflare.com");
-    expect(frameSrc("/sign-in")).toBe("'none'");
-    expect(frameSrc("/app/x")).toBe("'none'");
+    // Sign-up, the shared-demo buttons on sign-in, and the overview's first-run shared-demo button.
+    for (const path of ["/sign-up", "/sign-in", "/app/0191f6c2-0000-7000-8000-000000000000"]) {
+      expect(frameSrc(path), path).toBe("https://challenges.cloudflare.com");
+    }
+    for (const path of ["/", "/invite", "/reset-password", "/app/x", "/app/0191f6c2-0000-7000-8000-000000000000/inbox", "/sign-in/x", "/api/health"]) {
+      expect(frameSrc(path), path).toBe("'none'");
+    }
   });
 
   it("uses a fresh nonce for every request", () => {

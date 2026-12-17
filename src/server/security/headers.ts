@@ -20,6 +20,17 @@ export interface CspOptions {
 /** Turnstile's challenge iframe origin. Its script is loaded by our nonced code, so 'strict-dynamic' covers it. */
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
+/**
+ * The pages that render the Turnstile widget, and so may frame its challenge:
+ * sign-up, the shared-demo buttons on sign-in, and an organisation's overview,
+ * whose first-run state offers the shared demo too.
+ */
+const TURNSTILE_PAGES = [/^\/sign-up$/, /^\/sign-in$/, /^\/app\/[0-9a-f-]{36}$/];
+
+export function rendersTurnstile(pathname: string): boolean {
+  return TURNSTILE_PAGES.some((page) => page.test(pathname));
+}
+
 /** 128 bits from the platform CSPRNG, base64-encoded. */
 export function createNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
