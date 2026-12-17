@@ -20,6 +20,8 @@ export const ACCEPTED_TYPES = [
 
 interface StatementDropZoneProps {
   onFiles: (files: File[]) => void;
+  /** The person is about to add files: the picker is opening or files are dragged over. */
+  onIntent?: () => void;
   /** The first-run zone fills the page; after files are added it is a compact strip. */
   compact: boolean;
   isDisabled?: boolean;
@@ -34,7 +36,7 @@ interface StatementDropZoneProps {
  * input with an inline style the CSP refused, so the browser's English
  * "Choose Files" control showed (M9 review M1); ours is hidden by a class.
  */
-export function StatementDropZone({ onFiles, compact, isDisabled = false }: StatementDropZoneProps) {
+export function StatementDropZone({ onFiles, onIntent, compact, isDisabled = false }: StatementDropZoneProps) {
   const t = useTranslations("Import");
   const hydrated = useHydrated();
   const [dropTarget, setDropTarget] = useState(false);
@@ -60,7 +62,7 @@ export function StatementDropZone({ onFiles, compact, isDisabled = false }: Stat
     );
   }
 
-  const picker = <FilePicker label={t("choose")} className={buttonClass} isDisabled={isDisabled} onFiles={onFiles} />;
+  const picker = <FilePicker label={t("choose")} className={buttonClass} isDisabled={isDisabled} onFiles={onFiles} onOpen={onIntent} />;
 
   return (
     <>
@@ -68,7 +70,10 @@ export function StatementDropZone({ onFiles, compact, isDisabled = false }: Stat
       <DropZone
         isDisabled={isDisabled}
         getDropOperation={(types) => (types.has("Files") || [...ACCEPTED_TYPES].some((type) => types.has(type)) ? "copy" : "cancel")}
-        onDropEnter={() => setDropTarget(true)}
+        onDropEnter={() => {
+          setDropTarget(true);
+          onIntent?.();
+        }}
         onDropExit={() => setDropTarget(false)}
         onDrop={(event) => {
           setDropTarget(false);
@@ -88,11 +93,18 @@ export function StatementDropZone({ onFiles, compact, isDisabled = false }: Stat
 }
 
 /** A button that opens the browser's file picker; the input itself is never shown. */
-function FilePicker({ label, className, isDisabled, onFiles }: { label: string; className: string; isDisabled: boolean; onFiles: (files: File[]) => void }) {
+function FilePicker({ label, className, isDisabled, onFiles, onOpen }: { label: string; className: string; isDisabled: boolean; onFiles: (files: File[]) => void; onOpen: (() => void) | undefined }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <Button className={className} isDisabled={isDisabled} onPress={() => input.current?.click()}>
+      <Button
+        className={className}
+        isDisabled={isDisabled}
+        onPress={() => {
+          input.current?.click();
+          onOpen?.();
+        }}
+      >
         {label}
       </Button>
       <input

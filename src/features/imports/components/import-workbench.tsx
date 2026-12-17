@@ -87,6 +87,9 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
     return () => client.dispose();
   }, []);
 
+  // The workers load while the person is still choosing files.
+  const warmParser = useCallback(() => parser.current?.warm(), []);
+
   const readFiles = useCallback(
     (files: File[], fromLibrary = false) => {
       const client = parser.current;
@@ -95,9 +98,11 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
       if (client === null) {
         return;
       }
-      void (async () => {
-        // One file at a time: the worker is single-threaded and the first preview shows sooner.
-        for (const entry of entries.filter((item) => item.phase.kind === "queued")) {
+      // One file per worker at a time, in the order dropped: the first previews show soonest
+      // and each request's watchdog times only its own file.
+      const queue = entries.filter((item) => item.phase.kind === "queued");
+      const lane = async () => {
+        for (let entry = queue.shift(); entry !== undefined; entry = queue.shift()) {
           dispatch({ type: "reading", id: entry.id });
           const started = performance.now();
           const reply = await client.parse(entry.id, entry.file, { templates, insurers });
@@ -108,7 +113,8 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
             dispatch({ type: "unreadable", id: entry.id, code: reply.code });
           }
         }
-      })();
+      };
+      void Promise.all(Array.from({ length: client.lanes }, lane));
     },
     [templates, insurers, t],
   );
@@ -304,7 +310,7 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
       {summaryShown ? <ImportSummary files={doneFiles} insurers={insurers} libraryHref={libraryHref} importsHref={importsHref} inboxHref={`/app/${orgId}/exceptions?period=${month}`} /> : null}
 
       {state.files.length === 0 ? (
-        <StatementDropZone onFiles={readFiles} compact={false} />
+        <StatementDropZone onFiles={readFiles} onIntent={warmParser} compact={false} />
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
           <section aria-labelledby="files-title" className="flex flex-col gap-3 xl:col-span-2">
@@ -345,7 +351,7 @@ export function ImportWorkbench({ orgId, month, monthLabel, libraryHref, imports
                 {t("totals", { rows: t("rows", { count: totals.rows }), amount: formatMoneyMinor(totals.amountMinor, locale) })}
               </p>
             )}
-            <StatementDropZone onFiles={readFiles} compact isDisabled={busy} />
+            <StatementDropZone onFiles={readFiles} onIntent={warmParser} compact isDisabled={busy} />
           </section>
 
           <section aria-labelledby="preview-title" className="flex min-w-0 flex-col gap-3 xl:col-span-3">
