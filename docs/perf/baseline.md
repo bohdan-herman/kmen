@@ -220,6 +220,11 @@ Local, desktop Chromium, test alone, median of 3–4 runs:
 | Test's elapsed (picker click → all 11 "bez chyb") | 840 ms | 420 ms |
 | Long tasks > 50 ms on the main thread | none | none |
 
+CI after the fix (run 50011333923, 2026-12-17): the budget test passed on the
+first attempt on desktop, with no long task, inside the full suite (125
+passed). The exact elapsed time is only in the HTML report's `parse-ms`
+annotation, which CI uploads on failure only.
+
 ### Sandbox seed (reduced generator, docs/04 §5)
 
 | Measure | Result |
