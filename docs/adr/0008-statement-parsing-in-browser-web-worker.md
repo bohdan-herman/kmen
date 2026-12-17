@@ -115,6 +115,12 @@ must be re-validated (by design).
   (`components/parser-client.ts`) answers a hung request after 30 s with
   `timeout`, terminates the worker and gives a fresh one the files it needs on
   the next request.
+- Since 2026-12-17 the page side keeps a pool of up to two workers (one per
+  core beside the page's thread), started when the picker opens or files are
+  dragged over; files are read one per worker in the order dropped, a file
+  stays with the worker that read it, and a hung worker fails only its own
+  files. The worker reads only messages from its own port that match the
+  protocol schema.
 - `SheetReader` exists as `parser/sheetjs-reader.ts`, the only module allowed
   to import `xlsx` (lint rule), so the fallback library stays a one-file swap.
 - A header the synonyms do not recognise falls back to the first row with at

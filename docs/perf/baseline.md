@@ -225,6 +225,13 @@ first attempt on desktop, with no long task, inside the full suite (125
 passed). The exact elapsed time is only in the HTML report's `parse-ms`
 annotation, which CI uploads on failure only.
 
+The next run of the same code, the push to `main` after the merge (run
+50015711350), measured **3,825 ms** and **3,035 ms** on the retry. With the
+code unchanged between the two runs, the ≈ 0.8 s spread is the shared runner.
+Decision (architecture §11.1): the target stays 3.0 s and gates local runs;
+CI fails only above a **4.5 s** ceiling, and the test prints
+`parse-ms <elapsed> ms` to the CI log on every run, pass or fail.
+
 ### Sandbox seed (reduced generator, docs/04 §5)
 
 | Measure | Result |
