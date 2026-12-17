@@ -210,7 +210,9 @@ test.describe("parse budget (architecture §11.1)", () => {
 
     const started = Date.now();
     await pick(page, STATEMENTS.map((name) => path.join(FIXTURES, "bench", name)));
-    await expect(page.getByText("bez chyb")).toHaveCount(11, { timeout: 30_000 });
+    // Polled every 20 ms: a locator assertion backs off to 500 ms between checks, which
+    // would add up to half a second of waiting for the check to the measured time.
+    await expect.poll(() => page.getByText("bez chyb").count(), { intervals: [20], timeout: 30_000 }).toBe(11);
     const elapsed = Date.now() - started;
     test.info().annotations.push({ type: "parse-ms", description: `11 files, 50,036 rows: ${elapsed} ms` });
 
