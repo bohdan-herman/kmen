@@ -15,16 +15,22 @@ test.beforeEach(async ({ page, baseURL }) => {
   await asDistinctClient(page, baseURL);
 });
 
-test("enters the shared demo as the manager from the sign-in page", async ({ page, problems }) => {
-  await page.goto("/sign-in");
-  await expect(page.getByRole("heading", { name: "Vyzkoušejte ukázku" })).toBeVisible();
-  await expect(page.getByText("Sdílená data, každou noc se obnoví.")).toBeVisible();
-  await expectAccessible(page);
+test.describe("with Cloudflare's real Turnstile widget", () => {
+  // The demo buttons carry the widget: its challenge frame must pass the sign-in page's CSP
+  // (the stub renders no frame, so only the real widget catches a `frame-src` that blocks it).
+  test.use({ realTurnstile: true });
 
-  await page.getByRole("button", { name: "Vstoupit jako manažerka" }).click();
-  await expect(page).toHaveURL(/\/app\/[0-9a-f-]{36}$/, { timeout: 30_000 });
-  await expect(page.getByText("Sdílená ukázka — data se každou noc obnoví.")).toBeVisible();
-  expect(problems).toEqual([]);
+  test("enters the shared demo as the manager from the sign-in page", async ({ page, problems }) => {
+    await page.goto("/sign-in");
+    await expect(page.getByRole("heading", { name: "Vyzkoušejte ukázku" })).toBeVisible();
+    await expect(page.getByText("Sdílená data, každou noc se obnoví.")).toBeVisible();
+    await expectAccessible(page);
+
+    await page.getByRole("button", { name: "Vstoupit jako manažerka" }).click();
+    await expect(page).toHaveURL(/\/app\/[0-9a-f-]{36}$/, { timeout: 30_000 });
+    await expect(page.getByText("Sdílená ukázka — data se každou noc obnoví.")).toBeVisible();
+    expect(problems).toEqual([]);
+  });
 });
 
 test("enters the shared demo as the advisor and sees the advisor's overview", async ({ page, problems }) => {

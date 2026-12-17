@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { hasSessionCookie, isProtectedPath } from "@/server/auth/session-cookie";
-import { applySecurityHeaders, buildContentSecurityPolicy, createNonce } from "@/server/security/headers";
+import { applySecurityHeaders, buildContentSecurityPolicy, createNonce, rendersTurnstile } from "@/server/security/headers";
 
 /**
  * Runs before every matched request (ADR 0002). It does exactly two things:
@@ -16,7 +16,7 @@ export function proxy(request: NextRequest): NextResponse {
     nonce,
     isDev: process.env.NODE_ENV === "development",
     upgradeInsecureRequests: request.nextUrl.protocol === "https:",
-    allowTurnstile: request.nextUrl.pathname === "/sign-up",
+    allowTurnstile: rendersTurnstile(request.nextUrl.pathname),
   });
 
   let response: NextResponse;
