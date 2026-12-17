@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -195,14 +195,17 @@ export async function seedDemoBook(orgId: string, book: Demo["book"]): Promise<v
   });
 }
 
-/** Writes the 11 statements of `month` to a fresh directory and returns their paths. */
+/**
+ * Writes the 11 statements of `month` to a fresh private directory and
+ * returns their paths: `mkdtemp` picks an unpredictable name and creates it
+ * with mode 0700, so no other local user can pre-create or read the files.
+ */
 export function writeDemoStatements(data: Demo, month: string): string[] {
-  const dir = path.join(tmpdir(), `kmen-e2e-${month}-${process.pid}-${Date.now()}`);
-  mkdirSync(dir, { recursive: true });
+  const dir = mkdtempSync(path.join(tmpdir(), `kmen-e2e-${month}-`));
   return INSURERS.map(({ code }) => {
     const statement = renderStatement(code, month, statementLinesFor(data, code, month));
     const file = path.join(dir, statement.fileName);
-    writeFileSync(file, statement.bytes);
+    writeFileSync(file, statement.bytes, { mode: 0o600, flag: "wx" });
     return file;
   });
 }
