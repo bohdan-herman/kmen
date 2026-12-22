@@ -34,7 +34,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "1.18.0",
     "@internationalized/date": "3.12.4",
-    "@opennextjs/cloudflare": "1.20.20",
+    "@opennextjs/cloudflare": "1.21.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@tanstack/react-table": "9.3.1",
@@ -80,7 +80,7 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
     "vitest": "5.1.2",
-    "wrangler": "4.171.1"
+    "wrangler": "4.176.0"
   },
   "allowScripts": {
     "esbuild": true,
